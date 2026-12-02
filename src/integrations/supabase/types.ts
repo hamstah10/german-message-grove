@@ -81,11 +81,13 @@ export type Database = {
           number_expires_at: string | null
           number_type: string
           offer_id: string | null
+          payment_provider: string
           payment_status: string
           phone_number: string | null
           price_cents: number
           provider_number_id: number | null
           purchased_at: string | null
+          rampex_link_id: string | null
           stripe_session_id: string | null
           terms_accepted_at: string
           updated_at: string
@@ -111,11 +113,13 @@ export type Database = {
           number_expires_at?: string | null
           number_type: string
           offer_id?: string | null
+          payment_provider?: string
           payment_status?: string
           phone_number?: string | null
           price_cents: number
           provider_number_id?: number | null
           purchased_at?: string | null
+          rampex_link_id?: string | null
           stripe_session_id?: string | null
           terms_accepted_at: string
           updated_at?: string
@@ -140,11 +144,13 @@ export type Database = {
           number_expires_at?: string | null
           number_type?: string
           offer_id?: string | null
+          payment_provider?: string
           payment_status?: string
           phone_number?: string | null
           price_cents?: number
           provider_number_id?: number | null
           purchased_at?: string | null
+          rampex_link_id?: string | null
           stripe_session_id?: string | null
           terms_accepted_at?: string
           updated_at?: string
