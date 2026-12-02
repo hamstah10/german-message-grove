@@ -9,6 +9,7 @@ import {
   nextPollDelayMs,
   offerMargin,
   parsePriceToCents,
+  rampexPaymentMatches,
   resolveLinkState,
 } from "@/lib/sms-rules";
 
@@ -189,5 +190,30 @@ describe("offer margin", () => {
 
   it("is negative when the offer sells below cost", () => {
     expect(offerMargin(12, 1000)).toEqual({ marginCents: -200, percent: -20 });
+  });
+});
+
+describe("Rampex payment", () => {
+  const order = { priceCents: 1000, currency: "eur" };
+
+  it("counts when completed for the order's price and currency", () => {
+    expect(rampexPaymentMatches({ status: "completed", amount: 10, currency: "EUR" }, order)).toBe(
+      true,
+    );
+    expect(
+      rampexPaymentMatches({ status: "completed", amount: "10.00", currency: "EUR" }, order),
+    ).toBe(true);
+  });
+
+  it("does not count while open, for another amount or another currency", () => {
+    expect(rampexPaymentMatches({ status: "active", amount: 10, currency: "EUR" }, order)).toBe(
+      false,
+    );
+    expect(rampexPaymentMatches({ status: "completed", amount: 9, currency: "EUR" }, order)).toBe(
+      false,
+    );
+    expect(rampexPaymentMatches({ status: "completed", amount: 10, currency: "USD" }, order)).toBe(
+      false,
+    );
   });
 });

@@ -20,6 +20,7 @@ const checkoutSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255),
   // The buyer must accept the usage rules before a payment can start.
   acceptedRules: z.literal(true),
+  method: z.enum(["card", "rampex"]),
   environment: z.enum(["sandbox", "live"]),
 });
 
@@ -31,6 +32,7 @@ export const createOrderCheckout = createServerFn({ method: "POST" })
     return startCheckout({
       offerId: data.offerId,
       email: data.email,
+      method: data.method,
       environment: data.environment,
       origin,
     });

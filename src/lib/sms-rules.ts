@@ -124,6 +124,25 @@ export function isCheckoutPaid(paymentStatus: unknown): boolean {
   return paymentStatus === "paid" || paymentStatus === "no_payment_required";
 }
 
+/**
+ * A Rampex payment counts only when Rampex reports it completed for exactly
+ * the order's price and currency.
+ */
+export function rampexPaymentMatches(
+  payment: { status: unknown; amount: unknown; currency: unknown },
+  order: { priceCents: number; currency: string },
+): boolean {
+  if (payment.status !== "completed") return false;
+  const amount =
+    typeof payment.amount === "string" ? Number(payment.amount) : payment.amount;
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return false;
+  if (typeof payment.currency !== "string") return false;
+  return (
+    Math.round(amount * 100) === order.priceCents &&
+    payment.currency.toLowerCase() === order.currency.toLowerCase()
+  );
+}
+
 /** Test payments never buy a real number on their own: the owner's balance is real money. */
 export function mayAutoProvision(environment: string): boolean {
   return environment === "live";

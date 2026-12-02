@@ -95,6 +95,9 @@ export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
                     <p className="font-medium">{formatMoney(order.priceCents, order.currency)}</p>
                     <div className="mt-1 flex flex-wrap gap-1">
                       <StatusBadge tone={payment.tone}>{payment.label}</StatusBadge>
+                      {order.paymentProvider === "rampex" && (
+                        <StatusBadge tone="neutral">Rampex</StatusBadge>
+                      )}
                       {order.environment === "sandbox" && (
                         <StatusBadge tone="neutral">Test</StatusBadge>
                       )}

@@ -2,10 +2,11 @@ import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, type ErrorComponentProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { CopyButton } from "@/components/copy-button";
 import { Flag } from "@/components/flag";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -87,25 +88,34 @@ function CheckoutPage() {
   useEffect(() => setInteractive(true), []);
   const [formError, setFormError] = useState<string | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [rampex, setRampex] = useState<{ paymentUrl: string; accessToken: string } | null>(null);
 
   const checkout = useMutation({
-    mutationFn: async (email: string) => {
+    mutationFn: async (input: { email: string; method: "card" | "rampex" }) => {
       const result = await startCheckout({
         data: {
           offerId,
-          email,
+          email: input.email,
+          method: input.method,
           acceptedRules: true,
           environment: getStripeEnvironment(),
         },
       });
       if ("error" in result) throw new Error(result.error);
-      return result.clientSecret;
+      return result;
     },
-    onSuccess: (secret) => setClientSecret(secret),
+    onSuccess: (result) => {
+      if ("clientSecret" in result) setClientSecret(result.clientSecret);
+      else setRampex(result);
+    },
   });
 
-  function handleSubmit(event: React.FormEvent) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The pressed button says how the buyer wants to pay.
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const method =
+      submitter instanceof HTMLButtonElement && submitter.value === "rampex" ? "rampex" : "card";
     const email = emailRef.current?.value.trim() ?? "";
     // No payment without accepted usage rules.
     if (!rulesRef.current?.checked) {
@@ -117,11 +127,11 @@ function CheckoutPage() {
       return;
     }
     setFormError(null);
-    checkout.mutate(email);
+    checkout.mutate({ email, method });
   }
 
   if (!data) return <OfferGone />;
-  const { offer, availability } = data;
+  const { offer, availability, rampexEnabled } = data;
   const unavailable = availability === "unavailable";
 
   return (
@@ -172,7 +182,49 @@ function CheckoutPage() {
         </aside>
 
         <section className="rounded-xl border border-border bg-card p-6 shadow-card">
-          {clientSecret ? (
+          {rampex ? (
+            <div>
+              <h2 className="text-xl font-semibold">Zahlung über Rampex</h2>
+              <ol className="mt-4 space-y-5 text-sm">
+                <li>
+                  <p className="font-medium">1. Speichere deinen privaten Link</p>
+                  <p className="mt-1 text-ink-soft">
+                    Nur über diesen Link kommst du zu deiner Nummer und deinen SMS.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Link
+                      to="/n/$token"
+                      params={{ token: rampex.accessToken }}
+                      target="_blank"
+                      className="font-semibold underline"
+                    >
+                      Meinen privaten Link öffnen
+                    </Link>
+                    <CopyButton
+                      variant="outline"
+                      size="sm"
+                      label="Privaten Link kopieren"
+                      value={() => `${window.location.origin}/n/${rampex.accessToken}`}
+                    >
+                      Link kopieren
+                    </CopyButton>
+                  </div>
+                </li>
+                <li>
+                  <p className="font-medium">2. Bezahle bei Rampex</p>
+                  <p className="mt-1 text-ink-soft">
+                    Die Zahlung öffnet sich in einem neuen Fenster. Sobald sie bestätigt ist,
+                    erscheint deine Nummer unter deinem privaten Link.
+                  </p>
+                  <Button asChild size="lg" className="mt-3 w-full">
+                    <a href={rampex.paymentUrl} target="_blank" rel="noopener noreferrer">
+                      Jetzt bei Rampex bezahlen <ExternalLink />
+                    </a>
+                  </Button>
+                </li>
+              </ol>
+            </div>
+          ) : clientSecret ? (
             <div>
               <h2 className="text-xl font-semibold">Zahlung</h2>
               <p className="mt-1 text-sm text-ink-soft">
@@ -228,15 +280,42 @@ function CheckoutPage() {
                   {formError ?? checkout.error?.message}
                 </p>
               )}
-              <Button
-                type="submit"
-                size="lg"
-                className="w-full"
-                disabled={!interactive || unavailable || checkout.isPending}
-              >
-                {checkout.isPending && <Loader2 className="animate-spin" />}
-                Weiter zur Zahlung
-              </Button>
+              <div className="space-y-3">
+                <Button
+                  type="submit"
+                  name="method"
+                  value="card"
+                  size="lg"
+                  className="w-full"
+                  disabled={!interactive || unavailable || checkout.isPending}
+                >
+                  {checkout.isPending && checkout.variables.method === "card" && (
+                    <Loader2 className="animate-spin" />
+                  )}
+                  {rampexEnabled ? "Mit Karte bezahlen" : "Weiter zur Zahlung"}
+                </Button>
+                {rampexEnabled && (
+                  <>
+                    <Button
+                      type="submit"
+                      name="method"
+                      value="rampex"
+                      size="lg"
+                      variant="outline"
+                      className="w-full"
+                      disabled={!interactive || unavailable || checkout.isPending}
+                    >
+                      {checkout.isPending && checkout.variables.method === "rampex" && (
+                        <Loader2 className="animate-spin" />
+                      )}
+                      Über Rampex bezahlen
+                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      Rampex öffnet eine eigene Zahlungsseite mit weiteren Zahlungsarten.
+                    </p>
+                  </>
+                )}
+              </div>
               {unavailable && (
                 <p className="text-sm text-muted-foreground">
                   Für dieses Angebot ist gerade keine Nummer frei. Bitte wähle ein anderes Angebot.

@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as KaufenOfferIdRouteImport } from './routes/kaufen.$offerId'
 import { Route as NTokenRouteImport } from './routes/n.$token'
+import { Route as ApiPublicPaymentsRampexRouteImport } from './routes/api/public/payments/rampex'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +59,11 @@ const NTokenRoute = NTokenRouteImport.update({
   path: '/n/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPaymentsRampexRoute = ApiPublicPaymentsRampexRouteImport.update({
+  id: '/api/public/payments/rampex',
+  path: '/api/public/payments/rampex',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRoutesById {
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
 export interface FileRouteTypes {
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
   id:
     | '__root__'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
   fileRoutesById: FileRoutesById
 }
@@ -139,6 +151,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   KaufenOfferIdRoute: typeof KaufenOfferIdRoute
   NTokenRoute: typeof NTokenRoute
+  ApiPublicPaymentsRampexRoute: typeof ApiPublicPaymentsRampexRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
 }
 
@@ -200,6 +213,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payments/rampex': {
+      id: '/api/public/payments/rampex'
+      path: '/api/public/payments/rampex'
+      fullPath: '/api/public/payments/rampex'
+      preLoaderRoute: typeof ApiPublicPaymentsRampexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/webhook': {
       id: '/api/public/payments/webhook'
       path: '/api/public/payments/webhook'
@@ -229,6 +249,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   KaufenOfferIdRoute: KaufenOfferIdRoute,
   NTokenRoute: NTokenRoute,
+  ApiPublicPaymentsRampexRoute: ApiPublicPaymentsRampexRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
 }
 export const routeTree = rootRouteImport

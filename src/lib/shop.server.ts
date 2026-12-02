@@ -5,6 +5,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { ACCESS_TOKEN_PATTERN, resolveLinkState, type LinkState } from "./sms-rules";
+import { createRampexLink, isRampexConfigured } from "./rampex.server";
 import { createStripeClient, getStripeErrorMessage, type StripeEnv } from "./stripe.server";
 import {
   describeProviderError,
@@ -111,22 +112,35 @@ async function checkAvailability(offer: PublicOffer): Promise<Availability> {
 
 export async function fetchOfferWithAvailability(
   offerId: string,
-): Promise<{ offer: PublicOffer; availability: Availability } | null> {
+): Promise<{ offer: PublicOffer; availability: Availability; rampexEnabled: boolean } | null> {
   const offer = await fetchOffer(offerId);
   if (!offer) return null;
-  return { offer, availability: await checkAvailability(offer) };
+  return {
+    offer,
+    availability: await checkAvailability(offer),
+    rampexEnabled: isRampexConfigured(),
+  };
 }
 
-export type CheckoutStart = { clientSecret: string } | { error: string };
+export type CheckoutStart =
+  | { clientSecret: string }
+  /** Rampex: the buyer pays on Rampex's page and keeps the private link to come back to. */
+  | { paymentUrl: string; accessToken: string }
+  | { error: string };
 
 export async function startCheckout(input: {
   offerId: string;
   email: string;
+  method: "card" | "rampex";
   environment: StripeEnv;
   origin: string;
 }): Promise<CheckoutStart> {
   const offer = await fetchOffer(input.offerId);
   if (!offer) return { error: "Dieses Angebot ist nicht mehr verfügbar." };
+  const viaRampex = input.method === "rampex";
+  if (viaRampex && !isRampexConfigured()) {
+    return { error: "Diese Zahlungsart ist gerade nicht verfügbar." };
+  }
 
   const availability = await checkAvailability(offer);
   if (availability === "unavailable") {
@@ -153,7 +167,9 @@ export async function startCheckout(input: {
       price_cents: offer.priceCents,
       currency: offer.currency,
       buyer_email: input.email,
-      environment: input.environment,
+      // Rampex has no test mode: every Rampex payment is real money.
+      environment: viaRampex ? "live" : input.environment,
+      payment_provider: viaRampex ? "rampex" : "stripe",
       access_token_hash: await hashAccessToken(token),
       terms_accepted_at: new Date().toISOString(),
     })
@@ -162,6 +178,31 @@ export async function startCheckout(input: {
   if (insertError || !order) {
     console.error("[checkout] could not create order", insertError);
     return { error: "Die Bestellung konnte nicht angelegt werden. Bitte versuche es erneut." };
+  }
+
+  if (viaRampex) {
+    try {
+      const link = await createRampexLink({
+        orderId: order.id,
+        amountCents: offer.priceCents,
+        currency: offer.currency,
+        email: input.email,
+        description: `Virtuelle Nummer ${offer.countryName} (${offer.duration})`,
+      });
+      const { error: updateError } = await supabaseAdmin
+        .from("orders")
+        .update({ rampex_link_id: link.linkId, updated_at: new Date().toISOString() })
+        .eq("id", order.id);
+      if (updateError) throw new Error(`Could not store payment link: ${updateError.message}`);
+      return { paymentUrl: link.redirectUrl, accessToken: token };
+    } catch (error) {
+      console.error("[checkout] could not start Rampex payment", order.id, error);
+      await supabaseAdmin
+        .from("orders")
+        .update({ payment_status: "failed", updated_at: new Date().toISOString() })
+        .eq("id", order.id);
+      return { error: "Die Zahlung über Rampex konnte nicht gestartet werden. Bitte versuche es erneut." };
+    }
   }
 
   try {

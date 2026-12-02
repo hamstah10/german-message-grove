@@ -63,6 +63,7 @@ export interface AdminOrder {
   priceCents: number;
   currency: string;
   environment: string;
+  paymentProvider: string;
   paymentStatus: string;
   fulfillmentStatus: string;
   phoneNumber: string | null;
@@ -102,7 +103,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     supabase
       .from("orders")
       .select(
-        "id, created_at, buyer_email, country_name, number_type, duration, price_cents, currency, environment, payment_status, fulfillment_status, phone_number, provider_number_id, number_expires_at, charged_usd, error_code, error_message, access_revoked_at",
+        "id, created_at, buyer_email, country_name, number_type, duration, price_cents, currency, environment, payment_provider, payment_status, fulfillment_status, phone_number, provider_number_id, number_expires_at, charged_usd, error_code, error_message, access_revoked_at",
       )
       .order("created_at", { ascending: false })
       .limit(200),
@@ -128,6 +129,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     priceCents: row.price_cents,
     currency: row.currency,
     environment: row.environment,
+    paymentProvider: row.payment_provider,
     paymentStatus: row.payment_status,
     fulfillmentStatus: row.fulfillment_status,
     phoneNumber: row.phone_number,
