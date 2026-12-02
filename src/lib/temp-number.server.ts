@@ -259,6 +259,8 @@ export function describeProviderError(error: unknown): string {
       return "Die Verbindung zu Temp Number ist nicht eingerichtet.";
     case "network":
       return "Temp Number ist gerade nicht erreichbar.";
+    case "private_email_closed":
+      return "Das Postfach ist geschlossen, weil die Nummer storniert oder erstattet wurde.";
     default:
       break;
   }
@@ -269,4 +271,71 @@ export function describeProviderError(error: unknown): string {
   if (error.status === 422) return "Temp Number hat die Anfrage abgelehnt.";
   if (error.status >= 500) return "Temp Number meldet eine Störung.";
   return "Die Anfrage an Temp Number ist fehlgeschlagen.";
+}
+
+export interface PrivateEmail {
+  address: string | null;
+  status: string;
+  unread_count: number;
+  eligible: boolean;
+  suggestions: string[];
+}
+
+export interface PrivateEmailSummary {
+  id: number;
+  from_email: string;
+  from_name: string | null;
+  subject: string | null;
+  preview: string | null;
+  attachment_count: number;
+  is_read: boolean;
+  received_at: string;
+}
+
+export interface PrivateEmailBody {
+  id: number;
+  subject: string | null;
+  from_email: string;
+  from_name: string | null;
+  received_at: string;
+  html: string | null;
+  text: string | null;
+  attachments?: { index: number; filename: string; content_type: string; size_bytes: number }[];
+}
+
+export async function getPrivateEmail(numberId: number): Promise<PrivateEmail> {
+  const result = await call<{ data: PrivateEmail }>(`/numbers/${numberId}/private-email`);
+  return result.data;
+}
+
+export async function claimPrivateEmail(input: {
+  numberId: number;
+  localPart: string;
+}): Promise<PrivateEmail> {
+  const result = await call<{ data: PrivateEmail }>(`/numbers/${input.numberId}/private-email`, {
+    method: "POST",
+    body: { local_part: input.localPart },
+    timeoutMs: 45_000,
+  });
+  return result.data;
+}
+
+export async function listPrivateEmails(
+  numberId: number,
+): Promise<{ emails: PrivateEmailSummary[]; unreadCount: number }> {
+  const result = await call<{ data: PrivateEmailSummary[]; unread_count?: number }>(
+    `/numbers/${numberId}/private-email/inbox`,
+    { query: { page: "1", per_page: "50" } },
+  );
+  return { emails: result.data ?? [], unreadCount: Number(result.unread_count ?? 0) };
+}
+
+export async function getPrivateEmailBody(input: {
+  numberId: number;
+  messageId: number;
+}): Promise<PrivateEmailBody> {
+  const result = await call<{ data: PrivateEmailBody }>(
+    `/numbers/${input.numberId}/private-email/inbox/${input.messageId}/body`,
+  );
+  return result.data;
 }

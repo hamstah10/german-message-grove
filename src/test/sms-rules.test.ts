@@ -4,8 +4,10 @@ import {
   checkCancelWindow,
   INBOX_POLL_MS,
   isCheckoutPaid,
+  mailNameProblem,
   mayAutoProvision,
   nextPollDelayMs,
+  offerMargin,
   parsePriceToCents,
   resolveLinkState,
 } from "@/lib/sms-rules";
@@ -161,5 +163,31 @@ describe("extractCode", () => {
     expect(extractCode("SIGNAL-Code: 263061. Gib diesen Code nicht weiter.")).toBe("263061");
     expect(extractCode("Dein WhatsApp Code: 898-419")).toBe("898419");
     expect(extractCode("Willkommen bei uns!")).toBeNull();
+  });
+});
+
+describe("private mailbox name", () => {
+  it("accepts 3 to 64 letters, digits, dots, hyphens and underscores", () => {
+    expect(mailNameProblem("abc")).toBeNull();
+    expect(mailNameProblem("alex.smith_42-x")).toBeNull();
+    expect(mailNameProblem("a".repeat(64))).toBeNull();
+  });
+
+  it("refuses names that are too short, too long or use other characters", () => {
+    expect(mailNameProblem("ab")).toMatch(/zu kurz/);
+    expect(mailNameProblem("a".repeat(65))).toMatch(/zu lang/);
+    expect(mailNameProblem("alex smith")).toMatch(/Erlaubt/);
+    expect(mailNameProblem("alex@privnum.com")).toMatch(/Erlaubt/);
+  });
+});
+
+describe("offer margin", () => {
+  it("is the sale price minus the purchase cost, as a share of the sale price", () => {
+    expect(offerMargin(4.99, 1000)).toEqual({ marginCents: 501, percent: 50 });
+    expect(offerMargin(2.5, 1000)).toEqual({ marginCents: 750, percent: 75 });
+  });
+
+  it("is negative when the offer sells below cost", () => {
+    expect(offerMargin(12, 1000)).toEqual({ marginCents: -200, percent: -20 });
   });
 });

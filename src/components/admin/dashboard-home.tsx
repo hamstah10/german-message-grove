@@ -20,6 +20,7 @@ import type { AdminDashboard } from "@/lib/admin.server";
 import { countryLabel, formatDateTime, formatRemaining, formatUsd } from "@/lib/format";
 import { extractCode, formatMoney } from "@/lib/sms-rules";
 import { CodeChip } from "./code-chip";
+import { countPerDay, lastDays, Sparkline, sumPerDay } from "./sparkline";
 import { inboxNumbers, MAX_INBOX_NUMBERS, useInboxes } from "./use-inboxes";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -77,6 +78,23 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
   );
   const revenueCents = paidThisMonth.reduce((sum, order) => sum + order.priceCents, 0);
   const problems = data.orders.filter((order) => order.fulfillmentStatus === "needs_review");
+  const days = lastDays(now);
+  const numbersTrend = countPerDay(
+    days,
+    data.numbers
+      .filter((number) => number.status !== "cancelled")
+      .map((number) => ({ from: number.purchasedAt, to: number.expiresAt })),
+  );
+  const smsTrend = sumPerDay(
+    days,
+    inbox.messages.map((message) => ({ at: message.receivedAt })),
+  );
+  const revenueTrend = sumPerDay(
+    days,
+    data.orders
+      .filter((order) => order.paymentStatus === "paid" && order.environment === "live")
+      .map((order) => ({ at: order.createdAt, amount: order.priceCents })),
+  );
   const newestNumbers = [...data.numbers]
     .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt))
     .slice(0, 5);
@@ -193,7 +211,10 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardLabel icon={Phone}>Aktive Nummern</CardLabel>
-          <p className="mt-3 font-display text-3xl font-extrabold">{active.length}</p>
+          <div className="mt-3 flex items-end justify-between gap-3">
+            <p className="font-display text-3xl font-extrabold">{active.length}</p>
+            <Sparkline values={numbersTrend} label="Nummern in den letzten 7 Tagen" />
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {expiringSoon.length === 1
               ? "1 läuft in den nächsten 3 Tagen ab"
@@ -202,16 +223,22 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
         </Card>
         <Card>
           <CardLabel icon={MessageSquareText}>SMS diese Woche</CardLabel>
-          <p className="mt-3 font-display text-3xl font-extrabold">{smsThisWeek}</p>
+          <div className="mt-3 flex items-end justify-between gap-3">
+            <p className="font-display text-3xl font-extrabold">{smsThisWeek}</p>
+            <Sparkline values={smsTrend} label="SMS in den letzten 7 Tagen" />
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {inbox.messages.length} insgesamt empfangen
           </p>
         </Card>
         <Card>
           <CardLabel icon={Receipt}>Einnahmen diesen Monat</CardLabel>
-          <p className="mt-3 font-display text-3xl font-extrabold">
-            {formatMoney(revenueCents, "eur")}
-          </p>
+          <div className="mt-3 flex items-end justify-between gap-3">
+            <p className="font-display text-3xl font-extrabold">
+              {formatMoney(revenueCents, "eur")}
+            </p>
+            <Sparkline values={revenueTrend} label="Einnahmen in den letzten 7 Tagen" />
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {paidThisMonth.length === 1
               ? "1 bezahlte Bestellung"

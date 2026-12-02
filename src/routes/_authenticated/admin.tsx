@@ -6,6 +6,7 @@ import {
   Home,
   Loader2,
   LogOut,
+  Mail,
   MessageSquareText,
   Phone,
   Receipt,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { DashboardHome } from "@/components/admin/dashboard-home";
+import { EmailTab } from "@/components/admin/email-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
@@ -29,6 +31,7 @@ const SECTIONS = [
   { key: "dashboard", label: "Dashboard", group: "Arbeitsbereich", icon: Home },
   { key: "nummern", label: "Meine Nummern", group: "Nummern", icon: Phone },
   { key: "posteingang", label: "SMS-Posteingang", group: "Nummern", icon: MessageSquareText },
+  { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
 ] as const;
@@ -249,6 +252,13 @@ function AdminPage() {
           )}
           {data && section === "posteingang" && (
             <InboxTab
+              numbers={data.numbers}
+              error={data.numbersError}
+              selectedNumberId={search.nummer ?? null}
+            />
+          )}
+          {data && section === "email" && (
+            <EmailTab
               numbers={data.numbers}
               error={data.numbersError}
               selectedNumberId={search.nummer ?? null}

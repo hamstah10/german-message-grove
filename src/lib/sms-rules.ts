@@ -164,3 +164,28 @@ export function resolveLinkState(
 }
 
 export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** Why a name before the @ of a private mailbox is not allowed, or null when it is fine. */
+export function mailNameProblem(name: string): string | null {
+  if (name.length < 3) return "Der Name ist zu kurz (mindestens 3 Zeichen).";
+  if (name.length > 64) return "Der Name ist zu lang (höchstens 64 Zeichen).";
+  if (!/^[A-Za-z0-9._-]+$/.test(name)) {
+    return "Erlaubt sind nur Buchstaben, Zahlen, Punkte, Bindestriche und Unterstriche.";
+  }
+  return null;
+}
+
+/**
+ * What an offer earns: sale price minus purchase cost, with the dollar cost taken 1:1 as euros
+ * like in the price suggestion. `percent` is the share of the sale price, payment fees not deducted.
+ */
+export function offerMargin(
+  costUsd: number,
+  priceCents: number,
+): { marginCents: number; percent: number } {
+  const marginCents = priceCents - Math.round(costUsd * 100);
+  return {
+    marginCents,
+    percent: priceCents > 0 ? Math.round((marginCents / priceCents) * 100) : 0,
+  };
+}

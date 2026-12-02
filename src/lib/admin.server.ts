@@ -7,15 +7,21 @@ import { retryPaidOrder } from "./fulfillment.server";
 import {
   checkCancelWindow,
   DURATIONS,
+  mailNameProblem,
   MIN_PRICE_CENTS,
   NUMBER_TYPES,
   suggestSalePriceCents,
 } from "./sms-rules";
 import {
   cancelNumber,
+  claimPrivateEmail,
   describeProviderError,
   getAccount,
   getNumberSms,
+  getPrivateEmail,
+  getPrivateEmailBody,
+  listPrivateEmails,
+  TempNumberError,
   listNumbers,
   listPricing,
   renewNumber,
@@ -314,6 +320,24 @@ export async function setOfferActive(
   return { ok: true };
 }
 
+export async function setOfferPrice(
+  supabase: UserClient,
+  input: { offerId: string; priceCents: number },
+): Promise<ActionResult> {
+  if (input.priceCents < MIN_PRICE_CENTS) {
+    return { ok: false, error: "Der Verkaufspreis muss mindestens 0,50 € betragen." };
+  }
+  const { data, error } = await supabase
+    .from("offers")
+    .update({ price_cents: input.priceCents, updated_at: new Date().toISOString() })
+    .eq("id", input.offerId)
+    .select("id");
+  if (error || !data?.length) {
+    return { ok: false, error: "Der Preis konnte nicht gespeichert werden." };
+  }
+  return { ok: true };
+}
+
 export async function deleteOffer(supabase: UserClient, offerId: string): Promise<ActionResult> {
   const { error } = await supabase.from("offers").delete().eq("id", offerId);
   if (error) return { ok: false, error: "Das Angebot konnte nicht gelöscht werden." };
@@ -448,6 +472,146 @@ export async function loadNumberInbox(numberId: number): Promise<InboxResult> {
           receivedAt: String(message.received_at ?? ""),
         }))
         .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)),
+    };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+export interface AdminMailbox {
+  address: string | null;
+  unreadCount: number;
+  /** True when the number has no address yet and can get one for free. */
+  eligible: boolean;
+  suggestions: string[];
+}
+
+export type MailboxResult = { ok: true; mailbox: AdminMailbox } | { ok: false; error: string };
+
+function toMailbox(data: {
+  address: string | null;
+  unread_count: number;
+  eligible: boolean;
+  suggestions: string[];
+}): AdminMailbox {
+  return {
+    address: data.address ? String(data.address) : null,
+    unreadCount: Number(data.unread_count ?? 0),
+    eligible: Boolean(data.eligible),
+    suggestions: (data.suggestions ?? []).map(String).slice(0, 4),
+  };
+}
+
+/** The free mailbox that belongs to one number, or whether it can still get one. */
+export async function loadMailbox(numberId: number): Promise<MailboxResult> {
+  try {
+    return { ok: true, mailbox: toMailbox(await getPrivateEmail(numberId)) };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+const CLAIM_REFUSALS: Record<string, string> = {
+  too_short: "Der Name ist zu kurz (mindestens 3 Zeichen).",
+  too_long: "Der Name ist zu lang (höchstens 64 Zeichen).",
+  invalid: "Der Name enthält Zeichen, die nicht erlaubt sind.",
+  reserved: "Dieser Name ist reserviert. Bitte wähle einen anderen.",
+  taken: "Dieser Name ist schon vergeben. Bitte wähle einen anderen.",
+};
+
+export async function claimMailbox(input: {
+  numberId: number;
+  localPart: string;
+}): Promise<MailboxResult> {
+  const problem = mailNameProblem(input.localPart);
+  if (problem) return { ok: false, error: problem };
+  try {
+    return { ok: true, mailbox: toMailbox(await claimPrivateEmail(input)) };
+  } catch (error) {
+    if (error instanceof TempNumberError && error.status === 422) {
+      const reason = (error.details as { reason?: unknown } | null | undefined)?.reason;
+      const known = typeof reason === "string" ? CLAIM_REFUSALS[reason] : undefined;
+      return {
+        ok: false,
+        error:
+          known ??
+          "Die Adresse konnte nicht gesichert werden. Die Nummer muss aktiv sein und darf noch kein Postfach haben.",
+      };
+    }
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+export interface AdminMail {
+  id: number;
+  fromEmail: string;
+  fromName: string;
+  subject: string;
+  preview: string;
+  attachmentCount: number;
+  isRead: boolean;
+  receivedAt: string;
+}
+
+export type MailListResult =
+  { ok: true; emails: AdminMail[]; unreadCount: number } | { ok: false; error: string };
+
+/** E-mails of one mailbox, read live from the provider and never stored. */
+export async function loadMailList(numberId: number): Promise<MailListResult> {
+  try {
+    const { emails, unreadCount } = await listPrivateEmails(numberId);
+    return {
+      ok: true,
+      unreadCount,
+      emails: emails.map((email) => ({
+        id: email.id,
+        fromEmail: String(email.from_email ?? ""),
+        fromName: String(email.from_name ?? ""),
+        subject: String(email.subject ?? ""),
+        preview: String(email.preview ?? ""),
+        attachmentCount: Number(email.attachment_count ?? 0),
+        isRead: Boolean(email.is_read),
+        receivedAt: String(email.received_at ?? ""),
+      })),
+    };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+export interface AdminMailBody {
+  subject: string;
+  fromEmail: string;
+  fromName: string;
+  receivedAt: string;
+  html: string;
+  text: string;
+  attachments: { filename: string; sizeBytes: number }[];
+}
+
+export type MailBodyResult = { ok: true; mail: AdminMailBody } | { ok: false; error: string };
+
+/** One full e-mail. The provider marks it as read when it is opened. */
+export async function loadMailBody(input: {
+  numberId: number;
+  messageId: number;
+}): Promise<MailBodyResult> {
+  try {
+    const mail = await getPrivateEmailBody(input);
+    return {
+      ok: true,
+      mail: {
+        subject: String(mail.subject ?? ""),
+        fromEmail: String(mail.from_email ?? ""),
+        fromName: String(mail.from_name ?? ""),
+        receivedAt: String(mail.received_at ?? ""),
+        html: String(mail.html ?? ""),
+        text: String(mail.text ?? ""),
+        attachments: (mail.attachments ?? []).map((file) => ({
+          filename: String(file.filename ?? "Anhang"),
+          sizeBytes: Number(file.size_bytes ?? 0),
+        })),
+      },
     };
   } catch (error) {
     return { ok: false, error: describeProviderError(error) };

@@ -5,9 +5,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   assertAdmin,
   cancelOrderNumber,
+  claimMailbox,
   deleteOffer,
   importAllOffers,
   loadDashboard,
+  loadMailBody,
+  loadMailbox,
+  loadMailList,
   loadNumberInbox,
   loadProviderPricing,
   reissueLink,
@@ -16,6 +20,7 @@ import {
   revokeLink,
   saveOffer,
   setOfferActive,
+  setOfferPrice,
 } from "./admin.server";
 import { DURATIONS, MIN_PRICE_CENTS, NUMBER_TYPES, RENEW_PACKAGES } from "./sms-rules";
 
@@ -70,6 +75,21 @@ export const setOfferActiveFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return setOfferActive(context.supabase, data);
+  });
+
+export const setOfferPriceFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        offerId: z.string().uuid(),
+        priceCents: z.number().int().min(MIN_PRICE_CENTS).max(1_000_000),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return setOfferPrice(context.supabase, data);
   });
 
 export const deleteOfferFn = createServerFn({ method: "POST" })
@@ -138,4 +158,42 @@ export const getNumberInboxFn = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return loadNumberInbox(data.numberId);
+  });
+
+const numberIdSchema = z.object({ numberId: z.number().int().positive() });
+
+export const getMailboxFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => numberIdSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadMailbox(data.numberId);
+  });
+
+export const claimMailboxFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    numberIdSchema.extend({ localPart: z.string().trim().min(1).max(100) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return claimMailbox(data);
+  });
+
+export const getMailListFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => numberIdSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadMailList(data.numberId);
+  });
+
+export const getMailBodyFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    numberIdSchema.extend({ messageId: z.number().int().positive() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadMailBody(data);
   });

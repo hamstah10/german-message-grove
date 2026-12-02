@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Trash2 } from "lucide-react";
+import { Check, Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   importAllOffersFn,
   saveOfferFn,
   setOfferActiveFn,
+  setOfferPriceFn,
 } from "@/lib/admin.functions";
 import type { AdminOffer } from "@/lib/admin.server";
 import { Flag } from "@/components/flag";
@@ -31,6 +32,7 @@ import {
   durationLabel,
   formatMoney,
   numberTypeLabel,
+  offerMargin,
   parsePriceToCents,
   suggestSalePriceCents,
   type Duration,
@@ -78,6 +80,16 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
   });
   const setActive = useAdminAction(useServerFn(setOfferActiveFn), { success: "Angebot geändert" });
   const remove = useAdminAction(useServerFn(deleteOfferFn), { success: "Angebot gelöscht" });
+  const setPriceAction = useAdminAction(useServerFn(setOfferPriceFn), {
+    success: "Preis gespeichert",
+  });
+  const totals = offers.reduce(
+    (sum, offer) => {
+      const margin = offerMargin(offer.costUsd, offer.priceCents);
+      return { margin: sum.margin + margin.marginCents, price: sum.price + offer.priceCents };
+    },
+    { margin: 0, price: 0 },
+  );
 
   return (
     <div className="space-y-6">
@@ -231,6 +243,18 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
 
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold">Deine Angebote</h2>
+        {offers.length > 0 && (
+          <p className="mt-1 text-sm text-ink-soft">
+            Ändere einen Verkaufspreis direkt in der Zeile und bestätige mit dem Haken. Die Marge
+            ist Verkaufspreis minus Einkaufspreis, wobei 1 $ wie 1 € gerechnet wird; Gebühren der
+            Kartenzahlung sind nicht abgezogen. Im Schnitt:{" "}
+            <strong className="text-foreground">
+              {formatMoney(Math.round(totals.margin / offers.length), "eur")}
+            </strong>{" "}
+            pro Angebot ({totals.price > 0 ? Math.round((totals.margin / totals.price) * 100) : 0}{" "}
+            %).
+          </p>
+        )}
         {offers.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Noch keine Angebote. Solange keines aktiv ist, zeigt der Shop „Noch keine Angebote“.
@@ -244,45 +268,24 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
                   <TableHead>Typ</TableHead>
                   <TableHead>Laufzeit</TableHead>
                   <TableHead>Einkauf</TableHead>
-                  <TableHead>Verkauf</TableHead>
+                  <TableHead>Verkauf in €</TableHead>
+                  <TableHead>Marge</TableHead>
                   <TableHead>Im Shop</TableHead>
                   <TableHead className="text-right">Aktion</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {offers.map((offer) => (
-                  <TableRow key={offer.id}>
-                    <TableCell className="font-medium">
-                      <span className="inline-flex items-center gap-2">
-                        <Flag code={offer.countryCode} />
-                        {countryLabel(offer.countryCode, offer.countryName)}
-                      </span>
-                    </TableCell>
-                    <TableCell>{numberTypeLabel(offer.numberType)}</TableCell>
-                    <TableCell>{durationLabel(offer.duration)}</TableCell>
-                    <TableCell>{formatUsd(offer.costUsd)}</TableCell>
-                    <TableCell className="font-medium">
-                      {formatMoney(offer.priceCents, offer.currency)}
-                    </TableCell>
-                    <TableCell>
-                      <Switch
-                        checked={offer.active}
-                        aria-label={`${offer.countryName} ${durationLabel(offer.duration)} im Shop anzeigen`}
-                        onCheckedChange={(active) =>
-                          setActive.mutate({ data: { offerId: offer.id, active } })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => remove.mutate({ data: { offerId: offer.id } })}
-                      >
-                        <Trash2 /> Löschen
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+                  <OfferRow
+                    key={`${offer.id}-${offer.priceCents}`}
+                    offer={offer}
+                    saving={setPriceAction.isPending}
+                    onPrice={(cents) =>
+                      setPriceAction.mutate({ data: { offerId: offer.id, priceCents: cents } })
+                    }
+                    onActive={(active) => setActive.mutate({ data: { offerId: offer.id, active } })}
+                    onDelete={() => remove.mutate({ data: { offerId: offer.id } })}
+                  />
                 ))}
               </TableBody>
             </Table>
@@ -290,5 +293,86 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
         )}
       </section>
     </div>
+  );
+}
+
+function OfferRow({
+  offer,
+  saving,
+  onPrice,
+  onActive,
+  onDelete,
+}: {
+  offer: AdminOffer;
+  saving: boolean;
+  onPrice: (priceCents: number) => void;
+  onActive: (active: boolean) => void;
+  onDelete: () => void;
+}) {
+  const saved = (offer.priceCents / 100).toFixed(2).replace(".", ",").replace(/,00$/, "");
+  const [price, setPrice] = useState(saved);
+  const cents = parsePriceToCents(price);
+  const changed = cents != null && cents !== offer.priceCents;
+  const margin = offerMargin(offer.costUsd, cents ?? offer.priceCents);
+  const name = `${countryLabel(offer.countryCode, offer.countryName)} ${numberTypeLabel(offer.numberType)} ${durationLabel(offer.duration)}`;
+
+  return (
+    <TableRow>
+      <TableCell className="font-medium">
+        <span className="inline-flex items-center gap-2">
+          <Flag code={offer.countryCode} />
+          {countryLabel(offer.countryCode, offer.countryName)}
+        </span>
+      </TableCell>
+      <TableCell>{numberTypeLabel(offer.numberType)}</TableCell>
+      <TableCell>{durationLabel(offer.duration)}</TableCell>
+      <TableCell>{formatUsd(offer.costUsd)}</TableCell>
+      <TableCell>
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (changed && cents != null) onPrice(cents);
+          }}
+        >
+          <Input
+            aria-label={`Verkaufspreis ${name}`}
+            inputMode="decimal"
+            className="h-8 w-24"
+            value={price}
+            onChange={(event) => setPrice(event.target.value)}
+            aria-invalid={cents == null}
+          />
+          <Button
+            type="submit"
+            size="icon"
+            variant={changed ? "default" : "ghost"}
+            className="size-8"
+            aria-label={`Preis speichern ${name}`}
+            disabled={!changed || saving}
+          >
+            <Check />
+          </Button>
+        </form>
+      </TableCell>
+      <TableCell className="whitespace-nowrap">
+        <span className={margin.marginCents < 0 ? "font-medium text-destructive" : "font-medium"}>
+          {formatMoney(margin.marginCents, "eur")}
+        </span>{" "}
+        <span className="text-xs text-muted-foreground">{margin.percent} %</span>
+      </TableCell>
+      <TableCell>
+        <Switch
+          checked={offer.active}
+          aria-label={`${name} im Shop anzeigen`}
+          onCheckedChange={onActive}
+        />
+      </TableCell>
+      <TableCell className="text-right">
+        <Button variant="ghost" size="sm" onClick={onDelete}>
+          <Trash2 /> Löschen
+        </Button>
+      </TableCell>
+    </TableRow>
   );
 }
