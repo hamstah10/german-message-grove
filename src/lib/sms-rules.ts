@@ -47,7 +47,7 @@ export function parsePriceToCents(input: string): number | null {
 }
 
 /** Surcharge on the purchase cost that bulk import suggests when the owner names none, in percent. */
-export const DEFAULT_MARKUP_PERCENT = 50;
+export const DEFAULT_MARKUP_PERCENT = 100;
 
 /**
  * Sale price for a package bought at `costUsd`: the dollar amount is taken 1:1 as euros,
