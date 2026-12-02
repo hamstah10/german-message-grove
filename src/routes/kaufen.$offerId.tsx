@@ -76,6 +76,15 @@ function OfferError({ reset }: ErrorComponentProps) {
   );
 }
 
+/** Rampex must keep working while card payments are not set up for this version. */
+function cardEnvironment(): "sandbox" | "live" | null {
+  try {
+    return getStripeEnvironment();
+  } catch {
+    return null;
+  }
+}
+
 function CheckoutPage() {
   const { offerId } = Route.useParams();
   const { data } = useSuspenseQuery(offerQuery(offerId));
@@ -98,7 +107,9 @@ function CheckoutPage() {
           email: input.email,
           method: input.method,
           acceptedRules: true,
-          environment: getStripeEnvironment(),
+          // Only card payments have a test environment; the server ignores it for Rampex.
+          environment:
+            input.method === "rampex" ? (cardEnvironment() ?? "live") : getStripeEnvironment(),
         },
       });
       if ("error" in result) throw new Error(result.error);
@@ -312,6 +323,8 @@ function CheckoutPage() {
                     </Button>
                     <p className="text-xs text-muted-foreground">
                       Rampex öffnet eine eigene Zahlungsseite mit weiteren Zahlungsarten.
+                      {cardEnvironment() === "sandbox" &&
+                        " Achtung: Rampex kennt keinen Testmodus – diese Zahlung ist immer echt."}
                     </p>
                   </>
                 )}
