@@ -1,0 +1,145 @@
+// Pure business rules shared by browser and server code. No secrets, no I/O.
+
+export const DURATIONS = [
+  "halfDay",
+  "oneDay",
+  "oneWeek",
+  "oneMonth",
+  "threeMonths",
+  "sixMonths",
+  "oneYear",
+] as const;
+export type Duration = (typeof DURATIONS)[number];
+
+export const RENEW_PACKAGES = ["oneMonth", "threeMonths", "sixMonths", "oneYear"] as const;
+export type RenewPackage = (typeof RENEW_PACKAGES)[number];
+
+export const NUMBER_TYPES = ["voip", "non_voip"] as const;
+export type NumberType = (typeof NUMBER_TYPES)[number];
+
+export const DURATION_LABELS: Record<Duration, string> = {
+  halfDay: "12 Stunden",
+  oneDay: "24 Stunden",
+  oneWeek: "1 Woche",
+  oneMonth: "1 Monat",
+  threeMonths: "3 Monate",
+  sixMonths: "6 Monate",
+  oneYear: "1 Jahr",
+};
+
+export function durationLabel(duration: string): string {
+  return (DURATION_LABELS as Record<string, string | undefined>)[duration] ?? duration;
+}
+
+export function numberTypeLabel(type: string): string {
+  return type === "non_voip" ? "Mobilfunk (Non-VoIP)" : "VoIP";
+}
+
+/** Smallest price the shop may charge, in cents. */
+export const MIN_PRICE_CENTS = 50;
+
+/** Reads a price typed by the owner ("4,99", "4.99", "5") as cents; null when it is not a valid price. */
+export function parsePriceToCents(input: string): number | null {
+  const cleaned = input.trim().replace(/\s|€/g, "").replace(",", ".");
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(cleaned)) return null;
+  const cents = Math.round(Number(cleaned) * 100);
+  return cents >= MIN_PRICE_CENTS ? cents : null;
+}
+
+export function formatMoney(cents: number, currency: string): string {
+  return new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+  }).format(cents / 100);
+}
+
+/** Temp Number asks for at most one inbox check per number every 5 seconds. */
+export const MIN_POLL_MS = 5_000;
+/** How often an open inbox page checks for new SMS. */
+export const INBOX_POLL_MS = 20_000;
+
+/** Wait before the next inbox check; never faster than the normal pace or the provider's Retry-After. */
+export function nextPollDelayMs(retryAfterSeconds?: number | null): number {
+  const retryMs =
+    typeof retryAfterSeconds === "number" && retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : 0;
+  return Math.max(INBOX_POLL_MS, MIN_POLL_MS, retryMs);
+}
+
+export const CANCEL_OPENS_AFTER_MINUTES = 15;
+export const CANCEL_CLOSES_AFTER_MINUTES = 120;
+
+export type CancelCheck =
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason: "not_active" | "has_sms" | "too_early" | "too_late";
+      secondsUntilOpen?: number;
+    };
+
+/** A number can be cancelled for a refund only 15–120 minutes after purchase, while active and without any SMS. */
+export function checkCancelWindow(input: {
+  purchasedAt: Date;
+  now: Date;
+  status: string;
+  smsCount: number;
+}): CancelCheck {
+  if (input.status !== "active") return { allowed: false, reason: "not_active" };
+  if (input.smsCount > 0) return { allowed: false, reason: "has_sms" };
+  const ageSeconds = (input.now.getTime() - input.purchasedAt.getTime()) / 1000;
+  const opens = CANCEL_OPENS_AFTER_MINUTES * 60;
+  const closes = CANCEL_CLOSES_AFTER_MINUTES * 60;
+  if (ageSeconds < opens) {
+    return { allowed: false, reason: "too_early", secondsUntilOpen: Math.ceil(opens - ageSeconds) };
+  }
+  if (ageSeconds > closes) return { allowed: false, reason: "too_late" };
+  return { allowed: true };
+}
+
+/**
+ * A checkout counts as paid unless the payment is still outstanding
+ * (delayed methods report "unpaid" until the money arrives).
+ */
+export function isCheckoutPaid(paymentStatus: unknown): boolean {
+  return paymentStatus === "paid" || paymentStatus === "no_payment_required";
+}
+
+/** Test payments never buy a real number on their own: the owner's balance is real money. */
+export function mayAutoProvision(environment: string): boolean {
+  return environment === "live";
+}
+
+export type LinkState =
+  | "revoked"
+  | "awaiting_payment"
+  | "payment_failed"
+  | "provisioning"
+  | "needs_review"
+  | "cancelled"
+  | "expired"
+  | "ready";
+
+/** What a buyer's private link shows. Revoked wins over everything; a link ends with its number. */
+export function resolveLinkState(
+  order: {
+    payment_status: string;
+    fulfillment_status: string;
+    access_revoked_at: string | null;
+    number_expires_at: string | null;
+  },
+  now: Date,
+): LinkState {
+  if (order.access_revoked_at) return "revoked";
+  if (order.payment_status === "failed" || order.payment_status === "expired") {
+    return "payment_failed";
+  }
+  if (order.payment_status !== "paid") return "awaiting_payment";
+  if (order.fulfillment_status === "cancelled") return "cancelled";
+  if (order.fulfillment_status === "needs_review") return "needs_review";
+  if (order.fulfillment_status !== "ready") return "provisioning";
+  if (order.number_expires_at && new Date(order.number_expires_at).getTime() <= now.getTime()) {
+    return "expired";
+  }
+  return "ready";
+}
+
+export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;

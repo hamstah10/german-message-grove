@@ -1,0 +1,341 @@
+// Owner-only management logic. Every caller has passed requireSupabaseAuth; assertAdmin checks the role.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Database } from "@/integrations/supabase/types";
+import { retryPaidOrder } from "./fulfillment.server";
+import { checkCancelWindow, MIN_PRICE_CENTS } from "./sms-rules";
+import {
+  cancelNumber,
+  describeProviderError,
+  getAccount,
+  getNumberSms,
+  listNumbers,
+  listPricing,
+  renewNumber,
+  type CountryPricing,
+} from "./temp-number.server";
+import { generateAccessToken, hashAccessToken } from "./tokens.server";
+
+type UserClient = SupabaseClient<Database>;
+
+export type ActionResult<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; error: string };
+
+export async function assertAdmin(supabase: UserClient, userId: string): Promise<void> {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error || data !== true) throw new Error("Forbidden: admin role required");
+}
+
+export interface AdminOffer {
+  id: string;
+  countryCode: string;
+  countryName: string;
+  numberType: string;
+  duration: string;
+  costUsd: number;
+  priceCents: number;
+  currency: string;
+  active: boolean;
+}
+
+export interface AdminOrder {
+  id: string;
+  createdAt: string;
+  buyerEmail: string;
+  countryName: string;
+  numberType: string;
+  duration: string;
+  priceCents: number;
+  currency: string;
+  environment: string;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  phoneNumber: string | null;
+  providerNumberId: number | null;
+  numberExpiresAt: string | null;
+  chargedUsd: number | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  accessRevoked: boolean;
+}
+
+export interface AdminNumber {
+  id: number;
+  phoneNumber: string;
+  countryName: string;
+  numberType: string;
+  status: string;
+  purchasedAt: string;
+  expiresAt: string;
+  orderId: string | null;
+  buyerEmail: string | null;
+}
+
+export interface AdminDashboard {
+  balance: { amount: number; currency: string } | null;
+  balanceError: string | null;
+  numbers: AdminNumber[];
+  numbersError: string | null;
+  orders: AdminOrder[];
+  offers: AdminOffer[];
+}
+
+export async function loadDashboard(supabase: UserClient): Promise<AdminDashboard> {
+  const [offersResult, ordersResult, balanceResult, numbersResult] = await Promise.all([
+    supabase.from("offers").select("*").order("country_name").order("price_cents"),
+    supabase
+      .from("orders")
+      .select(
+        "id, created_at, buyer_email, country_name, number_type, duration, price_cents, currency, environment, payment_status, fulfillment_status, phone_number, provider_number_id, number_expires_at, charged_usd, error_code, error_message, access_revoked_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(200),
+    getAccount().then(
+      (value) => ({ value, error: null }),
+      (error: unknown) => ({ value: null, error: describeProviderError(error) }),
+    ),
+    listNumbers().then(
+      (value) => ({ value, error: null }),
+      (error: unknown) => ({ value: null, error: describeProviderError(error) }),
+    ),
+  ]);
+  if (offersResult.error) throw new Error(`Could not load offers: ${offersResult.error.message}`);
+  if (ordersResult.error) throw new Error(`Could not load orders: ${ordersResult.error.message}`);
+
+  const orders: AdminOrder[] = (ordersResult.data ?? []).map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    buyerEmail: row.buyer_email,
+    countryName: row.country_name,
+    numberType: row.number_type,
+    duration: row.duration,
+    priceCents: row.price_cents,
+    currency: row.currency,
+    environment: row.environment,
+    paymentStatus: row.payment_status,
+    fulfillmentStatus: row.fulfillment_status,
+    phoneNumber: row.phone_number,
+    providerNumberId: row.provider_number_id,
+    numberExpiresAt: row.number_expires_at,
+    chargedUsd: row.charged_usd,
+    errorCode: row.error_code,
+    errorMessage: row.error_message,
+    accessRevoked: row.access_revoked_at != null,
+  }));
+  const orderByNumber = new Map(
+    orders.filter((o) => o.providerNumberId != null).map((o) => [o.providerNumberId, o]),
+  );
+
+  return {
+    balance: balanceResult.value
+      ? { amount: balanceResult.value.balance, currency: balanceResult.value.currency }
+      : null,
+    balanceError: balanceResult.error,
+    numbers: (numbersResult.value ?? []).map((number) => {
+      const order = orderByNumber.get(number.id);
+      return {
+        id: number.id,
+        phoneNumber: number.phone_number,
+        countryName: number.country_name,
+        numberType: number.number_type,
+        status: number.status,
+        purchasedAt: number.purchase_date,
+        expiresAt: number.expire_date,
+        orderId: order?.id ?? null,
+        buyerEmail: order?.buyerEmail ?? null,
+      };
+    }),
+    numbersError: numbersResult.error,
+    orders,
+    offers: (offersResult.data ?? []).map((row) => ({
+      id: row.id,
+      countryCode: row.country_code,
+      countryName: row.country_name,
+      numberType: row.number_type,
+      duration: row.duration,
+      costUsd: Number(row.cost_usd),
+      priceCents: row.price_cents,
+      currency: row.currency,
+      active: row.active,
+    })),
+  };
+}
+
+export async function loadProviderPricing(): Promise<
+  { ok: true; pricing: CountryPricing[] } | { ok: false; error: string }
+> {
+  try {
+    return { ok: true, pricing: await listPricing() };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+export async function saveOffer(
+  supabase: UserClient,
+  input: { countryCode: string; numberType: string; duration: string; priceCents: number },
+): Promise<ActionResult> {
+  if (input.priceCents < MIN_PRICE_CENTS) {
+    return { ok: false, error: "Der Verkaufspreis muss mindestens 0,50 € betragen." };
+  }
+  let pricing: CountryPricing[];
+  try {
+    pricing = await listPricing();
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+  // Country name and purchase cost come from the provider's live price list, not from the browser.
+  const country = pricing.find((entry) => entry.country_code === input.countryCode);
+  const pack = country?.packages.find(
+    (entry) => entry.number_type === input.numberType && entry.duration === input.duration,
+  );
+  if (!country || !pack) {
+    return { ok: false, error: "Temp Number bietet diese Kombination nicht mehr an." };
+  }
+
+  const { error } = await supabase.from("offers").upsert(
+    {
+      country_code: country.country_code,
+      country_name: country.country_name,
+      number_type: pack.number_type,
+      duration: pack.duration,
+      duration_label: pack.duration_label,
+      cost_usd: pack.price,
+      price_cents: input.priceCents,
+      currency: "eur",
+      active: true,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "country_code,number_type,duration" },
+  );
+  if (error) {
+    console.error("[admin] could not save offer", error);
+    return { ok: false, error: "Das Angebot konnte nicht gespeichert werden." };
+  }
+  return { ok: true };
+}
+
+export async function setOfferActive(
+  supabase: UserClient,
+  input: { offerId: string; active: boolean },
+): Promise<ActionResult> {
+  const { error } = await supabase
+    .from("offers")
+    .update({ active: input.active, updated_at: new Date().toISOString() })
+    .eq("id", input.offerId);
+  if (error) return { ok: false, error: "Das Angebot konnte nicht geändert werden." };
+  return { ok: true };
+}
+
+export async function deleteOffer(supabase: UserClient, offerId: string): Promise<ActionResult> {
+  const { error } = await supabase.from("offers").delete().eq("id", offerId);
+  if (error) return { ok: false, error: "Das Angebot konnte nicht gelöscht werden." };
+  return { ok: true };
+}
+
+export async function retryOrder(input: {
+  orderId: string;
+  confirmRealPurchase: boolean;
+}): Promise<ActionResult> {
+  if (!input.confirmRealPurchase) {
+    return { ok: false, error: "Bitte bestätige, dass eine echte Nummer gekauft werden soll." };
+  }
+  const outcome = await retryPaidOrder(input.orderId);
+  if (outcome === "not_eligible") {
+    return {
+      ok: false,
+      error: "Diese Bestellung ist nicht bezahlt oder wird gerade bereitgestellt.",
+    };
+  }
+  const { data } = await supabaseAdmin
+    .from("orders")
+    .select("fulfillment_status, error_message")
+    .eq("id", input.orderId)
+    .maybeSingle();
+  if (data?.fulfillment_status === "ready") return { ok: true };
+  return { ok: false, error: data?.error_message ?? "Die Bereitstellung ist fehlgeschlagen." };
+}
+
+export async function renewOrderNumber(input: {
+  numberId: number;
+  renewPackage: string;
+  actionId: string;
+}): Promise<ActionResult<{ expiresAt: string; chargedUsd: number | null }>> {
+  try {
+    const { number, charged } = await renewNumber({
+      numberId: input.numberId,
+      renewPackage: input.renewPackage,
+      idempotencyKey: input.actionId,
+    });
+    await supabaseAdmin
+      .from("orders")
+      .update({ number_expires_at: number.expire_date, updated_at: new Date().toISOString() })
+      .eq("provider_number_id", input.numberId);
+    return { ok: true, expiresAt: number.expire_date, chargedUsd: charged };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+const CANCEL_REASONS: Record<string, string> = {
+  not_active: "Die Nummer ist nicht mehr aktiv.",
+  has_sms: "Die Nummer hat bereits SMS empfangen und kann nicht mehr erstattet werden.",
+  too_early: "Eine Stornierung ist erst 15 Minuten nach dem Kauf möglich.",
+  too_late: "Die Stornierung war nur bis 120 Minuten nach dem Kauf möglich.",
+};
+
+export async function cancelOrderNumber(input: {
+  numberId: number;
+  actionId: string;
+}): Promise<ActionResult<{ refundedUsd: number | null }>> {
+  try {
+    const { number, messages } = await getNumberSms(input.numberId);
+    const check = checkCancelWindow({
+      purchasedAt: new Date(number.purchase_date),
+      now: new Date(),
+      status: number.status,
+      smsCount: messages.length,
+    });
+    if (!check.allowed) {
+      return { ok: false, error: CANCEL_REASONS[check.reason] ?? "Stornierung nicht möglich." };
+    }
+    const { refunded } = await cancelNumber({
+      numberId: input.numberId,
+      idempotencyKey: input.actionId,
+    });
+    await supabaseAdmin
+      .from("orders")
+      .update({ fulfillment_status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("provider_number_id", input.numberId);
+    return { ok: true, refundedUsd: refunded };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+export async function reissueLink(orderId: string): Promise<ActionResult<{ token: string }>> {
+  const token = generateAccessToken();
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .update({
+      access_token_hash: await hashAccessToken(token),
+      access_revoked_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", orderId)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: "Der Link konnte nicht erneuert werden." };
+  return { ok: true, token };
+}
+
+export async function revokeLink(orderId: string): Promise<ActionResult> {
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .update({ access_revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("id", orderId)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: "Der Link konnte nicht gesperrt werden." };
+  return { ok: true };
+}

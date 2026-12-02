@@ -14,16 +14,222 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      offers: {
+        Row: {
+          active: boolean
+          cost_usd: number
+          country_code: string
+          country_name: string
+          created_at: string
+          currency: string
+          duration: string
+          duration_label: string
+          id: string
+          number_type: string
+          price_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          cost_usd: number
+          country_code: string
+          country_name: string
+          created_at?: string
+          currency?: string
+          duration: string
+          duration_label: string
+          id?: string
+          number_type: string
+          price_cents: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          cost_usd?: number
+          country_code?: string
+          country_name?: string
+          created_at?: string
+          currency?: string
+          duration?: string
+          duration_label?: string
+          id?: string
+          number_type?: string
+          price_cents?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          access_revoked_at: string | null
+          access_token_hash: string
+          buyer_email: string
+          charged_usd: number | null
+          country_code: string
+          country_name: string
+          created_at: string
+          currency: string
+          duration: string
+          duration_label: string
+          environment: string
+          error_code: string | null
+          error_message: string | null
+          fulfillment_status: string
+          id: string
+          idempotency_key: string
+          number_expires_at: string | null
+          number_type: string
+          offer_id: string | null
+          payment_status: string
+          phone_number: string | null
+          price_cents: number
+          provider_number_id: number | null
+          purchased_at: string | null
+          stripe_session_id: string | null
+          terms_accepted_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_revoked_at?: string | null
+          access_token_hash: string
+          buyer_email: string
+          charged_usd?: number | null
+          country_code: string
+          country_name: string
+          created_at?: string
+          currency: string
+          duration: string
+          duration_label: string
+          environment: string
+          error_code?: string | null
+          error_message?: string | null
+          fulfillment_status?: string
+          id?: string
+          idempotency_key?: string
+          number_expires_at?: string | null
+          number_type: string
+          offer_id?: string | null
+          payment_status?: string
+          phone_number?: string | null
+          price_cents: number
+          provider_number_id?: number | null
+          purchased_at?: string | null
+          stripe_session_id?: string | null
+          terms_accepted_at: string
+          updated_at?: string
+        }
+        Update: {
+          access_revoked_at?: string | null
+          access_token_hash?: string
+          buyer_email?: string
+          charged_usd?: number | null
+          country_code?: string
+          country_name?: string
+          created_at?: string
+          currency?: string
+          duration?: string
+          duration_label?: string
+          environment?: string
+          error_code?: string | null
+          error_message?: string | null
+          fulfillment_status?: string
+          id?: string
+          idempotency_key?: string
+          number_expires_at?: string | null
+          number_type?: string
+          offer_id?: string | null
+          payment_status?: string
+          phone_number?: string | null
+          price_cents?: number
+          provider_number_id?: number | null
+          purchased_at?: string | null
+          stripe_session_id?: string | null
+          terms_accepted_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_events: {
+        Row: {
+          environment: string
+          event_id: string
+          event_type: string
+          order_id: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          environment: string
+          event_id: string
+          event_type: string
+          order_id?: string | null
+          received_at?: string
+        }
+        Update: {
+          environment?: string
+          event_id?: string
+          event_type?: string
+          order_id?: string | null
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      claim_first_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +356,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const

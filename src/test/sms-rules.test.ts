@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  checkCancelWindow,
+  INBOX_POLL_MS,
+  isCheckoutPaid,
+  mayAutoProvision,
+  nextPollDelayMs,
+  parsePriceToCents,
+  resolveLinkState,
+} from "@/lib/sms-rules";
+
+const bought = new Date("2026-12-02T10:00:00Z");
+const minutesLater = (minutes: number) => new Date(bought.getTime() + minutes * 60_000);
+
+describe("cancel with refund", () => {
+  it("is refused in the first 15 minutes and says how long to wait", () => {
+    const result = checkCancelWindow({
+      purchasedAt: bought,
+      now: minutesLater(10),
+      status: "active",
+      smsCount: 0,
+    });
+    expect(result).toEqual({ allowed: false, reason: "too_early", secondsUntilOpen: 300 });
+  });
+
+  it("is allowed between 15 and 120 minutes after purchase", () => {
+    for (const minutes of [15, 60, 120]) {
+      expect(
+        checkCancelWindow({ purchasedAt: bought, now: minutesLater(minutes), status: "active", smsCount: 0 }),
+      ).toEqual({ allowed: true });
+    }
+  });
+
+  it("is refused after 120 minutes", () => {
+    expect(
+      checkCancelWindow({ purchasedAt: bought, now: minutesLater(121), status: "active", smsCount: 0 }),
+    ).toEqual({ allowed: false, reason: "too_late" });
+  });
+
+  it("is refused once an SMS arrived or the number is no longer active", () => {
+    expect(
+      checkCancelWindow({ purchasedAt: bought, now: minutesLater(30), status: "active", smsCount: 1 }),
+    ).toEqual({ allowed: false, reason: "has_sms" });
+    expect(
+      checkCancelWindow({ purchasedAt: bought, now: minutesLater(30), status: "expired", smsCount: 0 }),
+    ).toEqual({ allowed: false, reason: "not_active" });
+  });
+});
+
+describe("buying a number after payment", () => {
+  it("counts a checkout as paid only when the money is confirmed", () => {
+    expect(isCheckoutPaid("paid")).toBe(true);
+    expect(isCheckoutPaid("no_payment_required")).toBe(true);
+    expect(isCheckoutPaid("unpaid")).toBe(false);
+    expect(isCheckoutPaid(undefined)).toBe(false);
+  });
+
+  it("never buys a real number automatically for a test payment", () => {
+    expect(mayAutoProvision("sandbox")).toBe(false);
+    expect(mayAutoProvision("live")).toBe(true);
+  });
+});
+
+describe("sell price entered by the owner", () => {
+  it("reads German and English decimals as cents", () => {
+    expect(parsePriceToCents("6,90")).toBe(690);
+    expect(parsePriceToCents("4.99 €")).toBe(499);
+    expect(parsePriceToCents("5")).toBe(500);
+  });
+
+  it("rejects prices below 0,50 € and anything that is not a price", () => {
+    expect(parsePriceToCents("0,49")).toBeNull();
+    expect(parsePriceToCents("abc")).toBeNull();
+    expect(parsePriceToCents("-3")).toBeNull();
+    expect(parsePriceToCents("4,999")).toBeNull();
+  });
+});
+
+describe("inbox refresh pace", () => {
+  it("never checks faster than the normal pace", () => {
+    expect(nextPollDelayMs()).toBe(INBOX_POLL_MS);
+    expect(nextPollDelayMs(2)).toBe(INBOX_POLL_MS);
+  });
+
+  it("waits at least as long as the provider asks", () => {
+    expect(nextPollDelayMs(45)).toBe(45_000);
+  });
+});
+
+describe("private link", () => {
+  const now = new Date("2026-12-02T12:00:00Z");
+  const ready = {
+    payment_status: "paid",
+    fulfillment_status: "ready",
+    access_revoked_at: null,
+    number_expires_at: "2026-12-03T12:00:00Z",
+  };
+
+  it("shows the number only for a paid, provisioned, unexpired order", () => {
+    expect(resolveLinkState(ready, now)).toBe("ready");
+    expect(resolveLinkState({ ...ready, payment_status: "pending" }, now)).toBe("awaiting_payment");
+    expect(resolveLinkState({ ...ready, fulfillment_status: "none" }, now)).toBe("provisioning");
+    expect(resolveLinkState({ ...ready, fulfillment_status: "needs_review" }, now)).toBe("needs_review");
+  });
+
+  it("ends with the number", () => {
+    expect(resolveLinkState({ ...ready, number_expires_at: "2026-12-02T11:59:00Z" }, now)).toBe("expired");
+  });
+
+  it("stays closed once revoked, whatever the order state", () => {
+    expect(resolveLinkState({ ...ready, access_revoked_at: "2026-12-02T11:00:00Z" }, now)).toBe("revoked");
+  });
+});

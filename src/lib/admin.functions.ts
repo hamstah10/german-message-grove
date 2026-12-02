@@ -1,0 +1,119 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  assertAdmin,
+  cancelOrderNumber,
+  deleteOffer,
+  loadDashboard,
+  loadProviderPricing,
+  reissueLink,
+  renewOrderNumber,
+  retryOrder,
+  revokeLink,
+  saveOffer,
+  setOfferActive,
+} from "./admin.server";
+import { DURATIONS, MIN_PRICE_CENTS, NUMBER_TYPES, RENEW_PACKAGES } from "./sms-rules";
+
+// Every function here checks the admin role on the server; the page guard only protects the screen.
+
+export const getAdminDashboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadDashboard(context.supabase);
+  });
+
+export const getProviderPricing = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadProviderPricing();
+  });
+
+const offerSchema = z.object({
+  countryCode: z.string().regex(/^[A-Z]{2}$/),
+  numberType: z.enum(NUMBER_TYPES),
+  duration: z.enum(DURATIONS),
+  priceCents: z.number().int().min(MIN_PRICE_CENTS).max(1_000_000),
+});
+
+export const saveOfferFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => offerSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return saveOffer(context.supabase, data);
+  });
+
+export const setOfferActiveFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ offerId: z.string().uuid(), active: z.boolean() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return setOfferActive(context.supabase, data);
+  });
+
+export const deleteOfferFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ offerId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return deleteOffer(context.supabase, data.offerId);
+  });
+
+export const retryOrderFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ orderId: z.string().uuid(), confirmRealPurchase: z.boolean() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return retryOrder(data);
+  });
+
+export const renewNumberFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        numberId: z.number().int().positive(),
+        renewPackage: z.enum(RENEW_PACKAGES),
+        actionId: z.string().uuid(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return renewOrderNumber(data);
+  });
+
+export const cancelNumberFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ numberId: z.number().int().positive(), actionId: z.string().uuid() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return cancelOrderNumber(data);
+  });
+
+export const reissueLinkFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ orderId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return reissueLink(data.orderId);
+  });
+
+export const revokeLinkFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ orderId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return revokeLink(data.orderId);
+  });
