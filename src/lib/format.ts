@@ -22,3 +22,13 @@ export function formatRemaining(iso: string | null | undefined, now: Date): stri
   if (hours < 48) return `noch ${hours} Std.`;
   return `noch ${Math.floor(hours / 24)} Tage`;
 }
+
+/** German country name for an ISO code ("US" -> "Vereinigte Staaten"); the given name when the code is unknown. */
+export function countryLabel(code: string | null | undefined, fallback: string): string {
+  if (!code || !/^[A-Za-z]{2}$/.test(code)) return fallback;
+  try {
+    return new Intl.DisplayNames(["de"], { type: "region" }).of(code.toUpperCase()) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}

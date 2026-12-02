@@ -24,7 +24,8 @@ import {
   setOfferActiveFn,
 } from "@/lib/admin.functions";
 import type { AdminOffer } from "@/lib/admin.server";
-import { formatUsd } from "@/lib/format";
+import { Flag } from "@/components/flag";
+import { countryLabel, formatUsd } from "@/lib/format";
 import {
   DEFAULT_MARKUP_PERCENT,
   durationLabel,
@@ -251,7 +252,12 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
               <TableBody>
                 {offers.map((offer) => (
                   <TableRow key={offer.id}>
-                    <TableCell className="font-medium">{offer.countryName}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="inline-flex items-center gap-2">
+                        <Flag code={offer.countryCode} />
+                        {countryLabel(offer.countryCode, offer.countryName)}
+                      </span>
+                    </TableCell>
                     <TableCell>{numberTypeLabel(offer.numberType)}</TableCell>
                     <TableCell>{durationLabel(offer.duration)}</TableCell>
                     <TableCell>{formatUsd(offer.costUsd)}</TableCell>

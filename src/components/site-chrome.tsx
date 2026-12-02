@@ -4,11 +4,11 @@ import { BrandMark } from "@/components/brand-mark";
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-border bg-background/90 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link to="/" className="flex min-w-0 items-center gap-2.5">
           <BrandMark className="size-8 shrink-0" />
-          <span className="truncate font-display text-xl font-semibold tracking-tight">
+          <span className="truncate font-display text-xl font-extrabold tracking-tight">
             SMS Desk
           </span>
         </Link>

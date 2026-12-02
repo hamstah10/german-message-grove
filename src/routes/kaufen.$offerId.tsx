@@ -6,10 +6,12 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Flag } from "@/components/flag";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { countryLabel } from "@/lib/format";
 import { createOrderCheckout } from "@/lib/shop.functions";
 import { offerQuery } from "@/lib/shop-queries";
 import { durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
@@ -135,7 +137,10 @@ function CheckoutPage() {
       <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <aside className="h-fit rounded-xl border border-border bg-card p-6 shadow-card">
           <p className="text-sm text-muted-foreground">Deine Auswahl</p>
-          <h1 className="mt-1 text-3xl font-semibold">Nummer aus {offer.countryName}</h1>
+          <h1 className="mt-1 flex items-center gap-3 text-3xl font-bold">
+            <Flag code={offer.countryCode} className="h-7 w-[2.35rem] rounded-md" />
+            <span className="min-w-0">{countryLabel(offer.countryCode, offer.countryName)}</span>
+          </h1>
           <dl className="mt-5 space-y-3 text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Nummerntyp</dt>
