@@ -10,6 +10,7 @@ import {
   Mail,
   Paperclip,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -25,7 +26,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { claimMailboxFn, getMailBodyFn, getMailboxFn, getMailListFn } from "@/lib/admin.functions";
+import {
+  claimMailboxFn,
+  deleteMailFn,
+  getMailBodyFn,
+  getMailboxFn,
+  getMailListFn,
+} from "@/lib/admin.functions";
 import type { AdminMail, AdminMailbox, AdminNumber } from "@/lib/admin.server";
 import { formatDateTime } from "@/lib/format";
 import { extractCode, INBOX_POLL_MS } from "@/lib/sms-rules";
@@ -386,13 +393,27 @@ function MailList({ number, address }: { number: AdminNumber; address: string })
       </section>
 
       <Dialog open={openMail != null} onOpenChange={(next) => !next && setOpenMail(null)}>
-        {openMail && <MailDialog numberId={number.id} email={openMail} />}
+        {openMail && (
+          <MailDialog numberId={number.id} email={openMail} onDeleted={() => setOpenMail(null)} />
+        )}
       </Dialog>
     </div>
   );
 }
 
-function MailDialog({ numberId, email }: { numberId: number; email: AdminMail }) {
+function MailDialog({
+  numberId,
+  email,
+  onDeleted,
+}: {
+  numberId: number;
+  email: AdminMail;
+  onDeleted: () => void;
+}) {
+  const remove = useAdminAction(useServerFn(deleteMailFn), {
+    success: "E-Mail gelöscht",
+    onDone: onDeleted,
+  });
   const loadBody = useServerFn(getMailBodyFn);
   const bodyQuery = useQuery({
     queryKey: ["admin", "mail-body", numberId, email.id],
@@ -455,6 +476,17 @@ function MailDialog({ numberId, email }: { numberId: number; email: AdminMail })
           )}
         </div>
       )}
+      <div className="flex justify-end border-t border-border pt-4">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate({ data: { numberId, messageId: email.id } })}
+        >
+          {remove.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />}
+          E-Mail löschen
+        </Button>
+      </div>
     </DialogContent>
   );
 }

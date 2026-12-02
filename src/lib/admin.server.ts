@@ -13,7 +13,9 @@ import {
   suggestSalePriceCents,
 } from "./sms-rules";
 import {
+  buyNumber,
   cancelNumber,
+  deletePrivateEmail,
   claimPrivateEmail,
   describeProviderError,
   getAccount,
@@ -614,6 +616,62 @@ export async function loadMailBody(input: {
       },
     };
   } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+export async function deleteMail(input: {
+  numberId: number;
+  messageId: number;
+}): Promise<ActionResult> {
+  try {
+    await deletePrivateEmail(input);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+}
+
+/**
+ * The owner buys a number for himself, outside any shop order. The price he confirmed is checked
+ * against the live price list first, and `actionId` is the provider idempotency key.
+ */
+export async function buyOwnerNumber(input: {
+  countryCode: string;
+  numberType: string;
+  duration: string;
+  expectedPriceUsd: number;
+  actionId: string;
+}): Promise<ActionResult<{ phoneNumber: string; chargedUsd: number | null }>> {
+  try {
+    const pricing = await listPricing();
+    const pack = pricing
+      .find((entry) => entry.country_code === input.countryCode)
+      ?.packages.find(
+        (entry) => entry.number_type === input.numberType && entry.duration === input.duration,
+      );
+    if (!pack) return { ok: false, error: "Temp Number bietet diese Kombination nicht mehr an." };
+    if (Math.round(Number(pack.price) * 100) !== Math.round(input.expectedPriceUsd * 100)) {
+      return {
+        ok: false,
+        error: "Der Preis hat sich gerade geändert. Bitte prüfe ihn und bestätige erneut.",
+      };
+    }
+    const { number, charged } = await buyNumber({
+      countryCode: input.countryCode,
+      duration: input.duration,
+      numberType: input.numberType,
+      idempotencyKey: input.actionId,
+    });
+    return { ok: true, phoneNumber: number.phone_number, chargedUsd: charged };
+  } catch (error) {
+    if (error instanceof TempNumberError && !error.definitive) {
+      return {
+        ok: false,
+        error:
+          "Unklar, ob der Kauf geklappt hat. Sieh unter „Meine Nummern“ nach, bevor du es noch einmal versuchst.",
+      };
+    }
     return { ok: false, error: describeProviderError(error) };
   }
 }

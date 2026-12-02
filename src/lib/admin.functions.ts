@@ -4,8 +4,10 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   assertAdmin,
+  buyOwnerNumber,
   cancelOrderNumber,
   claimMailbox,
+  deleteMail,
   deleteOffer,
   importAllOffers,
   loadDashboard,
@@ -196,4 +198,32 @@ export const getMailBodyFn = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return loadMailBody(data);
+  });
+
+export const deleteMailFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    numberIdSchema.extend({ messageId: z.number().int().positive() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return deleteMail(data);
+  });
+
+export const buyOwnerNumberFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        countryCode: z.string().regex(/^[A-Z]{2}$/),
+        numberType: z.enum(NUMBER_TYPES),
+        duration: z.enum(DURATIONS),
+        expectedPriceUsd: z.number().positive().max(10_000),
+        actionId: z.string().uuid(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return buyOwnerNumber(data);
   });

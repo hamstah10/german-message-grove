@@ -11,10 +11,12 @@ import {
   Phone,
   Receipt,
   RefreshCw,
+  ShoppingCart,
   Tag,
   Wallet,
 } from "lucide-react";
 
+import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
 import { EmailTab } from "@/components/admin/email-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
@@ -29,6 +31,7 @@ import { formatUsd } from "@/lib/format";
 
 const SECTIONS = [
   { key: "dashboard", label: "Dashboard", group: "Arbeitsbereich", icon: Home },
+  { key: "kaufen", label: "Nummer kaufen", group: "Arbeitsbereich", icon: ShoppingCart },
   { key: "nummern", label: "Meine Nummern", group: "Nummern", icon: Phone },
   { key: "posteingang", label: "SMS-Posteingang", group: "Nummern", icon: MessageSquareText },
   { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
@@ -244,6 +247,7 @@ function AdminPage() {
             </p>
           )}
           {data && section === "dashboard" && <DashboardHome data={data} />}
+          {data && section === "kaufen" && <BuyTab balanceUsd={data.balance?.amount ?? null} />}
           {data && section === "nummern" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Deine Nummern</h1>

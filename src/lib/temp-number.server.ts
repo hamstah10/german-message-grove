@@ -70,7 +70,7 @@ interface MoneyMeta {
 }
 
 interface CallOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   query?: Record<string, string>;
   body?: Record<string, unknown>;
   idempotencyKey?: string;
@@ -338,4 +338,13 @@ export async function getPrivateEmailBody(input: {
     `/numbers/${input.numberId}/private-email/inbox/${input.messageId}/body`,
   );
   return result.data;
+}
+
+export async function deletePrivateEmail(input: {
+  numberId: number;
+  messageId: number;
+}): Promise<void> {
+  await call<unknown>(`/numbers/${input.numberId}/private-email/inbox/${input.messageId}`, {
+    method: "DELETE",
+  });
 }

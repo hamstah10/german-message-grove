@@ -119,10 +119,10 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
         </div>
         <Link
           to="/admin"
-          search={{ bereich: "angebote" }}
+          search={{ bereich: "kaufen" }}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lift hover:bg-primary/90"
         >
-          <Plus className="size-4" /> Angebote verwalten
+          <Plus className="size-4" /> Nummer kaufen
         </Link>
       </div>
 
