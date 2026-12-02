@@ -4,7 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { retryPaidOrder } from "./fulfillment.server";
-import { checkCancelWindow, MIN_PRICE_CENTS } from "./sms-rules";
+import {
+  checkCancelWindow,
+  DURATIONS,
+  MIN_PRICE_CENTS,
+  NUMBER_TYPES,
+  suggestSalePriceCents,
+} from "./sms-rules";
 import {
   cancelNumber,
   describeProviderError,
@@ -214,6 +220,84 @@ export async function saveOffer(
     return { ok: false, error: "Das Angebot konnte nicht gespeichert werden." };
   }
   return { ok: true };
+}
+
+/**
+ * Puts every package of the provider's live price list into the shop.
+ * New packages get a suggested sale price; existing offers keep theirs unless the owner asks to recalculate.
+ */
+export async function importAllOffers(
+  supabase: UserClient,
+  input: { markupPercent: number; overwritePrices: boolean },
+): Promise<ActionResult<{ added: number; updated: number }>> {
+  let pricing: CountryPricing[];
+  try {
+    pricing = await listPricing();
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
+  const existingResult = await supabase
+    .from("offers")
+    .select("country_code, number_type, duration, price_cents, active");
+  if (existingResult.error) {
+    console.error("[admin] could not read offers", existingResult.error);
+    return { ok: false, error: "Die Angebote konnten nicht gelesen werden." };
+  }
+  const existing = new Map(
+    (existingResult.data ?? []).map((row) => [
+      `${row.country_code}|${row.number_type}|${row.duration}`,
+      row,
+    ]),
+  );
+
+  const durations: readonly string[] = DURATIONS;
+  const numberTypes: readonly string[] = NUMBER_TYPES;
+  const now = new Date().toISOString();
+  let added = 0;
+  let updated = 0;
+  const rows = pricing.flatMap((country) =>
+    country.packages
+      .filter(
+        (pack) =>
+          durations.includes(pack.duration) &&
+          numberTypes.includes(pack.number_type) &&
+          Number.isFinite(Number(pack.price)) &&
+          Number(pack.price) > 0,
+      )
+      .map((pack) => {
+        const current = existing.get(
+          `${country.country_code}|${pack.number_type}|${pack.duration}`,
+        );
+        if (current) updated += 1;
+        else added += 1;
+        return {
+          country_code: country.country_code,
+          country_name: country.country_name,
+          number_type: pack.number_type,
+          duration: pack.duration,
+          duration_label: pack.duration_label,
+          cost_usd: Number(pack.price),
+          price_cents:
+            current && !input.overwritePrices
+              ? current.price_cents
+              : suggestSalePriceCents(Number(pack.price), input.markupPercent),
+          currency: "eur",
+          active: current ? current.active : true,
+          updated_at: now,
+        };
+      }),
+  );
+  if (rows.length === 0) {
+    return { ok: false, error: "Temp Number hat gerade keine Pakete in der Preisliste." };
+  }
+  const { error } = await supabase
+    .from("offers")
+    .upsert(rows, { onConflict: "country_code,number_type,duration" });
+  if (error) {
+    console.error("[admin] could not import offers", error);
+    return { ok: false, error: "Die Angebote konnten nicht gespeichert werden." };
+  }
+  return { ok: true, added, updated };
 }
 
 export async function setOfferActive(

@@ -46,6 +46,20 @@ export function parsePriceToCents(input: string): number | null {
   return cents >= MIN_PRICE_CENTS ? cents : null;
 }
 
+/** Surcharge on the purchase cost that bulk import suggests when the owner names none, in percent. */
+export const DEFAULT_MARKUP_PERCENT = 50;
+
+/**
+ * Sale price for a package bought at `costUsd`: the dollar amount is taken 1:1 as euros,
+ * the surcharge is added and the result is rounded up to the next price ending in ,99.
+ */
+export function suggestSalePriceCents(costUsd: number, markupPercent: number): number {
+  const costCents = Math.round(costUsd * 100);
+  const raw = Math.ceil((costCents * (100 + markupPercent)) / 100);
+  const rounded = Math.ceil((raw - 99) / 100) * 100 + 99;
+  return Math.max(rounded, MIN_PRICE_CENTS);
+}
+
 export function formatMoney(cents: number, currency: string): string {
   return new Intl.NumberFormat("de-DE", {
     style: "currency",

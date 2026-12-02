@@ -138,3 +138,18 @@ describe("private link", () => {
     );
   });
 });
+
+describe("suggestSalePriceCents", () => {
+  it("adds the surcharge and rounds up to the next ,99", async () => {
+    const { suggestSalePriceCents } = await import("@/lib/sms-rules");
+    expect(suggestSalePriceCents(1.99, 50)).toBe(299);
+    expect(suggestSalePriceCents(4.99, 50)).toBe(799);
+    expect(suggestSalePriceCents(99.99, 50)).toBe(14999);
+  });
+
+  it("keeps the purchase amount when there is no surcharge", async () => {
+    const { suggestSalePriceCents } = await import("@/lib/sms-rules");
+    expect(suggestSalePriceCents(4.99, 0)).toBe(499);
+    expect(suggestSalePriceCents(13.5, 0)).toBe(1399);
+  });
+});

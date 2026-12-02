@@ -42,3 +42,4 @@ use the editor.
 - **SMS content is never stored.** Inboxes are read from the provider on demand. Why: no duplicate copy of private messages.
 - **Business rules.** Pure rules (cancel window, poll pace, price parsing, link state) live in `src/lib/sms-rules.ts` with tests in `src/test/sms-rules.test.ts`. Why: one tested place for what the app allows.
 - **Checkout form fields are read on submit, not mirrored in state.** Why: text typed before the page becomes interactive must not be lost.
+- **Bulk offer import.** `importAllOffers` takes every package from the provider's live price list; the suggested sale price comes from `suggestSalePriceCents` in `sms-rules.ts`, and existing offers keep their price and shop visibility unless the owner asks to recalculate. Why: a re-import must not silently overwrite prices the owner set by hand.

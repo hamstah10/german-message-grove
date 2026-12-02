@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -18,16 +19,19 @@ import {
 import {
   deleteOfferFn,
   getProviderPricing,
+  importAllOffersFn,
   saveOfferFn,
   setOfferActiveFn,
 } from "@/lib/admin.functions";
 import type { AdminOffer } from "@/lib/admin.server";
 import { formatUsd } from "@/lib/format";
 import {
+  DEFAULT_MARKUP_PERCENT,
   durationLabel,
   formatMoney,
   numberTypeLabel,
   parsePriceToCents,
+  suggestSalePriceCents,
   type Duration,
   type NumberType,
 } from "@/lib/sms-rules";
@@ -55,6 +59,15 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
   );
   const priceCents = parsePriceToCents(price);
 
+  const [markup, setMarkup] = useState(String(DEFAULT_MARKUP_PERCENT));
+  const [overwritePrices, setOverwritePrices] = useState(false);
+  const markupPercent = /^\d{1,3}$/.test(markup.trim()) ? Number(markup.trim()) : null;
+  const markupValid = markupPercent != null && markupPercent <= 500;
+  const packageCount = pricing.reduce((sum, entry) => sum + entry.packages.length, 0);
+  const importAll = useAdminAction(useServerFn(importAllOffersFn), {
+    success: "Alle Angebote übernommen",
+  });
+
   const save = useAdminAction(useServerFn(saveOfferFn), {
     success: "Angebot gespeichert",
     onDone: () => {
@@ -67,6 +80,59 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
 
   return (
     <div className="space-y-6">
+      <section className="rounded-xl border border-border bg-card p-5">
+        <h2 className="text-xl font-semibold">Alle Angebote übernehmen</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          Übernimmt jedes Paket aus der aktuellen Preisliste von Temp Number
+          {packageCount > 0 ? ` (${packageCount} Pakete in ${pricing.length} Ländern)` : ""} in
+          deinen Shop. Der Verkaufspreis ist der Einkaufspreis plus Aufschlag, aufgerundet auf
+          ,99 €. Einkaufspreise werden dabei immer aktualisiert.
+        </p>
+        <form
+          className="mt-4 grid gap-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] md:items-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!markupValid || markupPercent == null) return;
+            importAll.mutate({ data: { markupPercent, overwritePrices } });
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="import-markup">Aufschlag in %</Label>
+            <Input
+              id="import-markup"
+              inputMode="numeric"
+              value={markup}
+              onChange={(event) => setMarkup(event.target.value)}
+              aria-invalid={!markupValid}
+            />
+          </div>
+          <div className="flex items-center gap-2 md:pb-2">
+            <Checkbox
+              id="import-overwrite"
+              checked={overwritePrices}
+              onCheckedChange={(value) => setOverwritePrices(value === true)}
+            />
+            <Label htmlFor="import-overwrite" className="font-normal">
+              Auch bestehende Verkaufspreise neu berechnen
+            </Label>
+          </div>
+          <Button type="submit" disabled={!markupValid || importAll.isPending}>
+            {importAll.isPending && <Loader2 className="animate-spin" />}
+            Alle übernehmen
+          </Button>
+        </form>
+        {markupValid && markupPercent != null ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Beispiel: Einkauf {formatUsd(4.99)} wird zu{" "}
+            {formatMoney(suggestSalePriceCents(4.99, markupPercent), "eur")}.
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-destructive">
+            Bitte einen Aufschlag zwischen 0 und 500 eingeben.
+          </p>
+        )}
+      </section>
+
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold">Angebot hinzufügen</h2>
         <p className="mt-1 text-sm text-ink-soft">

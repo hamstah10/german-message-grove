@@ -6,6 +6,7 @@ import {
   assertAdmin,
   cancelOrderNumber,
   deleteOffer,
+  importAllOffers,
   loadDashboard,
   loadProviderPricing,
   reissueLink,
@@ -46,6 +47,18 @@ export const saveOfferFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return saveOffer(context.supabase, data);
+  });
+
+export const importAllOffersFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({ markupPercent: z.number().int().min(0).max(500), overwritePrices: z.boolean() })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return importAllOffers(context.supabase, data);
   });
 
 export const setOfferActiveFn = createServerFn({ method: "POST" })
