@@ -18,7 +18,10 @@ export const Route = createFileRoute("/")({
         content:
           "Virtuelle Telefonnummer für eine feste Laufzeit kaufen, per Karte bezahlen und eingehende SMS über einen privaten Link im Browser lesen.",
       },
-      { property: "og:title", content: "SMS Desk – virtuelle Nummer kaufen und SMS online empfangen" },
+      {
+        property: "og:title",
+        content: "SMS Desk – virtuelle Nummer kaufen und SMS online empfangen",
+      },
       {
         property: "og:description",
         content: "Nummer wählen, online bezahlen, SMS über deinen privaten Link lesen.",
@@ -111,7 +114,10 @@ function Index() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-card" aria-hidden="true">
+          <div
+            className="self-start rounded-xl border border-border bg-card p-5 shadow-card"
+            aria-hidden="true"
+          >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <span className="font-mono text-sm text-ink-soft">+44 7700 900123</span>
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-strong">
@@ -128,7 +134,9 @@ function Index() {
                 <p className="mt-1 font-mono text-sm">Willkommen! Deine Anmeldung ist bestätigt.</p>
               </div>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">Beispielansicht deines Posteingangs</p>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Beispielansicht deines Posteingangs
+            </p>
           </div>
         </div>
       </section>
@@ -213,12 +221,17 @@ function Index() {
         <div className="rounded-xl border border-border bg-secondary p-6">
           <h2 className="text-xl font-semibold">Wichtig vor dem Kauf</h2>
           <ul className="mt-3 grid gap-2 text-sm text-ink-soft md:grid-cols-2">
-            <li>• Die Nummer gilt nur für die gekaufte Laufzeit und empfängt danach keine SMS mehr.</li>
+            <li>
+              • Die Nummer gilt nur für die gekaufte Laufzeit und empfängt danach keine SMS mehr.
+            </li>
             <li>• Es können nur SMS empfangen werden – Versand und Anrufe sind nicht möglich.</li>
             <li>• Nicht für Banken, Zahlungsdienste, Krypto, Behörden oder Identitätsprüfungen.</li>
             <li>• Kein Betrug, kein Spam, keine Täuschung – sonst wird der Zugang gesperrt.</li>
           </ul>
-          <Link to="/regeln" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">
+          <Link
+            to="/regeln"
+            className="mt-4 inline-block text-sm font-semibold underline underline-offset-4"
+          >
             Alle Nutzungsregeln lesen
           </Link>
         </div>

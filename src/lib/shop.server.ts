@@ -134,7 +134,8 @@ export async function startCheckout(input: {
   }
   if (availability === "unknown") {
     return {
-      error: "Die Verfügbarkeit konnte gerade nicht geprüft werden. Bitte versuche es gleich noch einmal.",
+      error:
+        "Die Verfügbarkeit konnte gerade nicht geprüft werden. Bitte versuche es gleich noch einmal.",
     };
   }
 
@@ -286,7 +287,12 @@ export async function fetchPrivateNumber(token: string): Promise<PrivateNumberVi
     const { number, messages } = await getNumberSms(order.provider_number_id);
     return {
       ...view,
-      state: number.status === "active" ? "ready" : number.status === "expired" ? "expired" : "cancelled",
+      state:
+        number.status === "active"
+          ? "ready"
+          : number.status === "expired"
+            ? "expired"
+            : "cancelled",
       expiresAt: number.expire_date ?? view.expiresAt,
       messages: messages.map((message) => ({
         id: message.id,

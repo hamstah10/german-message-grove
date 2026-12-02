@@ -27,23 +27,43 @@ describe("cancel with refund", () => {
   it("is allowed between 15 and 120 minutes after purchase", () => {
     for (const minutes of [15, 60, 120]) {
       expect(
-        checkCancelWindow({ purchasedAt: bought, now: minutesLater(minutes), status: "active", smsCount: 0 }),
+        checkCancelWindow({
+          purchasedAt: bought,
+          now: minutesLater(minutes),
+          status: "active",
+          smsCount: 0,
+        }),
       ).toEqual({ allowed: true });
     }
   });
 
   it("is refused after 120 minutes", () => {
     expect(
-      checkCancelWindow({ purchasedAt: bought, now: minutesLater(121), status: "active", smsCount: 0 }),
+      checkCancelWindow({
+        purchasedAt: bought,
+        now: minutesLater(121),
+        status: "active",
+        smsCount: 0,
+      }),
     ).toEqual({ allowed: false, reason: "too_late" });
   });
 
   it("is refused once an SMS arrived or the number is no longer active", () => {
     expect(
-      checkCancelWindow({ purchasedAt: bought, now: minutesLater(30), status: "active", smsCount: 1 }),
+      checkCancelWindow({
+        purchasedAt: bought,
+        now: minutesLater(30),
+        status: "active",
+        smsCount: 1,
+      }),
     ).toEqual({ allowed: false, reason: "has_sms" });
     expect(
-      checkCancelWindow({ purchasedAt: bought, now: minutesLater(30), status: "expired", smsCount: 0 }),
+      checkCancelWindow({
+        purchasedAt: bought,
+        now: minutesLater(30),
+        status: "expired",
+        smsCount: 0,
+      }),
     ).toEqual({ allowed: false, reason: "not_active" });
   });
 });
@@ -101,14 +121,20 @@ describe("private link", () => {
     expect(resolveLinkState(ready, now)).toBe("ready");
     expect(resolveLinkState({ ...ready, payment_status: "pending" }, now)).toBe("awaiting_payment");
     expect(resolveLinkState({ ...ready, fulfillment_status: "none" }, now)).toBe("provisioning");
-    expect(resolveLinkState({ ...ready, fulfillment_status: "needs_review" }, now)).toBe("needs_review");
+    expect(resolveLinkState({ ...ready, fulfillment_status: "needs_review" }, now)).toBe(
+      "needs_review",
+    );
   });
 
   it("ends with the number", () => {
-    expect(resolveLinkState({ ...ready, number_expires_at: "2026-12-02T11:59:00Z" }, now)).toBe("expired");
+    expect(resolveLinkState({ ...ready, number_expires_at: "2026-12-02T11:59:00Z" }, now)).toBe(
+      "expired",
+    );
   });
 
   it("stays closed once revoked, whatever the order state", () => {
-    expect(resolveLinkState({ ...ready, access_revoked_at: "2026-12-02T11:00:00Z" }, now)).toBe("revoked");
+    expect(resolveLinkState({ ...ready, access_revoked_at: "2026-12-02T11:00:00Z" }, now)).toBe(
+      "revoked",
+    );
   });
 });

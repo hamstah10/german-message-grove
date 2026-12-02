@@ -100,7 +100,9 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
               const badge = numberStatusBadge(number.status);
               return (
                 <TableRow key={number.id}>
-                  <TableCell className="whitespace-nowrap font-mono">{number.phoneNumber}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono">
+                    {number.phoneNumber}
+                  </TableCell>
                   <TableCell>
                     <p>{number.countryName}</p>
                     <p className="text-xs text-muted-foreground">
@@ -114,7 +116,9 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
                     {formatDateTime(number.expiresAt)}
                   </TableCell>
                   <TableCell className="max-w-44 truncate">
-                    {number.buyerEmail ?? <span className="text-muted-foreground">nicht aus dem Shop</span>}
+                    {number.buyerEmail ?? (
+                      <span className="text-muted-foreground">nicht aus dem Shop</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     {number.status === "active" && (

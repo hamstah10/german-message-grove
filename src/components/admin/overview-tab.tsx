@@ -51,7 +51,10 @@ export function OverviewTab({ data }: { data: AdminDashboard }) {
         ) : (
           <ul className="mt-3 divide-y divide-border text-sm">
             {problems.map((order) => (
-              <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <li
+                key={order.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+              >
                 <span className="min-w-0">
                   <span className="font-medium">{order.buyerEmail}</span> · {order.countryName} –{" "}
                   {order.errorMessage ?? "Bereitstellung offen"}
@@ -60,7 +63,10 @@ export function OverviewTab({ data }: { data: AdminDashboard }) {
               </li>
             ))}
             {expiringSoon.map((number) => (
-              <li key={number.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <li
+                key={number.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+              >
                 <span className="min-w-0">
                   <span className="font-mono">{number.phoneNumber}</span> läuft ab am{" "}
                   {formatDateTime(number.expiresAt)}

@@ -1,11 +1,6 @@
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  createFileRoute,
-  Link,
-  notFound,
-  type ErrorComponentProps,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, type ErrorComponentProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -185,11 +180,7 @@ function CheckoutPage() {
               </div>
             </div>
           ) : (
-            <form
-              className="space-y-5"
-              noValidate
-              onSubmit={handleSubmit}
-            >
+            <form className="space-y-5" noValidate onSubmit={handleSubmit}>
               <div>
                 <h2 className="text-xl font-semibold">Deine Angaben</h2>
                 <p className="mt-1 text-sm text-ink-soft">
@@ -225,7 +216,10 @@ function CheckoutPage() {
                 </Label>
               </div>
               {(formError ?? (checkout.isError ? checkout.error.message : null)) && (
-                <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                <p
+                  role="alert"
+                  className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+                >
                   {formError ?? checkout.error?.message}
                 </p>
               )}

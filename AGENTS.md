@@ -28,3 +28,17 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- **Temp Number access.** All provider calls live in `src/lib/temp-number.server.ts` and go through the connector gateway (`udc_temp_number`). Why: the credential must never reach browser code.
+- **Who may buy a number.** Only the signature-verified payment webhook (`src/routes/api/public/payments/webhook.ts`) or an admin action may call the fulfillment code; the buyer's return page never does. Why: nothing is bought for an unpaid order.
+- **One purchase per order.** `fulfillPaidOrder` claims the order with a conditional status update before buying, and the provider idempotency key is stored on the order. Rotate the key only after a definitive provider refusal, keep it after an unknown outcome. Why: repeated webhooks or retries must never charge twice.
+- **Test payments never auto-buy.** Orders paid in the test payment environment stop at "needs review"; only the owner's explicit confirmation buys. Why: the provider has no test mode and the balance is real money.
+- **Prices.** Checkout takes the amount from the `offers` table on the server; purchase cost and country name come from the provider's live price list when an offer is saved. Why: the browser must not set prices.
+- **Buyer access.** Buyers have no accounts. The private link token is stored only as a SHA-256 hash and checked in a server function; `orders` has no anonymous policy. Why: order data and SMS stay reachable only through the secret link.
+- **Public catalogue.** Visitors read `offers` through a column-level grant that leaves out the purchase cost. Why: margins stay private.
+- **Admin.** The first signed-in account claims the admin role through `claim_first_admin()`; every admin server function calls `assertAdmin` itself. Why: the route guard only protects the screen.
+- **SMS content is never stored.** Inboxes are read from the provider on demand. Why: no duplicate copy of private messages.
+- **Business rules.** Pure rules (cancel window, poll pace, price parsing, link state) live in `src/lib/sms-rules.ts` with tests in `src/test/sms-rules.test.ts`. Why: one tested place for what the app allows.
+- **Checkout form fields are read on submit, not mirrored in state.** Why: text typed before the page becomes interactive must not be lost.

@@ -20,8 +20,7 @@ import { generateAccessToken, hashAccessToken } from "./tokens.server";
 type UserClient = SupabaseClient<Database>;
 
 export type ActionResult<T extends object = object> =
-  | ({ ok: true } & T)
-  | { ok: false; error: string };
+  ({ ok: true } & T) | { ok: false; error: string };
 
 export async function assertAdmin(supabase: UserClient, userId: string): Promise<void> {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });

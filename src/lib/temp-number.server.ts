@@ -135,7 +135,8 @@ async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
     throw new TempNumberError({
       status: response.status,
       code: payload.code ?? null,
-      message: payload.message ?? payload.error ?? `Temp Number request failed (${response.status})`,
+      message:
+        payload.message ?? payload.error ?? `Temp Number request failed (${response.status})`,
       retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
       details: payload.details ?? payload.errors,
     });
@@ -262,7 +263,8 @@ export function describeProviderError(error: unknown): string {
       break;
   }
   if (error.status === 401) return "Der Zugang zu Temp Number wurde abgelehnt.";
-  if (error.status === 404) return "Die Nummer oder das Angebot wurde bei Temp Number nicht gefunden.";
+  if (error.status === 404)
+    return "Die Nummer oder das Angebot wurde bei Temp Number nicht gefunden.";
   if (error.status === 429) return "Zu viele Anfragen – bitte kurz warten.";
   if (error.status === 422) return "Temp Number hat die Anfrage abgelehnt.";
   if (error.status >= 500) return "Temp Number meldet eine Störung.";

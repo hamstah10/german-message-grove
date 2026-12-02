@@ -65,7 +65,8 @@ async function provision(order: OrderRow): Promise<void> {
         console.error("[fulfillment] number bought but order not saved", order.id, error);
         await markNeedsReview(order.id, {
           code: "save_failed",
-          message: "Nummer gekauft, aber nicht gespeichert. Erneut bereitstellen holt sie ohne Zusatzkosten.",
+          message:
+            "Nummer gekauft, aber nicht gespeichert. Erneut bereitstellen holt sie ohne Zusatzkosten.",
           rotateKey: false,
         });
       }

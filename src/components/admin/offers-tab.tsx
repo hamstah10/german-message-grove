@@ -77,7 +77,10 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
           <p className="mt-4 text-sm text-muted-foreground">Preisliste wird geladen …</p>
         )}
         {pricingQuery.data && !pricingQuery.data.ok && (
-          <p role="alert" className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          <p
+            role="alert"
+            className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+          >
             {pricingQuery.data.error}
           </p>
         )}

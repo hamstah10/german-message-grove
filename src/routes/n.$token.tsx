@@ -234,7 +234,10 @@ function PrivateNumberPage() {
               <li key={message.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                   <p className="min-w-0 truncate text-sm font-semibold">{message.from}</p>
-                  <time className="shrink-0 text-xs text-muted-foreground" dateTime={message.receivedAt}>
+                  <time
+                    className="shrink-0 text-xs text-muted-foreground"
+                    dateTime={message.receivedAt}
+                  >
                     {formatDateTime(message.receivedAt)}
                   </time>
                 </div>
