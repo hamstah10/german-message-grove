@@ -12,7 +12,7 @@ export function Flag({ code, className }: { code: string; className?: string }) 
       loading="lazy"
       decoding="async"
       className={cn(
-        "inline-block h-[1.05em] w-[1.4em] shrink-0 rounded-[3px] object-cover ring-1 ring-foreground/10",
+        "inline-block h-[1.05em] w-[1.4em] shrink-0 rounded-[2px] object-cover ring-1 ring-foreground/10",
         className,
       )}
     />

@@ -138,7 +138,7 @@ function CheckoutPage() {
         <aside className="h-fit rounded-xl border border-border bg-card p-6 shadow-card">
           <p className="text-sm text-muted-foreground">Deine Auswahl</p>
           <h1 className="mt-1 flex items-center gap-3 text-3xl font-bold">
-            <Flag code={offer.countryCode} className="h-7 w-[2.35rem] rounded-md" />
+            <Flag code={offer.countryCode} className="h-7 w-[2.35rem]" />
             <span className="min-w-0">{countryLabel(offer.countryCode, offer.countryName)}</span>
           </h1>
           <dl className="mt-5 space-y-3 text-sm">

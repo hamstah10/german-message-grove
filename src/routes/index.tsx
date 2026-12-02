@@ -257,7 +257,7 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
                         }
                       >
                         <span className="flex items-start justify-between">
-                          <Flag code={entry.code} className="h-7 w-[2.35rem] rounded-md" />
+                          <Flag code={entry.code} className="h-7 w-[2.35rem]" />
                           <RadioDot active={active} />
                         </span>
                         <span className="mt-3 block font-semibold">{entry.name}</span>
@@ -281,7 +281,7 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
               {others.length > 0 && (
                 <>
                   <p className="mt-6 text-sm font-semibold">Weitere Länder</p>
-                  <ul className="mt-3 grid gap-x-6 rounded-xl border border-border sm:grid-cols-2">
+                  <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                     {others.map((entry) => {
                       const active = entry.code === country.code;
                       return (
@@ -292,9 +292,13 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
                             resetScroll={false}
                             replace
                             aria-current={active ? "true" : undefined}
-                            className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl px-4 py-3 transition-colors hover:bg-accent"
+                            className={
+                              active
+                                ? "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border-2 border-primary bg-accent px-4 py-3"
+                                : "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border-2 border-border bg-card px-4 py-3 transition-colors hover:border-primary/40"
+                            }
                           >
-                            <Flag code={entry.code} className="h-6 w-8 rounded-md" />
+                            <Flag code={entry.code} className="h-6 w-8" />
                             <span className="min-w-0">
                               <span className="block truncate font-semibold">{entry.name}</span>
                               <span className="block text-xs text-muted-foreground">
@@ -330,7 +334,7 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
                 <ArrowLeft className="size-4" /> Land ändern
               </Link>
               <h3 className="mt-3 flex min-w-0 items-center gap-2.5 text-lg font-bold">
-                <Flag code={country.code} className="h-6 w-8 shrink-0 rounded-md" />
+                <Flag code={country.code} className="h-6 w-8 shrink-0" />
                 <span className="min-w-0">Welcher Tarif für {country.name}?</span>
               </h3>
 
