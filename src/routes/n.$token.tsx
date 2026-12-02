@@ -16,12 +16,12 @@ export const Route = createFileRoute("/n/$token")({
     context.queryClient.ensureQueryData(privateNumberQuery(params.token)),
   head: () => ({
     meta: [
-      { title: "Deine Nummer – SMS Desk" },
+      { title: "Deine Nummer – smsFUX" },
       { name: "description", content: "Privater Zugang zu deiner Nummer und deinen SMS." },
       // Private page: keep it out of search engines and never leak the address to other sites.
       { name: "robots", content: "noindex, nofollow" },
       { name: "referrer", content: "no-referrer" },
-      { property: "og:title", content: "Deine Nummer – SMS Desk" },
+      { property: "og:title", content: "Deine Nummer – smsFUX" },
       { property: "og:description", content: "Privater Zugang zu deiner Nummer und deinen SMS." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

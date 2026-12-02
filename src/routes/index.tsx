@@ -50,7 +50,7 @@ export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   head: () => ({
     meta: [
-      { title: "SMS Desk – virtuelle Nummer kaufen und SMS online empfangen" },
+      { title: "smsFUX – virtuelle Nummer kaufen und SMS online empfangen" },
       {
         name: "description",
         content:
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:title",
-        content: "SMS Desk – virtuelle Nummer kaufen und SMS online empfangen",
+        content: "smsFUX – virtuelle Nummer kaufen und SMS online empfangen",
       },
       {
         property: "og:description",

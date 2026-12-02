@@ -89,7 +89,7 @@
 
 :root {
   --radius: 0.375rem;
-  /* SMS Desk: soft warm white, bordeaux wine red, signal green, gold highlight */
+  /* smsFUX: soft warm white, bordeaux wine red, signal green, gold highlight */
   --background: oklch(0.985 0.004 20);
   --foreground: oklch(0.2 0.03 15);
   --card: oklch(1 0 0);

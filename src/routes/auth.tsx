@@ -13,11 +13,11 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Betreiber-Login – SMS Desk" },
-      { name: "description", content: "Anmeldung für den Betreiber von SMS Desk." },
+      { title: "Betreiber-Login – smsFUX" },
+      { name: "description", content: "Anmeldung für den Betreiber von smsFUX." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Betreiber-Login – SMS Desk" },
-      { property: "og:description", content: "Anmeldung für den Betreiber von SMS Desk." },
+      { property: "og:title", content: "Betreiber-Login – smsFUX" },
+      { property: "og:description", content: "Anmeldung für den Betreiber von smsFUX." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

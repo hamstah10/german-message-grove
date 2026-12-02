@@ -3,16 +3,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 export const Route = createFileRoute("/regeln")({
   head: () => ({
     meta: [
-      { title: "Nutzungsregeln – SMS Desk" },
+      { title: "Nutzungsregeln – smsFUX" },
       {
         name: "description",
         content:
-          "Wofür die virtuellen Nummern von SMS Desk genutzt werden dürfen, was verboten ist und wie Laufzeit und privater Link funktionieren.",
+          "Wofür die virtuellen Nummern von smsFUX genutzt werden dürfen, was verboten ist und wie Laufzeit und privater Link funktionieren.",
       },
-      { property: "og:title", content: "Nutzungsregeln – SMS Desk" },
+      { property: "og:title", content: "Nutzungsregeln – smsFUX" },
       {
         property: "og:description",
-        content: "Erlaubte Nutzung, Verbote, Laufzeit und privater Link bei SMS Desk.",
+        content: "Erlaubte Nutzung, Verbote, Laufzeit und privater Link bei smsFUX.",
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },

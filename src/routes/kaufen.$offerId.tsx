@@ -26,8 +26,8 @@ export const Route = createFileRoute("/kaufen/$offerId")({
   },
   head: ({ loaderData }) => {
     const title = loaderData
-      ? `Nummer aus ${loaderData.offer.countryName} kaufen – SMS Desk`
-      : "Nummer kaufen – SMS Desk";
+      ? `Nummer aus ${loaderData.offer.countryName} kaufen – smsFUX`
+      : "Nummer kaufen – smsFUX";
     const description = loaderData
       ? `Virtuelle Nummer aus ${loaderData.offer.countryName} für ${durationLabel(loaderData.offer.duration)} online kaufen und SMS im Browser empfangen.`
       : "Virtuelle Nummer online kaufen und SMS im Browser empfangen.";

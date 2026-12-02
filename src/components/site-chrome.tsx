@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { BrandMark } from "@/components/brand-mark";
+import { BrandMark, BrandName } from "@/components/brand-mark";
 
 export function SiteHeader() {
   return (
@@ -8,9 +8,7 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link to="/" className="flex min-w-0 items-center gap-2.5">
           <BrandMark className="size-8 shrink-0" />
-          <span className="truncate font-display text-xl font-extrabold tracking-tight">
-            SMS Desk
-          </span>
+          <BrandName className="truncate font-display text-xl font-extrabold tracking-tight" />
         </Link>
         <nav className="flex shrink-0 items-center gap-1 text-sm font-medium">
           <Link
@@ -37,7 +35,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>SMS Desk – virtuelle Nummern zum Empfangen von SMS. Kein SMS-Versand.</p>
+        <p>smsFUX – virtuelle Nummern zum Empfangen von SMS. Kein SMS-Versand.</p>
         <div className="flex gap-4">
           <Link to="/regeln" className="underline-offset-4 hover:text-foreground hover:underline">
             Nutzungsregeln

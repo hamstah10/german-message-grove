@@ -23,7 +23,7 @@ import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
-import { BrandMark } from "@/components/brand-mark";
+import { BrandMark, BrandName } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminDashboard } from "@/lib/admin.functions";
@@ -58,10 +58,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
   },
   head: () => ({
     meta: [
-      { title: "Verwaltung – SMS Desk" },
+      { title: "Verwaltung – smsFUX" },
       { name: "description", content: "Guthaben, Angebote, Bestellungen und Nummern verwalten." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Verwaltung – SMS Desk" },
+      { property: "og:title", content: "Verwaltung – smsFUX" },
       { property: "og:description", content: "Verwaltungsbereich des Betreibers." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -144,9 +144,7 @@ function AdminPage() {
           <Link to="/admin" className="flex items-center gap-2.5 px-4 py-4">
             <BrandMark className="size-9 shrink-0" />
             <span className="min-w-0">
-              <span className="block truncate font-display font-extrabold leading-tight">
-                SMS Desk
-              </span>
+              <BrandName className="block truncate font-display font-extrabold leading-tight" />
               <span className="block text-[0.65rem] font-bold uppercase tracking-widest text-primary">
                 Dashboard
               </span>
