@@ -126,7 +126,7 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
         </Link>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardLabel icon={Code2}>Neuester Code</CardLabel>
           {newestWithCode && newestCode ? (
@@ -182,7 +182,7 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
           )}
         </Card>
 
-        <section className="rounded-xl bg-linear-to-br from-hero-from to-hero-to p-5 text-primary-foreground shadow-lift">
+        <section className="rounded-xl bg-linear-to-br from-hero-from to-hero-to p-5 text-primary-foreground shadow-lift sm:col-span-2 xl:col-span-1">
           <p className="flex items-center justify-between gap-2 text-sm font-semibold">
             <span className="flex items-center gap-2">
               <Wallet className="size-4" /> Guthaben bei Temp Number

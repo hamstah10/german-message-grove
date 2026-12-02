@@ -260,8 +260,8 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
             Noch keine Angebote. Solange keines aktiv ist, zeigt der Shop „Noch keine Angebote“.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <Table>
+          <div className="stack-table-wrap mt-3 overflow-x-auto">
+            <Table className="stack-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Land</TableHead>
@@ -318,16 +318,16 @@ function OfferRow({
 
   return (
     <TableRow>
-      <TableCell className="font-medium">
+      <TableCell data-label="Land" className="font-medium">
         <span className="inline-flex items-center gap-2">
           <Flag code={offer.countryCode} />
           {countryLabel(offer.countryCode, offer.countryName)}
         </span>
       </TableCell>
-      <TableCell>{numberTypeLabel(offer.numberType)}</TableCell>
-      <TableCell>{durationLabel(offer.duration)}</TableCell>
-      <TableCell>{formatUsd(offer.costUsd)}</TableCell>
-      <TableCell>
+      <TableCell data-label="Typ">{numberTypeLabel(offer.numberType)}</TableCell>
+      <TableCell data-label="Laufzeit">{durationLabel(offer.duration)}</TableCell>
+      <TableCell data-label="Einkauf">{formatUsd(offer.costUsd)}</TableCell>
+      <TableCell data-label="Verkauf in €">
         <form
           className="flex items-center gap-1.5"
           onSubmit={(event) => {
@@ -355,20 +355,20 @@ function OfferRow({
           </Button>
         </form>
       </TableCell>
-      <TableCell className="whitespace-nowrap">
+      <TableCell data-label="Marge" className="whitespace-nowrap">
         <span className={margin.marginCents < 0 ? "font-medium text-destructive" : "font-medium"}>
           {formatMoney(margin.marginCents, "eur")}
         </span>{" "}
         <span className="text-xs text-muted-foreground">{margin.percent} %</span>
       </TableCell>
-      <TableCell>
+      <TableCell data-label="Im Shop">
         <Switch
           checked={offer.active}
           aria-label={`${name} im Shop anzeigen`}
           onCheckedChange={onActive}
         />
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="stack-actions text-right">
         <Button variant="ghost" size="sm" onClick={onDelete}>
           <Trash2 /> Löschen
         </Button>

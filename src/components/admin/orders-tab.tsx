@@ -59,8 +59,8 @@ export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-5">
-      <div className="overflow-x-auto">
-        <Table>
+      <div className="stack-table-wrap overflow-x-auto">
+        <Table className="stack-table">
           <TableHeader>
             <TableRow>
               <TableHead>Datum</TableHead>
@@ -81,17 +81,19 @@ export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
                   order.fulfillmentStatus === "provisioning");
               return (
                 <TableRow key={order.id}>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell data-label="Datum" className="whitespace-nowrap">
                     {formatDateTime(order.createdAt)}
                   </TableCell>
-                  <TableCell className="max-w-48 truncate">{order.buyerEmail}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Käufer" className="max-w-48 @3xl:truncate">
+                    {order.buyerEmail}
+                  </TableCell>
+                  <TableCell data-label="Bestellung">
                     <p className="font-medium">{order.countryName}</p>
                     <p className="text-xs text-muted-foreground">
                       {numberTypeLabel(order.numberType)} · {durationLabel(order.duration)}
                     </p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Zahlung">
                     <p className="font-medium">{formatMoney(order.priceCents, order.currency)}</p>
                     <div className="mt-1 flex flex-wrap gap-1">
                       <StatusBadge tone={payment.tone}>{payment.label}</StatusBadge>
@@ -103,7 +105,7 @@ export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Nummer">
                     {order.fulfillmentStatus !== "none" && (
                       <StatusBadge tone={fulfillment.tone}>{fulfillment.label}</StatusBadge>
                     )}
@@ -122,7 +124,7 @@ export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
                       <p className="mt-1 text-xs text-muted-foreground">Link gesperrt</p>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="stack-actions">
                     <div className="flex flex-wrap justify-end gap-2">
                       {canRetry && (
                         <Button size="sm" onClick={() => setConfirmOrder(order)}>

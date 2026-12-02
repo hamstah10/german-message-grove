@@ -112,8 +112,8 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
         {CANCEL_CLOSES_AFTER_MINUTES} Minuten nach dem Kauf möglich, solange keine SMS angekommen
         ist.
       </p>
-      <div className="overflow-x-auto">
-        <Table>
+      <div className="stack-table-wrap overflow-x-auto">
+        <Table className="stack-table">
           <TableHeader>
             <TableRow>
               <TableHead>Nummer</TableHead>
@@ -129,10 +129,10 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
               const badge = numberStatusBadge(number.status);
               return (
                 <TableRow key={number.id}>
-                  <TableCell className="whitespace-nowrap font-mono">
+                  <TableCell data-label="Nummer" className="whitespace-nowrap font-mono">
                     {number.phoneNumber}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Land">
                     <p className="flex items-center gap-2">
                       {number.countryCode && <Flag code={number.countryCode} />}
                       {countryLabel(number.countryCode, number.countryName)}
@@ -141,18 +141,18 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
                       {numberTypeLabel(number.numberType)}
                     </p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Status">
                     <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell data-label="Gültig bis" className="whitespace-nowrap">
                     {formatDateTime(number.expiresAt)}
                   </TableCell>
-                  <TableCell className="max-w-44 truncate">
+                  <TableCell data-label="Käufer" className="max-w-44 @3xl:truncate">
                     {number.buyerEmail ?? (
                       <span className="text-muted-foreground">nicht aus dem Shop</span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="stack-actions">
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button size="sm" variant="secondary" asChild>
                         <Link to="/admin" search={{ bereich: "posteingang", nummer: number.id }}>

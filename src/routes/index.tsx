@@ -199,17 +199,20 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
             Deine eigene Nummer mit privatem Posteingang.
           </p>
         </div>
-        <ol className="flex items-center gap-3 rounded-full bg-primary-foreground/10 px-4 py-2 text-xs font-semibold">
+        <ol className="flex w-full items-center justify-between gap-2 rounded-full bg-primary-foreground/10 px-3 py-2 text-xs font-semibold sm:w-fit sm:justify-start sm:gap-3 sm:px-4">
           {WIZARD_STEPS.map((label, index) => (
-            <li key={label} className="flex items-center gap-2">
+            <li key={label} className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
               {index > 0 && (
-                <span className="h-px w-5 bg-primary-foreground/30 sm:w-10" aria-hidden="true" />
+                <span
+                  className="hidden h-px w-10 bg-primary-foreground/30 sm:block"
+                  aria-hidden="true"
+                />
               )}
               <span
                 className={
                   index <= activeStep
-                    ? "flex size-6 items-center justify-center rounded-full bg-background text-primary"
-                    : "flex size-6 items-center justify-center rounded-full border border-primary-foreground/50"
+                    ? "flex size-6 shrink-0 items-center justify-center rounded-full bg-background text-primary"
+                    : "flex size-6 shrink-0 items-center justify-center rounded-full border border-primary-foreground/50"
                 }
               >
                 {index + 1}
@@ -594,7 +597,10 @@ function Index() {
         <h2 className="text-center text-2xl font-bold sm:text-3xl">So funktioniert es</h2>
         <ol className="mt-6 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="rounded-2xl border border-border bg-card p-6 shadow-card">
+            <li
+              key={step.title}
+              className="rounded-2xl border border-border bg-card p-6 shadow-card"
+            >
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
                   <step.icon className="size-5" />

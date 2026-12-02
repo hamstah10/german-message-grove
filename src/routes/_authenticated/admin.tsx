@@ -7,6 +7,7 @@ import {
   Loader2,
   LogOut,
   Mail,
+  Menu,
   MessageSquareText,
   Phone,
   Receipt,
@@ -15,6 +16,7 @@ import {
   Tag,
   Wallet,
 } from "lucide-react";
+import { useState } from "react";
 
 import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
@@ -25,6 +27,13 @@ import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
 import { BrandMark, BrandName } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminDashboard } from "@/lib/admin.functions";
 import { formatUsd } from "@/lib/format";
@@ -76,6 +85,7 @@ function AdminPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const loadDashboard = useServerFn(getAdminDashboard);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // The first account to sign in becomes the owner; everyone after only learns they are not.
   const roleQuery = useQuery({
@@ -137,103 +147,130 @@ function AdminPage() {
     data?.orders.filter((order) => order.fulfillmentStatus === "needs_review").length ?? 0;
   const groups = [...new Set(SECTIONS.map((entry) => entry.group))];
 
+  const brand = (
+    <>
+      <BrandMark className="size-9 shrink-0" />
+      <span className="min-w-0">
+        <BrandName className="block truncate font-display font-extrabold leading-tight" />
+        <span className="block text-[0.65rem] font-bold uppercase tracking-widest text-primary">
+          Dashboard
+        </span>
+      </span>
+    </>
+  );
+  const linkClass = (active: boolean) =>
+    active
+      ? "flex items-center gap-2.5 rounded-lg bg-accent px-3 py-2.5 text-sm font-semibold text-primary lg:py-2"
+      : "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-soft hover:bg-secondary hover:text-foreground lg:py-2";
+  // The same list sits in the desktop sidebar and in the menu on phones and tablets.
+  const sectionLinks = (onPick?: () => void) => (
+    <nav aria-label="Verwaltung" className="px-3 pb-3">
+      {groups.map((group) => (
+        <div key={group} className="mb-4">
+          <p className="px-2 pb-1.5 text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground">
+            {group}
+          </p>
+          {SECTIONS.filter((entry) => entry.group === group).map((entry) => {
+            const active = entry.key === section;
+            return (
+              <Link
+                key={entry.key}
+                to="/admin"
+                search={entry.key === "dashboard" ? {} : { bereich: entry.key }}
+                aria-current={active ? "page" : undefined}
+                className={linkClass(active)}
+                {...(onPick ? { onClick: onPick } : {})}
+              >
+                <entry.icon className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                {entry.key === "bestellungen" && reviewCount > 0 && (
+                  <span className="rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
+                    {reviewCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+      <Link to="/" className={linkClass(false)}>
+        <ExternalLink className="size-4 shrink-0" /> Zum Shop
+      </Link>
+    </nav>
+  );
+  const account = (
+    <div className="flex items-center gap-2 border-t border-border p-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+        {(user.email ?? "?").charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{user.email}</span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Abmelden"
+        onClick={() => void handleSignOut()}
+      >
+        <LogOut />
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="grid min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="min-w-0 border-b border-border bg-card lg:border-b-0 lg:border-r">
-        <div className="lg:sticky lg:top-0">
+    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="hidden min-w-0 border-r border-border bg-card lg:block">
+        <div className="sticky top-0 flex max-h-screen flex-col">
           <Link to="/admin" className="flex items-center gap-2.5 px-4 py-4">
-            <BrandMark className="size-9 shrink-0" />
-            <span className="min-w-0">
-              <BrandName className="block truncate font-display font-extrabold leading-tight" />
-              <span className="block text-[0.65rem] font-bold uppercase tracking-widest text-primary">
-                Dashboard
-              </span>
-            </span>
+            {brand}
           </Link>
-          <nav
-            aria-label="Verwaltung"
-            className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:gap-0 lg:overflow-visible"
-          >
-            {groups.map((group) => (
-              <div key={group} className="flex gap-1 lg:mb-4 lg:flex-col">
-                <p className="hidden px-2 pb-1.5 text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground lg:block">
-                  {group}
-                </p>
-                {SECTIONS.filter((entry) => entry.group === group).map((entry) => {
-                  const active = entry.key === section;
-                  return (
-                    <Link
-                      key={entry.key}
-                      to="/admin"
-                      search={entry.key === "dashboard" ? {} : { bereich: entry.key }}
-                      aria-current={active ? "page" : undefined}
-                      className={
-                        active
-                          ? "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-primary"
-                          : "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-secondary hover:text-foreground"
-                      }
-                    >
-                      <entry.icon className="size-4" />
-                      {entry.label}
-                      {entry.key === "bestellungen" && reviewCount > 0 && (
-                        <span className="rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
-                          {reviewCount}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            ))}
-            <Link
-              to="/"
-              className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-secondary hover:text-foreground"
-            >
-              <ExternalLink className="size-4" /> Zum Shop
-            </Link>
-          </nav>
-          <div className="hidden items-center gap-2 border-t border-border p-3 lg:flex">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-              {(user.email ?? "?").charAt(0).toUpperCase()}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-              {user.email}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Abmelden"
-              onClick={() => void handleSignOut()}
-            >
-              <LogOut />
-            </Button>
-          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">{sectionLinks()}</div>
+          {account}
         </div>
       </aside>
 
       <div className="min-w-0">
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-4 py-3 sm:px-8">
-          <p className="truncate font-semibold">{current?.label ?? "Dashboard"}</p>
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-card px-3 py-2.5 sm:gap-3 sm:px-6 lg:static lg:px-8 lg:py-3">
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="shrink-0 lg:hidden"
+                aria-label="Menü öffnen"
+              >
+                <Menu />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex w-[18rem] max-w-[85vw] flex-col gap-0 p-0">
+              <SheetTitle className="sr-only">Verwaltung</SheetTitle>
+              <SheetDescription className="sr-only">Bereiche der Verwaltung</SheetDescription>
+              <div className="flex items-center gap-2.5 px-4 py-4">{brand}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {sectionLinks(() => setMenuOpen(false))}
+              </div>
+              {account}
+            </SheetContent>
+          </Sheet>
+          <p className="min-w-0 flex-1 truncate font-semibold">{current?.label ?? "Dashboard"}</p>
           <div className="flex shrink-0 items-center gap-2">
             {data?.balance && (
-              <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-semibold">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-1.5 text-sm font-semibold sm:gap-2 sm:px-3">
                 <Wallet className="size-4 text-primary" /> {formatUsd(data.balance.amount)}
               </span>
             )}
             <Button
               variant="outline"
               size="sm"
+              aria-label="Aktualisieren"
               disabled={dashboardQuery.isFetching}
               onClick={() => void queryClient.invalidateQueries({ queryKey: ["admin"] })}
             >
               <RefreshCw className={dashboardQuery.isFetching ? "animate-spin" : undefined} />
               <span className="hidden sm:inline">Aktualisieren</span>
             </Button>
-            <span className="lg:hidden">{signOutButton}</span>
           </div>
         </header>
 
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
           {dashboardQuery.isLoading && (
             <div className="flex justify-center py-24">
               <Loader2 className="size-6 animate-spin text-ink-soft" />
