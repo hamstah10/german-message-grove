@@ -8,6 +8,7 @@ import {
   deleteOffer,
   importAllOffers,
   loadDashboard,
+  loadNumberInbox,
   loadProviderPricing,
   reissueLink,
   renewOrderNumber,
@@ -129,4 +130,12 @@ export const revokeLinkFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return revokeLink(data.orderId);
+  });
+
+export const getNumberInboxFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ numberId: z.number().int().positive() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadNumberInbox(data.numberId);
   });

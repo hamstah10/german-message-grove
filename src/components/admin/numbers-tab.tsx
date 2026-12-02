@@ -1,6 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { Mail } from "lucide-react";
 import { useState } from "react";
 
+import { Flag } from "@/components/flag";
 import { numberStatusBadge, StatusBadge } from "@/components/status-badge";
 import {
   AlertDialog,
@@ -32,7 +35,7 @@ import {
 } from "@/components/ui/table";
 import { cancelNumberFn, renewNumberFn } from "@/lib/admin.functions";
 import type { AdminNumber } from "@/lib/admin.server";
-import { formatDateTime } from "@/lib/format";
+import { countryLabel, formatDateTime } from "@/lib/format";
 import {
   CANCEL_CLOSES_AFTER_MINUTES,
   durationLabel,
@@ -52,6 +55,7 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
   const [renewing, setRenewing] = useState<PendingAction | null>(null);
   const [renewPackage, setRenewPackage] = useState<RenewPackage>("oneMonth");
   const [cancelling, setCancelling] = useState<PendingAction | null>(null);
+  const [showActive, setShowActive] = useState(true);
 
   const renew = useAdminAction(useServerFn(renewNumberFn), { success: "Nummer verlängert" });
   const cancel = useAdminAction(useServerFn(cancelNumberFn), {
@@ -76,8 +80,33 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
     );
   }
 
+  const activeCount = numbers.filter((number) => number.status === "active").length;
+  const shown = numbers.filter((number) => (number.status === "active") === showActive);
+
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-card">
+      <div className="mb-4 inline-flex rounded-lg border border-border bg-secondary p-1 text-sm font-semibold">
+        {(
+          [
+            [true, "Aktiv", activeCount],
+            [false, "Inaktiv", numbers.length - activeCount],
+          ] as const
+        ).map(([value, label, count]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={showActive === value}
+            onClick={() => setShowActive(value)}
+            className={
+              showActive === value
+                ? "rounded-md bg-card px-4 py-1.5 text-primary shadow-card"
+                : "rounded-md px-4 py-1.5 text-ink-soft hover:text-foreground"
+            }
+          >
+            {label} <span className="ml-1 text-xs text-muted-foreground">{count}</span>
+          </button>
+        ))}
+      </div>
       <p className="mb-3 text-sm text-ink-soft">
         Alle Nummern deines Temp-Number-Kontos. Eine Stornierung mit Erstattung ist nur 15 bis{" "}
         {CANCEL_CLOSES_AFTER_MINUTES} Minuten nach dem Kauf möglich, solange keine SMS angekommen
@@ -96,7 +125,7 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {numbers.map((number) => {
+            {shown.map((number) => {
               const badge = numberStatusBadge(number.status);
               return (
                 <TableRow key={number.id}>
@@ -104,7 +133,10 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
                     {number.phoneNumber}
                   </TableCell>
                   <TableCell>
-                    <p>{number.countryName}</p>
+                    <p className="flex items-center gap-2">
+                      {number.countryCode && <Flag code={number.countryCode} />}
+                      {countryLabel(number.countryCode, number.countryName)}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {numberTypeLabel(number.numberType)}
                     </p>
@@ -121,24 +153,31 @@ export function NumbersTab({ numbers, error }: { numbers: AdminNumber[]; error: 
                     )}
                   </TableCell>
                   <TableCell>
-                    {number.status === "active" && (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setRenewing({ number, actionId: crypto.randomUUID() })}
-                        >
-                          Verlängern
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setCancelling({ number, actionId: crypto.randomUUID() })}
-                        >
-                          Stornieren
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button size="sm" variant="secondary" asChild>
+                        <Link to="/admin" search={{ bereich: "posteingang", nummer: number.id }}>
+                          <Mail /> SMS ansehen
+                        </Link>
+                      </Button>
+                      {number.status === "active" && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setRenewing({ number, actionId: crypto.randomUUID() })}
+                          >
+                            Verlängern
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setCancelling({ number, actionId: crypto.randomUUID() })}
+                          >
+                            Stornieren
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               );

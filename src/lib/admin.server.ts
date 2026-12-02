@@ -69,6 +69,7 @@ export interface AdminOrder {
 export interface AdminNumber {
   id: number;
   phoneNumber: string;
+  countryCode: string | null;
   countryName: string;
   numberType: string;
   status: string;
@@ -143,6 +144,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
       return {
         id: number.id,
         phoneNumber: number.phone_number,
+        countryCode: number.country_code ?? null,
         countryName: number.country_name,
         numberType: number.number_type,
         status: number.status,
@@ -421,4 +423,33 @@ export async function revokeLink(orderId: string): Promise<ActionResult> {
     .select("id");
   if (error || !data?.length) return { ok: false, error: "Der Link konnte nicht gesperrt werden." };
   return { ok: true };
+}
+
+export interface AdminSms {
+  id: number;
+  from: string;
+  body: string;
+  receivedAt: string;
+}
+
+export type InboxResult = { ok: true; messages: AdminSms[] } | { ok: false; error: string };
+
+/** The owner's view of one number's inbox, read live from the provider and never stored. */
+export async function loadNumberInbox(numberId: number): Promise<InboxResult> {
+  try {
+    const { messages } = await getNumberSms(numberId);
+    return {
+      ok: true,
+      messages: messages
+        .map((message) => ({
+          id: message.id,
+          from: String(message.from ?? ""),
+          body: String(message.body ?? ""),
+          receivedAt: String(message.received_at ?? ""),
+        }))
+        .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)),
+    };
+  } catch (error) {
+    return { ok: false, error: describeProviderError(error) };
+  }
 }

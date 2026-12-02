@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -131,6 +132,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  // The owner's area brings its own navigation.
+  const inAdmin = useRouterState({ select: (state) => state.location.pathname === "/admin" });
 
   // The one auth listener: refresh guarded routes when the signed-in identity changes.
   useEffect(() => {
@@ -146,12 +149,12 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <div className="flex min-h-screen flex-col">
         <PaymentTestModeBanner />
-        <SiteHeader />
+        {!inAdmin && <SiteHeader />}
         <main className="flex-1">
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
         </main>
-        <SiteFooter />
+        {!inAdmin && <SiteFooter />}
       </div>
       <Toaster position="top-center" />
     </QueryClientProvider>

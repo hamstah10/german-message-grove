@@ -1,18 +1,55 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, LogOut, RefreshCw } from "lucide-react";
+import {
+  ExternalLink,
+  Home,
+  Loader2,
+  LogOut,
+  MessageSquareText,
+  Phone,
+  Receipt,
+  RefreshCw,
+  Tag,
+  Wallet,
+} from "lucide-react";
 
+import { DashboardHome } from "@/components/admin/dashboard-home";
+import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
-import { OverviewTab } from "@/components/admin/overview-tab";
+import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminDashboard } from "@/lib/admin.functions";
+import { formatUsd } from "@/lib/format";
+
+const SECTIONS = [
+  { key: "dashboard", label: "Dashboard", group: "Arbeitsbereich", icon: Home },
+  { key: "nummern", label: "Meine Nummern", group: "Nummern", icon: Phone },
+  { key: "posteingang", label: "SMS-Posteingang", group: "Nummern", icon: MessageSquareText },
+  { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
+  { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
+] as const;
+type SectionKey = (typeof SECTIONS)[number]["key"];
+
+interface AdminSearch {
+  bereich?: string;
+  nummer?: number;
+}
 
 export const Route = createFileRoute("/_authenticated/admin")({
+  validateSearch: (search: Record<string, unknown>): AdminSearch => {
+    const bereich = search["bereich"];
+    const nummer = Number(search["nummer"]);
+    return {
+      ...(typeof bereich === "string" && SECTIONS.some((entry) => entry.key === bereich)
+        ? { bereich }
+        : {}),
+      ...(Number.isInteger(nummer) && nummer > 0 ? { nummer } : {}),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Verwaltung – SMS Desk" },
@@ -29,6 +66,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 function AdminPage() {
   const { user } = Route.useRouteContext();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const loadDashboard = useServerFn(getAdminDashboard);
@@ -86,65 +124,150 @@ function AdminPage() {
   }
 
   const data = dashboardQuery.data;
+  const section: SectionKey =
+    SECTIONS.find((entry) => entry.key === search.bereich)?.key ?? "dashboard";
+  const current = SECTIONS.find((entry) => entry.key === section);
   const reviewCount =
     data?.orders.filter((order) => order.fulfillmentStatus === "needs_review").length ?? 0;
+  const groups = [...new Set(SECTIONS.map((entry) => entry.group))];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-3xl font-semibold">Verwaltung</h1>
-          <p className="truncate text-sm text-muted-foreground">Angemeldet als {user.email}</p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={dashboardQuery.isFetching}
-            onClick={() => void queryClient.invalidateQueries({ queryKey: ["admin"] })}
+    <div className="grid min-h-screen lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="min-w-0 border-b border-border bg-card lg:border-b-0 lg:border-r">
+        <div className="lg:sticky lg:top-0">
+          <Link to="/admin" className="flex items-center gap-2.5 px-4 py-4">
+            <BrandMark className="size-9 shrink-0" />
+            <span className="min-w-0">
+              <span className="block truncate font-display font-extrabold leading-tight">
+                SMS Desk
+              </span>
+              <span className="block text-[0.65rem] font-bold uppercase tracking-widest text-primary">
+                Dashboard
+              </span>
+            </span>
+          </Link>
+          <nav
+            aria-label="Verwaltung"
+            className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:gap-0 lg:overflow-visible"
           >
-            <RefreshCw className={dashboardQuery.isFetching ? "animate-spin" : undefined} />
-            <span className="hidden sm:inline">Aktualisieren</span>
-          </Button>
-          {signOutButton}
+            {groups.map((group) => (
+              <div key={group} className="flex gap-1 lg:mb-4 lg:flex-col">
+                <p className="hidden px-2 pb-1.5 text-[0.65rem] font-bold uppercase tracking-widest text-muted-foreground lg:block">
+                  {group}
+                </p>
+                {SECTIONS.filter((entry) => entry.group === group).map((entry) => {
+                  const active = entry.key === section;
+                  return (
+                    <Link
+                      key={entry.key}
+                      to="/admin"
+                      search={entry.key === "dashboard" ? {} : { bereich: entry.key }}
+                      aria-current={active ? "page" : undefined}
+                      className={
+                        active
+                          ? "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-primary"
+                          : "flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-secondary hover:text-foreground"
+                      }
+                    >
+                      <entry.icon className="size-4" />
+                      {entry.label}
+                      {entry.key === "bestellungen" && reviewCount > 0 && (
+                        <span className="rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
+                          {reviewCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+            <Link
+              to="/"
+              className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-secondary hover:text-foreground"
+            >
+              <ExternalLink className="size-4" /> Zum Shop
+            </Link>
+          </nav>
+          <div className="hidden items-center gap-2 border-t border-border p-3 lg:flex">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+              {(user.email ?? "?").charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {user.email}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Abmelden"
+              onClick={() => void handleSignOut()}
+            >
+              <LogOut />
+            </Button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-4 py-3 sm:px-8">
+          <p className="truncate font-semibold">{current?.label ?? "Dashboard"}</p>
+          <div className="flex shrink-0 items-center gap-2">
+            {data?.balance && (
+              <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm font-semibold">
+                <Wallet className="size-4 text-primary" /> {formatUsd(data.balance.amount)}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={dashboardQuery.isFetching}
+              onClick={() => void queryClient.invalidateQueries({ queryKey: ["admin"] })}
+            >
+              <RefreshCw className={dashboardQuery.isFetching ? "animate-spin" : undefined} />
+              <span className="hidden sm:inline">Aktualisieren</span>
+            </Button>
+            <span className="lg:hidden">{signOutButton}</span>
+          </div>
+        </header>
+
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+          {dashboardQuery.isLoading && (
+            <div className="flex justify-center py-24">
+              <Loader2 className="size-6 animate-spin text-ink-soft" />
+            </div>
+          )}
+          {dashboardQuery.isError && (
+            <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">
+              Die Daten konnten nicht geladen werden. Bitte aktualisiere die Seite.
+            </p>
+          )}
+          {data && section === "dashboard" && <DashboardHome data={data} />}
+          {data && section === "nummern" && (
+            <div className="space-y-5">
+              <h1 className="text-2xl font-bold sm:text-3xl">Deine Nummern</h1>
+              <NumbersTab numbers={data.numbers} error={data.numbersError} />
+            </div>
+          )}
+          {data && section === "posteingang" && (
+            <InboxTab
+              numbers={data.numbers}
+              error={data.numbersError}
+              selectedNumberId={search.nummer ?? null}
+            />
+          )}
+          {data && section === "bestellungen" && (
+            <div className="space-y-5">
+              <h1 className="text-2xl font-bold sm:text-3xl">Bestellungen</h1>
+              <OrdersTab orders={data.orders} />
+            </div>
+          )}
+          {data && section === "angebote" && (
+            <div className="space-y-5">
+              <h1 className="text-2xl font-bold sm:text-3xl">Angebote</h1>
+              <OffersTab offers={data.offers} />
+            </div>
+          )}
         </div>
       </div>
-
-      {dashboardQuery.isLoading && (
-        <div className="flex justify-center py-24">
-          <Loader2 className="size-6 animate-spin text-ink-soft" />
-        </div>
-      )}
-      {dashboardQuery.isError && (
-        <p role="alert" className="mt-6 rounded-md bg-destructive/10 p-4 text-sm text-destructive">
-          Die Daten konnten nicht geladen werden. Bitte aktualisiere die Seite.
-        </p>
-      )}
-
-      {data && (
-        <Tabs defaultValue="overview" className="mt-6">
-          <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="overview">Übersicht</TabsTrigger>
-            <TabsTrigger value="orders">
-              Bestellungen{reviewCount > 0 ? ` (${reviewCount} offen)` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="numbers">Nummern</TabsTrigger>
-            <TabsTrigger value="offers">Angebote</TabsTrigger>
-          </TabsList>
-          <TabsContent value="overview" className="mt-5">
-            <OverviewTab data={data} />
-          </TabsContent>
-          <TabsContent value="orders" className="mt-5">
-            <OrdersTab orders={data.orders} />
-          </TabsContent>
-          <TabsContent value="numbers" className="mt-5">
-            <NumbersTab numbers={data.numbers} error={data.numbersError} />
-          </TabsContent>
-          <TabsContent value="offers" className="mt-5">
-            <OffersTab offers={data.offers} />
-          </TabsContent>
-        </Tabs>
-      )}
     </div>
   );
 }

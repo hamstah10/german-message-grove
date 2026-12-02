@@ -140,16 +140,26 @@ describe("private link", () => {
 });
 
 describe("suggestSalePriceCents", () => {
-  it("adds the surcharge and rounds up to the next ,99", async () => {
+  it("adds the surcharge and rounds up to the next whole euro", async () => {
     const { suggestSalePriceCents } = await import("@/lib/sms-rules");
-    expect(suggestSalePriceCents(1.99, 50)).toBe(299);
-    expect(suggestSalePriceCents(4.99, 50)).toBe(799);
-    expect(suggestSalePriceCents(99.99, 50)).toBe(14999);
+    expect(suggestSalePriceCents(1.99, 100)).toBe(400);
+    expect(suggestSalePriceCents(4.99, 100)).toBe(1000);
+    expect(suggestSalePriceCents(4.99, 50)).toBe(800);
+    expect(suggestSalePriceCents(99.99, 100)).toBe(20000);
   });
 
-  it("keeps the purchase amount when there is no surcharge", async () => {
+  it("rounds up even without a surcharge and keeps whole amounts", async () => {
     const { suggestSalePriceCents } = await import("@/lib/sms-rules");
-    expect(suggestSalePriceCents(4.99, 0)).toBe(499);
-    expect(suggestSalePriceCents(13.5, 0)).toBe(1399);
+    expect(suggestSalePriceCents(4.99, 0)).toBe(500);
+    expect(suggestSalePriceCents(5, 0)).toBe(500);
+  });
+});
+
+describe("extractCode", () => {
+  it("finds the verification code in an SMS", async () => {
+    const { extractCode } = await import("@/lib/sms-rules");
+    expect(extractCode("SIGNAL-Code: 263061. Gib diesen Code nicht weiter.")).toBe("263061");
+    expect(extractCode("Dein WhatsApp Code: 898-419")).toBe("898419");
+    expect(extractCode("Willkommen bei uns!")).toBeNull();
   });
 });

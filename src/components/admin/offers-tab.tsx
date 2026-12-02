@@ -86,8 +86,8 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
         <p className="mt-1 text-sm text-ink-soft">
           Übernimmt jedes Paket aus der aktuellen Preisliste von Temp Number
           {packageCount > 0 ? ` (${packageCount} Pakete in ${pricing.length} Ländern)` : ""} in
-          deinen Shop. Der Verkaufspreis ist der Einkaufspreis plus Aufschlag, aufgerundet auf
-          ,99 €. Einkaufspreise werden dabei immer aktualisiert.
+          deinen Shop. Der Verkaufspreis ist der Einkaufspreis plus Aufschlag, aufgerundet auf volle
+          Euro. Einkaufspreise werden dabei immer aktualisiert.
         </p>
         <form
           className="mt-4 grid gap-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] md:items-end"

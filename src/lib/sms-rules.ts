@@ -51,20 +51,27 @@ export const DEFAULT_MARKUP_PERCENT = 100;
 
 /**
  * Sale price for a package bought at `costUsd`: the dollar amount is taken 1:1 as euros,
- * the surcharge is added and the result is rounded up to the next price ending in ,99.
+ * the surcharge is added and the result is rounded up to the next whole euro.
  */
 export function suggestSalePriceCents(costUsd: number, markupPercent: number): number {
   const costCents = Math.round(costUsd * 100);
   const raw = Math.ceil((costCents * (100 + markupPercent)) / 100);
-  const rounded = Math.ceil((raw - 99) / 100) * 100 + 99;
-  return Math.max(rounded, MIN_PRICE_CENTS);
+  return Math.max(Math.ceil(raw / 100) * 100, MIN_PRICE_CENTS);
 }
 
+/** "10 €" for whole amounts, "4,50 €" otherwise. */
 export function formatMoney(cents: number, currency: string): string {
   return new Intl.NumberFormat("de-DE", {
     style: "currency",
     currency: currency.toUpperCase(),
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
   }).format(cents / 100);
+}
+
+/** The verification code in an SMS ("898-419" -> "898419"), or null when the text has none. */
+export function extractCode(body: string): string | null {
+  const match = /(?<!\d)(\d{3}[- ]\d{3}|\d{4,8})(?!\d)/.exec(body);
+  return match?.[1] ? match[1].replace(/[- ]/g, "") : null;
 }
 
 /** Temp Number asks for at most one inbox check per number every 5 seconds. */
