@@ -36,9 +36,21 @@ export function SiteFooter() {
     <footer className="mt-16 border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>smsFUX – virtuelle Nummern zum Empfangen von SMS. Kein SMS-Versand.</p>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
           <Link to="/regeln" className="underline-offset-4 hover:text-foreground hover:underline">
             Nutzungsregeln
+          </Link>
+          <Link
+            to="/impressum"
+            className="underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Impressum
+          </Link>
+          <Link
+            to="/datenschutz"
+            className="underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Datenschutz
           </Link>
           <Link to="/admin" className="underline-offset-4 hover:text-foreground hover:underline">
             Betreiber-Login
