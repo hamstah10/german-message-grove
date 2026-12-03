@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_links: {
+        Row: {
+          key: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: []
+      }
       offers: {
         Row: {
           active: boolean

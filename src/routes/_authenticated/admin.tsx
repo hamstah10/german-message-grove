@@ -12,6 +12,8 @@ import {
   Phone,
   Receipt,
   RefreshCw,
+  Settings,
+  ShieldCheck,
   ShoppingCart,
   Tag,
   Wallet,
@@ -25,6 +27,7 @@ import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
+import { VerifyLinkTab } from "@/components/admin/verify-link-tab";
 import { BrandMark, BrandName } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +44,7 @@ import { formatUsd } from "@/lib/format";
 const SECTIONS = [
   { key: "dashboard", label: "Dashboard", group: "Arbeitsbereich", icon: Home },
   { key: "kaufen", label: "Nummer kaufen", group: "Arbeitsbereich", icon: ShoppingCart },
+  { key: "verify", label: "Service Verify", group: "Arbeitsbereich", icon: ShieldCheck },
   { key: "nummern", label: "Meine Nummern", group: "Nummern", icon: Phone },
   { key: "posteingang", label: "SMS-Posteingang", group: "Nummern", icon: MessageSquareText },
   { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
@@ -172,6 +176,34 @@ function AdminPage() {
           </p>
           {SECTIONS.filter((entry) => entry.group === group).map((entry) => {
             const active = entry.key === section;
+            // With a stored address the entry opens Temp Number directly; the cog leads to the setting.
+            if (entry.key === "verify" && data?.serviceVerifyUrl) {
+              return (
+                <div key={entry.key} className="flex items-center gap-1">
+                  <a
+                    href={data.serviceVerifyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${linkClass(false)} min-w-0 flex-1`}
+                    {...(onPick ? { onClick: onPick } : {})}
+                  >
+                    <entry.icon className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+                    <ExternalLink className="size-3.5 shrink-0" />
+                  </a>
+                  <Link
+                    to="/admin"
+                    search={{ bereich: entry.key }}
+                    aria-label="Service-Verify-Link ändern"
+                    aria-current={active ? "page" : undefined}
+                    className={`${linkClass(active)} shrink-0 px-2.5`}
+                    {...(onPick ? { onClick: onPick } : {})}
+                  >
+                    <Settings className="size-4" />
+                  </Link>
+                </div>
+              );
+            }
             return (
               <Link
                 key={entry.key}
@@ -283,6 +315,7 @@ function AdminPage() {
           )}
           {data && section === "dashboard" && <DashboardHome data={data} />}
           {data && section === "kaufen" && <BuyTab balanceUsd={data.balance?.amount ?? null} />}
+          {data && section === "verify" && <VerifyLinkTab url={data.serviceVerifyUrl} />}
           {data && section === "nummern" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Deine Nummern</h1>

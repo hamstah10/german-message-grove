@@ -208,3 +208,25 @@ export function offerMargin(
     percent: priceCents > 0 ? Math.round((marginCents / priceCents) * 100) : 0,
   };
 }
+
+export type ExternalLinkResult = { ok: true; url: string } | { ok: false; error: string };
+
+/** Checks an address the owner stores for a menu link: a full https address without sign-in data. */
+export function parseExternalLink(input: string): ExternalLinkResult {
+  const text = input.trim();
+  if (text.length === 0) return { ok: false, error: "Bitte gib eine Adresse ein." };
+  if (text.length > 500) return { ok: false, error: "Die Adresse ist zu lang." };
+  let parsed: URL;
+  try {
+    parsed = new URL(text);
+  } catch {
+    return { ok: false, error: "Das ist keine vollständige Adresse (https://…)." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Die Adresse muss mit https:// beginnen." };
+  }
+  if (parsed.username !== "" || parsed.password !== "") {
+    return { ok: false, error: "Die Adresse darf keine Zugangsdaten enthalten." };
+  }
+  return { ok: true, url: parsed.toString() };
+}

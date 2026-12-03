@@ -8,6 +8,7 @@ import {
   mayAutoProvision,
   nextPollDelayMs,
   offerMargin,
+  parseExternalLink,
   parsePriceToCents,
   rampexPaymentMatches,
   resolveLinkState,
@@ -215,5 +216,22 @@ describe("Rampex payment", () => {
     expect(rampexPaymentMatches({ status: "completed", amount: 10, currency: "USD" }, order)).toBe(
       false,
     );
+  });
+});
+
+describe("menu link address", () => {
+  it("accepts a full https address", () => {
+    expect(parseExternalLink("  https://temp-number.com/app/verify ")).toEqual({
+      ok: true,
+      url: "https://temp-number.com/app/verify",
+    });
+  });
+
+  it("refuses anything that is not https or carries sign-in data", () => {
+    expect(parseExternalLink("").ok).toBe(false);
+    expect(parseExternalLink("temp-number.com/verify").ok).toBe(false);
+    expect(parseExternalLink("http://temp-number.com/verify").ok).toBe(false);
+    expect(parseExternalLink("javascript:alert(1)").ok).toBe(false);
+    expect(parseExternalLink("https://user:pass@temp-number.com/").ok).toBe(false);
   });
 });

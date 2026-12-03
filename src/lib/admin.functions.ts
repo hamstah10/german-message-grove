@@ -23,8 +23,15 @@ import {
   saveOffer,
   setOfferActive,
   setOfferPrice,
+  setServiceVerifyLink,
 } from "./admin.server";
-import { DURATIONS, MIN_PRICE_CENTS, NUMBER_TYPES, RENEW_PACKAGES } from "./sms-rules";
+import {
+  DURATIONS,
+  MIN_PRICE_CENTS,
+  NUMBER_TYPES,
+  parseExternalLink,
+  RENEW_PACKAGES,
+} from "./sms-rules";
 
 // Every function here checks the admin role on the server; the page guard only protects the screen.
 
@@ -226,4 +233,15 @@ export const buyOwnerNumberFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return buyOwnerNumber(data);
+  });
+
+export const setServiceVerifyLinkFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ url: z.string().max(600).nullable() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    if (data.url === null) return setServiceVerifyLink(context.supabase, null);
+    const link = parseExternalLink(data.url);
+    if (!link.ok) return link;
+    return setServiceVerifyLink(context.supabase, link.url);
   });

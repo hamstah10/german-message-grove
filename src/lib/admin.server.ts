@@ -41,6 +41,8 @@ export async function assertAdmin(supabase: UserClient, userId: string): Promise
   if (error || data !== true) throw new Error("Forbidden: admin role required");
 }
 
+const SERVICE_VERIFY_KEY = "service_verify";
+
 export interface AdminOffer {
   id: string;
   countryCode: string;
@@ -95,10 +97,12 @@ export interface AdminDashboard {
   numbersError: string | null;
   orders: AdminOrder[];
   offers: AdminOffer[];
+  /** Address of Temp Number's Service Verify page, when the owner stored one. */
+  serviceVerifyUrl: string | null;
 }
 
 export async function loadDashboard(supabase: UserClient): Promise<AdminDashboard> {
-  const [offersResult, ordersResult, balanceResult, numbersResult] = await Promise.all([
+  const [offersResult, ordersResult, balanceResult, numbersResult, linkResult] = await Promise.all([
     supabase.from("offers").select("*").order("country_name").order("price_cents"),
     supabase
       .from("orders")
@@ -115,6 +119,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
       (value) => ({ value, error: null }),
       (error: unknown) => ({ value: null, error: describeProviderError(error) }),
     ),
+    supabase.from("admin_links").select("url").eq("key", SERVICE_VERIFY_KEY).maybeSingle(),
   ]);
   if (offersResult.error) throw new Error(`Could not load offers: ${offersResult.error.message}`);
   if (ordersResult.error) throw new Error(`Could not load orders: ${ordersResult.error.message}`);
@@ -165,6 +170,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
       };
     }),
     numbersError: numbersResult.error,
+    serviceVerifyUrl: linkResult.data?.url ?? null,
     orders,
     offers: (offersResult.data ?? []).map((row) => ({
       id: row.id,
@@ -676,4 +682,22 @@ export async function buyOwnerNumber(input: {
     }
     return { ok: false, error: describeProviderError(error) };
   }
+}
+
+/** Stores the address the "Service Verify" menu entry opens; null removes it. */
+export async function setServiceVerifyLink(
+  supabase: UserClient,
+  url: string | null,
+): Promise<ActionResult> {
+  const { error } =
+    url === null
+      ? await supabase.from("admin_links").delete().eq("key", SERVICE_VERIFY_KEY)
+      : await supabase
+          .from("admin_links")
+          .upsert({ key: SERVICE_VERIFY_KEY, url, updated_at: new Date().toISOString() });
+  if (error) {
+    console.error("[admin] could not store the service verify link", error);
+    return { ok: false, error: "Der Link konnte nicht gespeichert werden." };
+  }
+  return { ok: true };
 }
