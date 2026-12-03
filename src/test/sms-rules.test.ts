@@ -11,6 +11,7 @@ import {
   offerMargin,
   parseExternalLink,
   parsePriceToCents,
+  paymentMethodAllowed,
   rampexPaymentMatches,
   resolveLinkState,
   usdToEur,
@@ -193,6 +194,18 @@ describe("offer margin", () => {
 
   it("is negative when the offer sells below cost", () => {
     expect(offerMargin(12, 1000)).toEqual({ marginCents: -200, percent: -20 });
+  });
+});
+
+describe("Payment methods", () => {
+  it("starts no card checkout while card payments are switched off", () => {
+    expect(paymentMethodAllowed("card", { card: false, rampex: true })).toBe(false);
+    expect(paymentMethodAllowed("rampex", { card: false, rampex: true })).toBe(true);
+  });
+
+  it("allows each method only when it is on", () => {
+    expect(paymentMethodAllowed("card", { card: true, rampex: false })).toBe(true);
+    expect(paymentMethodAllowed("rampex", { card: true, rampex: false })).toBe(false);
   });
 });
 

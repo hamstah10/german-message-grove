@@ -54,7 +54,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Virtuelle Telefonnummer für eine feste Laufzeit kaufen, per Karte bezahlen und eingehende SMS über einen privaten Link im Browser lesen.",
+          "Virtuelle Telefonnummer für eine feste Laufzeit kaufen, online bezahlen und eingehende SMS über einen privaten Link im Browser lesen.",
       },
       {
         property: "og:title",
@@ -97,7 +97,7 @@ const STEPS = [
   {
     icon: CreditCard,
     title: "Online bezahlen",
-    text: "Sicher per Karte. Deine Nummer wird erst nach bestätigter Zahlung für dich gekauft.",
+    text: "Sicher über eine geschützte Zahlungsseite. Deine Nummer wird erst nach bestätigter Zahlung für dich gekauft.",
   },
   {
     icon: Inbox,
@@ -124,7 +124,7 @@ const TYPE_INFO: Record<string, { title: string; kind: string; text: string; ico
 const PROMISES = [
   "Bereit nach bestätigter Zahlung",
   "Privater Posteingang – nur du siehst deine SMS",
-  "Sichere Kartenzahlung",
+  "Sichere Online-Zahlung",
 ];
 
 const WIZARD_STEPS = ["Land", "Tarif", "Zur Kasse"];

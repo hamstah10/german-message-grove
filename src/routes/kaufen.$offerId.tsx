@@ -125,8 +125,8 @@ function CheckoutPage() {
     event.preventDefault();
     // The pressed button says how the buyer wants to pay.
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const method =
-      submitter instanceof HTMLButtonElement && submitter.value === "rampex" ? "rampex" : "card";
+    const pressed = submitter instanceof HTMLButtonElement ? submitter.value : null;
+    const method = pressed === "rampex" || !data?.cardEnabled ? "rampex" : "card";
     const email = emailRef.current?.value.trim() ?? "";
     // No payment without accepted usage rules.
     if (!rulesRef.current?.checked) {
@@ -142,7 +142,8 @@ function CheckoutPage() {
   }
 
   if (!data) return <OfferGone />;
-  const { offer, availability, rampexEnabled } = data;
+  const { offer, availability, cardEnabled, rampexEnabled } = data;
+  const noPaymentMethod = !cardEnabled && !rampexEnabled;
   const unavailable = availability === "unavailable";
 
   return (
@@ -292,19 +293,26 @@ function CheckoutPage() {
                 </p>
               )}
               <div className="space-y-3">
-                <Button
-                  type="submit"
-                  name="method"
-                  value="card"
-                  size="lg"
-                  className="w-full"
-                  disabled={!interactive || unavailable || checkout.isPending}
-                >
-                  {checkout.isPending && checkout.variables.method === "card" && (
-                    <Loader2 className="animate-spin" />
-                  )}
-                  {rampexEnabled ? "Mit Karte bezahlen" : "Weiter zur Zahlung"}
-                </Button>
+                {cardEnabled && (
+                  <Button
+                    type="submit"
+                    name="method"
+                    value="card"
+                    size="lg"
+                    className="w-full"
+                    disabled={!interactive || unavailable || checkout.isPending}
+                  >
+                    {checkout.isPending && checkout.variables.method === "card" && (
+                      <Loader2 className="animate-spin" />
+                    )}
+                    {rampexEnabled ? "Mit Karte bezahlen" : "Weiter zur Zahlung"}
+                  </Button>
+                )}
+                {noPaymentMethod && (
+                  <p role="status" className="rounded-md bg-secondary p-3 text-sm">
+                    Die Bezahlung ist gerade nicht möglich. Bitte versuche es später noch einmal.
+                  </p>
+                )}
                 {rampexEnabled && (
                   <>
                     <Button
@@ -312,7 +320,7 @@ function CheckoutPage() {
                       name="method"
                       value="rampex"
                       size="lg"
-                      variant="outline"
+                      variant={cardEnabled ? "outline" : "default"}
                       className="w-full"
                       disabled={!interactive || unavailable || checkout.isPending}
                     >

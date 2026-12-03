@@ -4,7 +4,13 @@ import type Stripe from "stripe";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { ACCESS_TOKEN_PATTERN, resolveLinkState, type LinkState } from "./sms-rules";
+import {
+  ACCESS_TOKEN_PATTERN,
+  CARD_PAYMENTS_ENABLED,
+  paymentMethodAllowed,
+  resolveLinkState,
+  type LinkState,
+} from "./sms-rules";
 import { createRampexLink, isRampexConfigured } from "./rampex.server";
 import { createStripeClient, getStripeErrorMessage, type StripeEnv } from "./stripe.server";
 import {
@@ -112,12 +118,18 @@ async function checkAvailability(offer: PublicOffer): Promise<Availability> {
 
 export async function fetchOfferWithAvailability(
   offerId: string,
-): Promise<{ offer: PublicOffer; availability: Availability; rampexEnabled: boolean } | null> {
+): Promise<{
+  offer: PublicOffer;
+  availability: Availability;
+  cardEnabled: boolean;
+  rampexEnabled: boolean;
+} | null> {
   const offer = await fetchOffer(offerId);
   if (!offer) return null;
   return {
     offer,
     availability: await checkAvailability(offer),
+    cardEnabled: CARD_PAYMENTS_ENABLED,
     rampexEnabled: isRampexConfigured(),
   };
 }
@@ -138,7 +150,12 @@ export async function startCheckout(input: {
   const offer = await fetchOffer(input.offerId);
   if (!offer) return { error: "Dieses Angebot ist nicht mehr verfügbar." };
   const viaRampex = input.method === "rampex";
-  if (viaRampex && !isRampexConfigured()) {
+  if (
+    !paymentMethodAllowed(input.method, {
+      card: CARD_PAYMENTS_ENABLED,
+      rampex: isRampexConfigured(),
+    })
+  ) {
     return { error: "Diese Zahlungsart ist gerade nicht verfügbar." };
   }
 

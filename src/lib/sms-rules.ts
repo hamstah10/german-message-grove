@@ -125,6 +125,23 @@ export function isCheckoutPaid(paymentStatus: unknown): boolean {
 }
 
 /**
+ * The one switch for card payments (Stripe). While it is off the shop offers
+ * no card button and the server starts no card checkout; payments that were
+ * already made are still confirmed.
+ */
+export const CARD_PAYMENTS_ENABLED = false;
+
+export type PaymentMethod = "card" | "rampex";
+
+/** A checkout may only start with a payment method that is switched on. */
+export function paymentMethodAllowed(
+  method: PaymentMethod,
+  enabled: { card: boolean; rampex: boolean },
+): boolean {
+  return method === "card" ? enabled.card : enabled.rampex;
+}
+
+/**
  * A Rampex payment counts only when Rampex reports it completed for exactly
  * the order's price and currency.
  */

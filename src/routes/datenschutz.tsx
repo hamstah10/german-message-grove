@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { LegalPage, LegalSection, OperatorAddress, OperatorEmail } from "@/components/legal-page";
+import { CARD_PAYMENTS_ENABLED } from "@/lib/sms-rules";
 
 export const Route = createFileRoute("/datenschutz")({
   head: () => ({
@@ -60,15 +61,17 @@ function PrivacyPage() {
 
       <LegalSection title="Zahlung">
         <ul>
-          <li>
-            <strong>Kartenzahlung:</strong> Die Zahlung läuft über Stripe. Deine Kartendaten gibst
-            du in einem Formular von Stripe ein, wir sehen sie nicht. Stripe erhält deine
-            E-Mail-Adresse, den Betrag und die Bestellnummer. Es gilt die{" "}
-            <a href="https://stripe.com/de/privacy" target="_blank" rel="noreferrer">
-              Datenschutzerklärung von Stripe
-            </a>
-            .
-          </li>
+          {CARD_PAYMENTS_ENABLED && (
+            <li>
+              <strong>Kartenzahlung:</strong> Die Zahlung läuft über Stripe. Deine Kartendaten gibst
+              du in einem Formular von Stripe ein, wir sehen sie nicht. Stripe erhält deine
+              E-Mail-Adresse, den Betrag und die Bestellnummer. Es gilt die{" "}
+              <a href="https://stripe.com/de/privacy" target="_blank" rel="noreferrer">
+                Datenschutzerklärung von Stripe
+              </a>
+              .
+            </li>
+          )}
           <li>
             <strong>Rampex:</strong> Wählst du Rampex, wirst du auf die Zahlungsseite von Rampex
             weitergeleitet. Rampex erhält den Betrag und die Bestellnummer und verarbeitet die
