@@ -6,7 +6,7 @@ export const OPERATOR: {
   email: string | null;
 } = {
   name: "Andre Sancken",
-  street: null,
-  city: null,
+  street: "Parkstr. 44a",
+  city: "27578 Bremerhaven",
   email: null,
 };
