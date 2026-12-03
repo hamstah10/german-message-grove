@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkCancelWindow,
   INBOX_POLL_MS,
+  isPlausibleUsdRate,
   isCheckoutPaid,
   mailNameProblem,
   mayAutoProvision,
@@ -12,6 +13,7 @@ import {
   parsePriceToCents,
   rampexPaymentMatches,
   resolveLinkState,
+  usdToEur,
 } from "@/lib/sms-rules";
 
 const bought = new Date("2026-12-02T10:00:00Z");
@@ -233,5 +235,23 @@ describe("menu link address", () => {
     expect(parseExternalLink("http://temp-number.com/verify").ok).toBe(false);
     expect(parseExternalLink("javascript:alert(1)").ok).toBe(false);
     expect(parseExternalLink("https://user:pass@temp-number.com/").ok).toBe(false);
+  });
+});
+
+describe("dollar amounts in euros", () => {
+  it("converts at the given rate and rounds to cents", () => {
+    expect(usdToEur(7.01, 0.92362)).toBe(6.47);
+    expect(usdToEur(4.99, 1)).toBe(4.99);
+  });
+
+  it("only trusts a rate in a believable range", () => {
+    expect(isPlausibleUsdRate(0.92362)).toBe(true);
+    expect(isPlausibleUsdRate(0)).toBe(false);
+    expect(isPlausibleUsdRate(92)).toBe(false);
+    expect(isPlausibleUsdRate(Number.NaN)).toBe(false);
+  });
+
+  it("margin uses the euro cost", () => {
+    expect(offerMargin(usdToEur(4.99, 0.9), 1000)).toEqual({ marginCents: 551, percent: 55 });
   });
 });

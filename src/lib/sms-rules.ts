@@ -194,15 +194,25 @@ export function mailNameProblem(name: string): string | null {
   return null;
 }
 
+/** A dollar-to-euro rate we are willing to show amounts with; anything else is a broken answer. */
+export function isPlausibleUsdRate(rate: number): boolean {
+  return Number.isFinite(rate) && rate >= 0.5 && rate <= 2;
+}
+
+/** A dollar amount in euros at the given rate, rounded to whole cents. */
+export function usdToEur(usd: number, rate: number): number {
+  return Math.round(usd * rate * 100) / 100;
+}
+
 /**
- * What an offer earns: sale price minus purchase cost, with the dollar cost taken 1:1 as euros
- * like in the price suggestion. `percent` is the share of the sale price, payment fees not deducted.
+ * What an offer earns: sale price minus purchase cost in euros. `percent` is the share of the
+ * sale price, payment fees not deducted.
  */
 export function offerMargin(
-  costUsd: number,
+  costEur: number,
   priceCents: number,
 ): { marginCents: number; percent: number } {
-  const marginCents = priceCents - Math.round(costUsd * 100);
+  const marginCents = priceCents - Math.round(costEur * 100);
   return {
     marginCents,
     percent: priceCents > 0 ? Math.round((marginCents / priceCents) * 100) : 0,

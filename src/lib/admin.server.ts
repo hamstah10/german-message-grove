@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { loadUsdToEurRate } from "./exchange-rate.server";
 import { retryPaidOrder } from "./fulfillment.server";
 import {
   checkCancelWindow,
@@ -99,10 +100,13 @@ export interface AdminDashboard {
   offers: AdminOffer[];
   /** Address of Temp Number's Service Verify page, when the owner stored one. */
   serviceVerifyUrl: string | null;
+  /** Euros per dollar today, for showing provider amounts in euros; null when unknown. */
+  usdToEur: number | null;
 }
 
 export async function loadDashboard(supabase: UserClient): Promise<AdminDashboard> {
-  const [offersResult, ordersResult, balanceResult, numbersResult, linkResult] = await Promise.all([
+  const [offersResult, ordersResult, balanceResult, numbersResult, linkResult, usdToEur] =
+    await Promise.all([
     supabase.from("offers").select("*").order("country_name").order("price_cents"),
     supabase
       .from("orders")
@@ -120,6 +124,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
       (error: unknown) => ({ value: null, error: describeProviderError(error) }),
     ),
     supabase.from("admin_links").select("url").eq("key", SERVICE_VERIFY_KEY).maybeSingle(),
+    loadUsdToEurRate(),
   ]);
   if (offersResult.error) throw new Error(`Could not load offers: ${offersResult.error.message}`);
   if (ordersResult.error) throw new Error(`Could not load orders: ${ordersResult.error.message}`);
@@ -171,6 +176,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     }),
     numbersError: numbersResult.error,
     serviceVerifyUrl: linkResult.data?.url ?? null,
+    usdToEur,
     orders,
     offers: (offersResult.data ?? []).map((row) => ({
       id: row.id,

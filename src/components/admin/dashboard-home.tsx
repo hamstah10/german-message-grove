@@ -17,7 +17,13 @@ import { CopyButton } from "@/components/copy-button";
 import { Flag } from "@/components/flag";
 import { numberStatusBadge, StatusBadge } from "@/components/status-badge";
 import type { AdminDashboard } from "@/lib/admin.server";
-import { countryLabel, formatDateTime, formatRemaining, formatUsd } from "@/lib/format";
+import {
+  countryLabel,
+  formatDateTime,
+  formatProviderEur,
+  formatRemaining,
+  formatUsd,
+} from "@/lib/format";
 import { extractCode, formatMoney } from "@/lib/sms-rules";
 import { CodeChip } from "./code-chip";
 import { countPerDay, lastDays, Sparkline, sumPerDay } from "./sparkline";
@@ -188,14 +194,17 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
               <Wallet className="size-4" /> Guthaben bei Temp Number
             </span>
             <span className="rounded-full border border-primary-foreground/30 px-2 py-0.5 text-[0.65rem] font-bold">
-              {data.balance?.currency ?? "USD"}
+              {data.usdToEur == null ? (data.balance?.currency ?? "USD") : "EUR"}
             </span>
           </p>
           <p className="mt-3 font-display text-4xl font-extrabold">
-            {data.balance ? formatUsd(data.balance.amount) : "–"}
+            {data.balance ? formatProviderEur(data.balance.amount, data.usdToEur) : "–"}
           </p>
           <p className="mt-1 text-sm text-primary-foreground/80">
-            {data.balanceError ?? "Verkaufte Nummern werden von diesem Guthaben bezahlt."}
+            {data.balanceError ??
+              (data.balance && data.usdToEur != null
+                ? `Temp Number führt es in Dollar: ${formatUsd(data.balance.amount)}, umgerechnet zum Tageskurs.`
+                : "Verkaufte Nummern werden von diesem Guthaben bezahlt.")}
           </p>
           <a
             href="https://temp-number.com/Dashboard"

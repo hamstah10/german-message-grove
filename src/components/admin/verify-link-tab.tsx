@@ -83,7 +83,12 @@ export function VerifyLinkTab({ url }: { url: string | null }) {
         </form>
 
         {url && (
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => remove.mutate(undefined)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => remove.mutate(undefined)}
+          >
             {remove.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />} Link entfernen
           </Button>
         )}

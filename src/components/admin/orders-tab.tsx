@@ -31,11 +31,11 @@ import {
 } from "@/components/ui/table";
 import { reissueLinkFn, retryOrderFn, revokeLinkFn } from "@/lib/admin.functions";
 import type { AdminOrder } from "@/lib/admin.server";
-import { formatDateTime, formatUsd } from "@/lib/format";
+import { formatDateTime, formatProviderEur } from "@/lib/format";
 import { durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
 import { useAdminAction } from "./use-admin-action";
 
-export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
+export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number | null }) {
   const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
   const [newLink, setNewLink] = useState<string | null>(null);
 
@@ -114,7 +114,7 @@ export function OrdersTab({ orders }: { orders: AdminOrder[] }) {
                     )}
                     {order.chargedUsd != null && (
                       <p className="text-xs text-muted-foreground">
-                        Einkauf {formatUsd(order.chargedUsd)}
+                        Einkauf {formatProviderEur(order.chargedUsd, rate)}
                       </p>
                     )}
                     {order.errorMessage && order.fulfillmentStatus === "needs_review" && (

@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminDashboard } from "@/lib/admin.functions";
-import { formatUsd } from "@/lib/format";
+import { formatProviderEur } from "@/lib/format";
 
 const SECTIONS = [
   { key: "dashboard", label: "Dashboard", group: "Arbeitsbereich", icon: Home },
@@ -286,7 +286,7 @@ function AdminPage() {
           <div className="flex shrink-0 items-center gap-2">
             {data?.balance && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-1.5 text-sm font-semibold sm:gap-2 sm:px-3">
-                <Wallet className="size-4 text-primary" /> {formatUsd(data.balance.amount)}
+                <Wallet className="size-4 text-primary" /> {formatProviderEur(data.balance.amount, data.usdToEur)}
               </span>
             )}
             <Button
@@ -314,7 +314,7 @@ function AdminPage() {
             </p>
           )}
           {data && section === "dashboard" && <DashboardHome data={data} />}
-          {data && section === "kaufen" && <BuyTab balanceUsd={data.balance?.amount ?? null} />}
+          {data && section === "kaufen" && <BuyTab balanceUsd={data.balance?.amount ?? null} rate={data.usdToEur} />}
           {data && section === "verify" && <VerifyLinkTab url={data.serviceVerifyUrl} />}
           {data && section === "nummern" && (
             <div className="space-y-5">
@@ -339,13 +339,13 @@ function AdminPage() {
           {data && section === "bestellungen" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Bestellungen</h1>
-              <OrdersTab orders={data.orders} />
+              <OrdersTab orders={data.orders} rate={data.usdToEur} />
             </div>
           )}
           {data && section === "angebote" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Angebote</h1>
-              <OffersTab offers={data.offers} />
+              <OffersTab offers={data.offers} rate={data.usdToEur} />
             </div>
           )}
         </div>

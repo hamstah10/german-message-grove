@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { buyOwnerNumberFn, getProviderPricing } from "@/lib/admin.functions";
-import { countryLabel, formatUsd } from "@/lib/format";
+import { countryLabel, formatProviderEur, formatUsd } from "@/lib/format";
 import {
   DURATIONS,
   durationLabel,
@@ -31,7 +31,7 @@ import { useAdminAction } from "./use-admin-action";
 const durations: readonly string[] = DURATIONS;
 const numberTypes: readonly string[] = NUMBER_TYPES;
 
-export function BuyTab({ balanceUsd }: { balanceUsd: number | null }) {
+export function BuyTab({ balanceUsd, rate }: { balanceUsd: number | null; rate: number | null }) {
   const navigate = useNavigate();
   const loadPricing = useServerFn(getProviderPricing);
   const pricingQuery = useQuery({
@@ -115,7 +115,7 @@ export function BuyTab({ balanceUsd }: { balanceUsd: number | null }) {
                           {countryLabel(entry.country_code, entry.country_name)}
                         </span>
                         <span className="block text-xs text-muted-foreground">
-                          ab {formatUsd(from)}
+                          ab {formatProviderEur(from, rate)}
                         </span>
                       </span>
                     </button>
@@ -157,7 +157,9 @@ export function BuyTab({ balanceUsd }: { balanceUsd: number | null }) {
                             {numberTypeLabel(entry.number_type)}
                           </span>
                         </span>
-                        <span className="font-semibold">{formatUsd(entry.price)}</span>
+                        <span className="font-semibold">
+                          {formatProviderEur(entry.price, rate)}
+                        </span>
                       </button>
                     );
                   })}
@@ -188,13 +190,13 @@ export function BuyTab({ balanceUsd }: { balanceUsd: number | null }) {
                 </div>
                 <div className="flex justify-between gap-3 border-t border-border pt-2 text-base">
                   <dt className="font-semibold">Preis</dt>
-                  <dd className="font-bold">{formatUsd(selected.price)}</dd>
+                  <dd className="font-bold">{formatProviderEur(selected.price, rate)}</dd>
                 </div>
                 {balanceUsd != null && (
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">Guthaben danach</dt>
                     <dd className={tooExpensive ? "font-medium text-destructive" : "font-medium"}>
-                      {formatUsd(balanceUsd - selected.price)}
+                      {formatProviderEur(balanceUsd - selected.price, rate)}
                     </dd>
                   </div>
                 )}
@@ -225,7 +227,7 @@ export function BuyTab({ balanceUsd }: { balanceUsd: number | null }) {
             <AlertDialogTitle>Nummer jetzt kaufen?</AlertDialogTitle>
             <AlertDialogDescription>
               {country && selected
-                ? `${countryLabel(country.country_code, country.country_name)}, ${numberTypeLabel(selected.number_type)}, ${durationLabel(selected.duration)}: ${formatUsd(selected.price)} werden sofort von deinem echten Guthaben bei Temp Number abgebucht.`
+                ? `${countryLabel(country.country_code, country.country_name)}, ${numberTypeLabel(selected.number_type)}, ${durationLabel(selected.duration)}: ${rate == null ? formatUsd(selected.price) : `${formatProviderEur(selected.price, rate)} (${formatUsd(selected.price)})`} werden sofort von deinem echten Guthaben bei Temp Number abgebucht.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -1,3 +1,5 @@
+import { usdToEur } from "./sms-rules";
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "–";
   const date = new Date(iso);
@@ -8,6 +10,17 @@ export function formatDateTime(iso: string | null | undefined): string {
 export function formatUsd(amount: number | null | undefined): string {
   if (amount == null) return "–";
   return new Intl.NumberFormat("de-DE", { style: "currency", currency: "USD" }).format(amount);
+}
+
+/**
+ * A dollar amount from Temp Number shown in euros at today's rate ("ca. 6,47 €"); in dollars
+ * when no rate is known, so a wrong currency sign is never shown.
+ */
+export function formatProviderEur(usd: number | null | undefined, rate: number | null): string {
+  if (usd == null) return "–";
+  if (rate == null) return formatUsd(usd);
+  const euros = usdToEur(usd, rate);
+  return `ca. ${new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(euros)}`;
 }
 
 /** "noch 3 Tage", "noch 5 Std.", "abgelaufen" */

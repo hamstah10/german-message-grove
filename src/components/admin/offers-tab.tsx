@@ -26,7 +26,7 @@ import {
 } from "@/lib/admin.functions";
 import type { AdminOffer } from "@/lib/admin.server";
 import { Flag } from "@/components/flag";
-import { countryLabel, formatUsd } from "@/lib/format";
+import { countryLabel, formatProviderEur, formatUsd } from "@/lib/format";
 import {
   DEFAULT_MARKUP_PERCENT,
   durationLabel,
@@ -35,6 +35,7 @@ import {
   offerMargin,
   parsePriceToCents,
   suggestSalePriceCents,
+  usdToEur,
   type Duration,
   type NumberType,
 } from "@/lib/sms-rules";
@@ -43,7 +44,9 @@ import { useAdminAction } from "./use-admin-action";
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring";
 
-export function OffersTab({ offers }: { offers: AdminOffer[] }) {
+export function OffersTab({ offers, rate }: { offers: AdminOffer[]; rate: number | null }) {
+  // Without a rate the dollar cost counts 1:1, as in the price suggestion.
+  const costEur = (costUsd: number) => (rate == null ? costUsd : usdToEur(costUsd, rate));
   const loadPricing = useServerFn(getProviderPricing);
   const pricingQuery = useQuery({
     queryKey: ["admin", "pricing"],
@@ -85,7 +88,7 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
   });
   const totals = offers.reduce(
     (sum, offer) => {
-      const margin = offerMargin(offer.costUsd, offer.priceCents);
+      const margin = offerMargin(costEur(offer.costUsd), offer.priceCents);
       return { margin: sum.margin + margin.marginCents, price: sum.price + offer.priceCents };
     },
     { margin: 0, price: 0 },
@@ -136,7 +139,8 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
         </form>
         {markupValid && markupPercent != null ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            Beispiel: Einkauf {formatUsd(4.99)} wird zu{" "}
+            Der Aufschlag rechnet mit dem Dollar-Preis von Temp Number. Beispiel: Einkauf{" "}
+            {formatUsd(4.99)} wird zu{" "}
             {formatMoney(suggestSalePriceCents(4.99, markupPercent), "eur")}.
           </p>
         ) : (
@@ -213,7 +217,7 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
                   value={`${entry.number_type}|${entry.duration}`}
                 >
                   {numberTypeLabel(entry.number_type)} · {durationLabel(entry.duration)} ·{" "}
-                  {formatUsd(entry.price)}
+                  {formatProviderEur(entry.price, rate)}
                 </option>
               ))}
             </select>
@@ -246,7 +250,8 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
         {offers.length > 0 && (
           <p className="mt-1 text-sm text-ink-soft">
             Ändere einen Verkaufspreis direkt in der Zeile und bestätige mit dem Haken. Die Marge
-            ist Verkaufspreis minus Einkaufspreis, wobei 1 $ wie 1 € gerechnet wird; Gebühren der
+            ist Verkaufspreis minus Einkaufspreis
+            {rate == null ? ", wobei 1 $ wie 1 € gerechnet wird" : " zum Tageskurs"}; Gebühren der
             Kartenzahlung sind nicht abgezogen. Im Schnitt:{" "}
             <strong className="text-foreground">
               {formatMoney(Math.round(totals.margin / offers.length), "eur")}
@@ -279,6 +284,8 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
                   <OfferRow
                     key={`${offer.id}-${offer.priceCents}`}
                     offer={offer}
+                    rate={rate}
+                    costEur={costEur(offer.costUsd)}
                     saving={setPriceAction.isPending}
                     onPrice={(cents) =>
                       setPriceAction.mutate({ data: { offerId: offer.id, priceCents: cents } })
@@ -298,12 +305,16 @@ export function OffersTab({ offers }: { offers: AdminOffer[] }) {
 
 function OfferRow({
   offer,
+  rate,
+  costEur,
   saving,
   onPrice,
   onActive,
   onDelete,
 }: {
   offer: AdminOffer;
+  rate: number | null;
+  costEur: number;
   saving: boolean;
   onPrice: (priceCents: number) => void;
   onActive: (active: boolean) => void;
@@ -313,7 +324,7 @@ function OfferRow({
   const [price, setPrice] = useState(saved);
   const cents = parsePriceToCents(price);
   const changed = cents != null && cents !== offer.priceCents;
-  const margin = offerMargin(offer.costUsd, cents ?? offer.priceCents);
+  const margin = offerMargin(costEur, cents ?? offer.priceCents);
   const name = `${countryLabel(offer.countryCode, offer.countryName)} ${numberTypeLabel(offer.numberType)} ${durationLabel(offer.duration)}`;
 
   return (
@@ -326,7 +337,7 @@ function OfferRow({
       </TableCell>
       <TableCell data-label="Typ">{numberTypeLabel(offer.numberType)}</TableCell>
       <TableCell data-label="Laufzeit">{durationLabel(offer.duration)}</TableCell>
-      <TableCell data-label="Einkauf">{formatUsd(offer.costUsd)}</TableCell>
+      <TableCell data-label="Einkauf">{formatProviderEur(offer.costUsd, rate)}</TableCell>
       <TableCell data-label="Verkauf in €">
         <form
           className="flex items-center gap-1.5"
