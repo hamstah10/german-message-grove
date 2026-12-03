@@ -20,7 +20,7 @@ export function formatProviderEur(usd: number | null | undefined, rate: number |
   if (usd == null) return "–";
   if (rate == null) return formatUsd(usd);
   const euros = usdToEur(usd, rate);
-  return `ca. ${new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(euros)}`;
+  return `ca.\u00a0${new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(euros)}`;
 }
 
 /** "noch 3 Tage", "noch 5 Std.", "abgelaufen" */
