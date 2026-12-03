@@ -8,5 +8,5 @@ export const OPERATOR: {
   name: "Andre Sancken",
   street: "Parkstr. 44a",
   city: "27578 Bremerhaven",
-  email: null,
+  email: "info@sms.fux.business",
 };
