@@ -1,8 +1,11 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Globe2,
   Inbox,
@@ -105,22 +108,44 @@ const HERO: Record<
   },
 };
 
+const HERO_ORDER: HeroProduct[] = ["sms", "esim", "alias", "secrets"];
+
 function LandingPage() {
   const search = Route.useSearch();
   const product: HeroProduct = search.produkt ?? "sms";
+  const navigate = Route.useNavigate();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const index = HERO_ORDER.indexOf(product);
+  const previous = HERO_ORDER[(index + HERO_ORDER.length - 1) % HERO_ORDER.length] ?? "sms";
+  const next = HERO_ORDER[(index + 1) % HERO_ORDER.length] ?? "sms";
+
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (hovered || focused || motion.matches) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible" || motion.matches) return;
+      void navigate({ search: next === "sms" ? {} : { produkt: next }, replace: true, resetScroll: false });
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [hovered, focused, next, navigate]);
   // The sales card fills in once the tariffs arrive; the page itself never waits for them.
   const esim = useQuery({ ...esimCatalogueQuery, enabled: product === "esim" });
   const featured = esim.data ? featuredEsimPlan(esim.data.plans) : null;
   const bookable = esim.data?.bookable === true;
   const hero = HERO[product];
-  const tabClass = (active: boolean) =>
-    active
-      ? "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg bg-background px-2 py-2.5 text-xs font-semibold text-primary shadow-card sm:px-4 sm:text-sm"
-      : "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold text-primary-foreground/85 transition-colors hover:bg-primary-foreground/10 sm:px-4 sm:text-sm";
 
   return (
     <>
-      <section className="relative overflow-hidden hero-stage bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+      <section
+        aria-label="smsFUX Produkte"
+        aria-roledescription="Karussell"
+        onMouseEnter={() => { if (window.matchMedia("(hover: hover)").matches) setHovered(true); }}
+        onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocused(true)}
+        onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+        className="relative overflow-hidden hero-stage bg-linear-to-br from-hero-from to-hero-to text-primary-foreground"
+      >
         <div
           className="pointer-events-none absolute -right-28 -top-36 size-[28rem] rounded-full bg-highlight/20 blur-3xl"
           aria-hidden="true"
@@ -129,50 +154,9 @@ function LandingPage() {
           className="pointer-events-none absolute -bottom-48 -left-28 size-[26rem] rounded-full bg-primary-foreground/10 blur-3xl"
           aria-hidden="true"
         />
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-20">
+        <div className="relative mx-auto grid max-w-6xl gap-8 px-12 py-14 sm:px-16 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-16 lg:px-20">
           <div>
-            {/* The choice lives in the URL, so the switch works as plain links and can be shared. */}
-            <nav
-              aria-label="Produkt wählen"
-              className="grid w-full max-w-lg grid-cols-2 gap-1 rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 p-1 sm:grid-cols-4"
-            >
-              <Link
-                to="/"
-                search={{}}
-                replace
-                resetScroll={false}
-                aria-current={product === "sms" ? "true" : undefined}
-                className={tabClass(product === "sms")}
-              >
-                <MessageSquareText className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.sms.tab}
-              </Link>
-              <Link
-                to="/"
-                search={{ produkt: "esim" }}
-                replace
-                resetScroll={false}
-                aria-current={product === "esim" ? "true" : undefined}
-                className={tabClass(product === "esim")}
-              >
-                <Smartphone className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.esim.tab}
-              </Link>
-              <Link
-                to="/"
-                search={{ produkt: "alias" }}
-                replace
-                resetScroll={false}
-                aria-current={product === "alias" ? "true" : undefined}
-                className={tabClass(product === "alias")}
-              >
-                <MailCheck className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.alias.tab}
-              </Link>
-              <Button asChild variant="ghost" className={tabClass(product === "secrets")}>
-                <Link to="/" search={{ produkt: "secrets" }} replace resetScroll={false} aria-current={product === "secrets" ? "true" : undefined}>
-                  <LockKeyhole className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.secrets.tab}
-                </Link>
-              </Button>
-            </nav>
-            <div key={product} className="stagger mt-7">
+            <div key={product} className="stagger min-h-[27rem] sm:min-h-[25rem] md:min-h-[28rem]">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
               <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" />
               {hero.badge}
@@ -212,7 +196,7 @@ function LandingPage() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-md" aria-label={`Beispielansicht ${hero.tab}`}>
+          <div className="relative mx-auto min-h-[23rem] w-full max-w-md" aria-label={`Beispielansicht ${hero.tab}`}>
             <div className="rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-5 shadow-lift backdrop-blur-sm sm:p-6">
               <div className="flex items-center justify-between border-b border-primary-foreground/20 pb-4">
                 <span className="font-display text-lg font-bold">smsFUX</span>
@@ -321,6 +305,16 @@ function LandingPage() {
             </div>
           </div>
         </div>
+        <Button asChild variant="ghost" size="icon" className="absolute left-1 top-6 z-10 size-10 rounded-full text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:ring-primary-foreground md:left-2 md:top-1/2 md:-translate-y-1/2 lg:left-5 [&_svg]:size-7">
+          <Link to="/" search={previous === "sms" ? {} : { produkt: previous }} replace resetScroll={false} aria-label="Vorheriges Produkt" title="Vorheriges Produkt">
+            <ChevronLeft aria-hidden="true" />
+          </Link>
+        </Button>
+        <Button asChild variant="ghost" size="icon" className="absolute right-1 top-6 z-10 size-10 rounded-full text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:ring-primary-foreground md:right-2 md:top-1/2 md:-translate-y-1/2 lg:right-5 [&_svg]:size-7">
+          <Link to="/" search={next === "sms" ? {} : { produkt: next }} replace resetScroll={false} aria-label="Nächstes Produkt" title="Nächstes Produkt">
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        </Button>
       </section>
 
       <section id="produkte" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
