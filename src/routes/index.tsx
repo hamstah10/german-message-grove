@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Globe2,
   Inbox,
   Link2,
@@ -73,37 +74,37 @@ const HERO: Record<
   sms: {
     tab: "SMS Nummer",
     badge: "SMS Nummer · direkt bei smsFUX",
-    lead: "SMS empfangen.",
-    accent: "Privat und auf Zeit.",
-    text: "Eine virtuelle Telefonnummer für genau die Zeit, die du brauchst. Nach der Zahlung liest du eingehende SMS über deinen privaten Link.",
-    cta: "SMS Nummer wählen",
+    lead: "SMS Nummer.",
+    accent: "SMS online empfangen.",
+    text: "Buche eine virtuelle Telefonnummer auf Zeit und empfange SMS sowie OTP-Bestätigungscodes in deinem privaten Posteingang. Ohne Kundenkonto, erreichbar über deinen persönlichen Link. Ob ein Dienst die Nummer akzeptiert, entscheidet der jeweilige Anbieter.",
+    cta: "SMS Nummer buchen",
     points: ["Ohne Kundenkonto", "Privater Posteingang", "Feste Laufzeit"],
   },
   esim: {
     tab: "eSIM",
     badge: "eSIM · direkt bei smsFUX",
-    lead: "Mobil surfen.",
-    accent: "In Deutschland und Europa.",
-    text: "Datenpakete mit festem Volumen oder unbegrenzt – digital auf dein Handy, ohne Plastikkarte und ohne Vertrag.",
+    lead: "eSIM.",
+    accent: "Deutschland und Europa.",
+    text: "Entdecke eSIM-Datenpakete für mobiles Internet in Deutschland und Europa: von 1 GB bis unbegrenzt, digital per QR-Code auf deinem kompatiblen Smartphone.",
     cta: "eSIM-Tarife ansehen",
     points: ["Deutschland und Europa", "1 GB bis unbegrenzt", "Einrichtung per QR-Code"],
   },
   alias: {
     tab: "Alias E-Mail",
     badge: "Alias E-Mail · direkt bei smsFUX",
-    lead: "E-Mails empfangen.",
-    accent: "Deine Adresse auf Zeit.",
-    text: "Eine eigene E-Mail-Adresse für Anmeldungen und Bestätigungen. Wähle deine Laufzeit und lies eingehende Mails über deinen privaten Link – ohne deine echte Adresse preiszugeben.",
+    lead: "Alias E-Mail.",
+    accent: "Temporäre E-Mail-Adresse.",
+    text: "Buche eine temporäre E-Mail-Adresse für Anmeldungen und Bestätigungsmails. Empfange E-Mails für 1 Stunde bis 30 Tage über deinen privaten Link, ohne deine echte Adresse anzugeben. Nur Empfang, kein Versand.",
     cta: "Alias E-Mail buchen",
     points: ["1 Stunde bis 30 Tage", "Nur Empfang", "Privater Posteingang"],
   },
   secrets: {
     tab: "Secrets",
     badge: "smsFUX Secrets · One-Time-Secret",
-    lead: "Geheimnisse teilen.",
-    accent: "Einmal statt dauerhaft.",
-    text: "Teile vertrauliche Informationen über einen Link, der nach dem Lesen erlischt. Für deinen eigenen Auftritt gibt es die Whitelabel-Lösung im Abo – mit deiner Domain.",
-    cta: "smsFUX Secrets entdecken",
+    lead: "smsFUX Secrets.",
+    accent: "One-Time-Secret.",
+    text: "Teile Passwörter und vertrauliche Nachrichten über einen einmal abrufbaren Link. Nutze One-Time-Secret als Whitelabel-Lösung im Abonnement – mit deiner eigenen Marke und Domain.",
+    cta: "Whitelabel-Abo anfragen",
     points: ["Einmaliger Abruf", "Eigene Domain", "Whitelabel im Abo"],
   },
 };
@@ -165,12 +166,13 @@ function LandingPage() {
               {hero.lead} <span className="text-highlight">{hero.accent}</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/85">{hero.text}</p>
-            <div className="mt-8">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               {product === "secrets" ? (
                 <Button asChild size="lg" variant="secondary" className="h-auto whitespace-normal bg-background px-5 py-3 text-primary hover:bg-background/90">
                   <Link to="/secrets">{hero.cta} <ArrowRight aria-hidden="true" /></Link>
                 </Button>
               ) : (
+              <Button asChild size="lg" variant="secondary" className="h-auto max-w-full whitespace-normal bg-background px-5 py-3 text-primary hover:bg-background/90">
               <Link
                 to={product === "sms" ? "/angebote" : product === "alias" ? "/alias-email" : "/esim"}
                 hash={product === "alias" ? "buchen" : ""}
@@ -180,12 +182,16 @@ function LandingPage() {
                     placement: "home_hero",
                   })
                 }
-                className="inline-flex items-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-lift transition-colors hover:bg-background/90"
               >
-                {hero.cta} <ArrowRight className="size-4" aria-hidden="true" />
+                {product === "esim" && bookable ? "eSIM-Tarif wählen und buchen" : hero.cta} <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
+              </Button>
               )}
+              <Button asChild size="icon" className="size-12 shrink-0 border border-primary-foreground/30 bg-primary text-primary-foreground hover:bg-primary/90 [&_svg]:size-5">
+                <Link to="/berater" aria-label="Passendes Angebot finden – Berater öffnen" title="Passendes Angebot finden – Berater öffnen"><Compass aria-hidden="true" /></Link>
+              </Button>
             </div>
+            {product === "esim" && !bookable && <p className="mt-3 text-sm text-primary-foreground/85">Tarifvorschau – die eSIM-Buchung ist noch nicht freigeschaltet.</p>}
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/80">
               {hero.points.map((point) => (
                 <li key={point} className="flex items-center gap-2">
