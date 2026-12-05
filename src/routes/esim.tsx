@@ -3,8 +3,10 @@ import { ArrowUpRight, Globe2, Smartphone, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { YESIM_PARTNER_URL } from "@/lib/yesim";
 import installImage from "@/assets/yesim-install.webp.asset.json";
+import { YesimComparison } from "@/components/yesim-comparison";
+import catalogue from "@/data/yesim-catalogue.json";
 
-const description = "Reise-eSIMs von Yesim entdecken: mobiles Internet unterwegs, passende Datenpakete und Buchung direkt beim Anbieter über smsFUX.";
+const description = "Yesim-Reise-eSIMs nach Land, Datenvolumen und Laufzeit vergleichen: passende Datenpakete für mobiles Internet unterwegs bei smsFUX entdecken.";
 
 export const Route = createFileRoute("/esim")({
   head: () => ({
@@ -61,6 +63,8 @@ function EsimPage() {
           <BookingAction />
         </div>
       </section>
+
+      <YesimComparison countries={catalogue.countries.filter((country) => country.plans.length > 0)} checkedAt={catalogue.checkedAt} />
 
       <section className="mx-auto grid max-w-6xl gap-8 border-b border-border px-4 py-10 sm:px-6 md:grid-cols-3">
         {[
