@@ -69,4 +69,5 @@
 - [x] Öffentliche Seite „Alias E-Mail“: als verfügbar zeigen, Laufzeiten und Anfrage per E-Mail
 - [x] Alias-Mails im Kundenprofil lesen
 - [x] Echte Alias-Buchung auf der Seite (Preise je Laufzeit in der Verwaltung, Rampex, privater Link)
+- [x] Öffentlicher Alias-Buchungsassistent mit Laufzeit, Käuferdaten und Zahlungsprüfung
 - [ ] Erste echte Alias-Buchung prüfen (wartet auf: Preise vom Betreiber, Adress-Limit am Alias-Server aufheben, Veröffentlichen)
