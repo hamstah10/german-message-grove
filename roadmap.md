@@ -29,3 +29,4 @@
 - [x] Berater als eigene Seite statt Fenster bereitstellen
 - [x] OTP und Dienstauswahl nach Anbieterinformationen ergänzen und prüfen
 - [x] Interne Notiz dauerhaft bei der Bestellung speichern („saubere Datenbank“)
+- [x] Hochgeladenes Logo (smsfux.svg) freischneiden
