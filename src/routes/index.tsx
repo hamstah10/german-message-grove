@@ -292,12 +292,11 @@ function LandingPage() {
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Unsere Produkte</p>
           <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">Was brauchst du heute?</h2>
           <p className="mt-3 text-lg leading-relaxed text-ink-soft">
-            Wähle das Produkt, das zu deinem Vorhaben passt. Beide Angebote sind getrennt und
-            jeweils in wenigen Schritten erklärt.
+            SMS Nummer, eSIM oder Alias E-Mail – wähle das Produkt, das zu deinem Vorhaben passt.
           </p>
         </div>
 
-        <div className="mt-9 grid gap-6 lg:grid-cols-2">
+        <div className="mt-9 grid gap-6 lg:grid-cols-3">
           <article className="reveal lift flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
@@ -312,7 +311,7 @@ function LandingPage() {
               Eine virtuelle Telefonnummer für genau die Zeit, die du brauchst. Nach bestätigter
               Zahlung erhältst du deinen privaten Link zum SMS-Posteingang.
             </p>
-            <ul className="mt-6 space-y-3 text-sm">
+            <ul className="mt-6 mb-8 space-y-3 text-sm">
               {smsBenefits.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-3">
                   <Check className="mt-0.5 size-4 shrink-0 text-signal-strong" aria-hidden="true" />
@@ -328,7 +327,7 @@ function LandingPage() {
                   placement: "home_card",
                 })
               }
-              className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
+              className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
             >
               SMS Nummer auswählen <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
@@ -356,7 +355,7 @@ function LandingPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-5 text-xs text-muted-foreground">
+            <p className="mt-5 mb-5 text-xs text-muted-foreground">
               Aktuell mit Beispieltarifen. Die Buchung startet in Kürze.
             </p>
             <Link
@@ -367,9 +366,39 @@ function LandingPage() {
                   placement: "home_card",
                 })
               }
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent"
+              className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent"
             >
               eSIM-Tarife ansehen <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </article>
+          <article className="reveal lift flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+                <MailCheck className="size-6" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-signal-soft px-3 py-1 text-xs font-semibold text-signal-strong">
+                Jetzt verfügbar
+              </span>
+            </div>
+            <h3 className="mt-6 text-2xl font-extrabold">Alias E-Mail</h3>
+            <p className="mt-3 leading-relaxed text-ink-soft">
+              Eine eigene E-Mail-Adresse auf Zeit für Anmeldungen und Bestätigungen.
+              Eingehende Mails liest du über deinen privaten Link.
+            </p>
+            <ul className="mt-6 mb-8 space-y-3 text-sm">
+              {["1 Stunde bis 30 Tage", "Nur Empfang, kein Versand", "Deine echte Adresse bleibt privat"].map((benefit) => (
+                <li key={benefit} className="flex items-start gap-3">
+                  <Check className="mt-0.5 size-4 shrink-0 text-signal-strong" aria-hidden="true" />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+            <Link
+              to="/alias-email"
+              hash="buchen"
+              className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
+            >
+              Alias E-Mail buchen <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </article>
         </div>
