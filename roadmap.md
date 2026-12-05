@@ -48,6 +48,7 @@
 - [x] Admin-Dashboard: offene Kundenwünsche (inkl. Aufladungen) und eSIM-Infos anzeigen
 - [x] Kundenprofil: Guthaben anzeigen und per Paysafe-Code aufladen (nur speichern, im Admin anzeigen)
 - [x] Paysafe-Aufladungen als Einnahme buchen; Einlösen separat bestätigen, Codes bis dahin sichtbar
+- [x] Kundenprofil hochwertiger gestalten und auf breiten Bildschirmen zweispaltig nutzen
 
 ## installFUX-Anbindung
 - [x] Shop-Kunden mit denselben Kunden in installFUX verknüpfen (Abgleich-Knopf, „Mr.Delivery“ ist verknüpft)
