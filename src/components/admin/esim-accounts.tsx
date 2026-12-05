@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { esimLookupSchema, esimStatus, formatEsimDate, formatEsimMb, type EsimInfo, type EsimLookup } from "@/lib/esim-account";
 import { getAdminEsimOrders, lookupAdminEsim } from "@/lib/esim.functions";
-import { EsimOwnCustomers } from "@/components/admin/esim-own-customers";
 import { formatMoney } from "@/lib/sms-rules";
 
 export function EsimAccounts() {
@@ -23,11 +22,10 @@ export function EsimAccounts() {
 
   return <section className="min-w-0 space-y-5" aria-labelledby="esim-accounts-heading">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 id="esim-accounts-heading" className="text-2xl font-bold sm:text-3xl">Kunden & eSIMs</h1>
+      <h1 id="esim-accounts-heading" className="text-2xl font-bold sm:text-3xl">Partnerkonto</h1>
       <Button variant="outline" size="icon" aria-label="eSIM-Bestellungen aktualisieren" title="Aktualisieren" disabled={orders.isFetching} onClick={() => void orders.refetch()}><RefreshCw className={orders.isFetching ? "animate-spin motion-reduce:animate-none" : ""} /></Button>
     </div>
-    <EsimOwnCustomers onLookup={(iccid) => open({ kind: "esim", value: iccid })} lookupPending={details.isPending} />
-    <h2 className="border-t border-border pt-5 text-xl font-semibold">Abfrage im Partnerkonto</h2>
+    <p className="text-sm leading-relaxed text-muted-foreground">Was dein eSIM-Partner zu Kunden und eSIMs meldet. Deine eigene Kundendatenbank findest du im Menü unter „Kunden“.</p>
     {data?.ok && data.demo && <p className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm">Beispieldaten – keine echten Kunden oder Käufe. Nach Verbindung des Zugangsschlüssels werden die Daten deines Partnerkontos abgerufen.</p>}
     <form className="space-y-3" onSubmit={(event) => {
       event.preventDefault();
@@ -89,7 +87,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>;
 }
 
-function EsimDetails({ esim, refresh }: { esim: EsimInfo; refresh: () => void }) {
+export function EsimDetails({ esim, refresh }: { esim: EsimInfo; refresh: () => void }) {
   return <article className="min-w-0 rounded-xl border border-border bg-card p-4">
     <div className="mb-4 flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">eSIM</h3><p className="mt-1 break-all font-mono text-sm">{esim.iccid}</p></div><Button variant="ghost" size="icon" onClick={refresh} aria-label={`eSIM ${esim.iccid} aktualisieren`} title="Details aktualisieren"><RefreshCw /></Button></div>
     <dl className="grid gap-4 text-sm sm:grid-cols-2">

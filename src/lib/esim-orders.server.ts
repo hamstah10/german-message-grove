@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import type { ManualEsimSale } from "@/lib/esim-account";
 import { loadEsimSettings } from "@/lib/esim-admin.server";
 import { EsimProviderError, esimProviderConfigured, findIssuedEsim, getEsimInfo, issueEsim, listProviderPlans } from "@/lib/esim-provider.server";
 import { esimPlanLabel, issuedIccid, parseProviderPlan, resolveEsimLinkState, shopEsimPlan, ESIM_RETRY_AFTER_MS, type EsimLinkState } from "@/lib/esim-rules";
@@ -223,20 +224,55 @@ export interface AdminEsimSale {
   claimedAt: string | null;
   iccid: string | null;
   errorMessage: string | null;
+  /** True for a sale the owner recorded by hand; it never went through the shop's payment or the partner. */
+  manual: boolean;
+}
+
+const MANUAL = "manual";
+
+/**
+ * Records a sale the owner made outside the shop. It is stored as paid and done, so it can never start a purchase at the partner,
+ * and its private link is closed from the start: nobody holds the token.
+ */
+export async function addManualEsimSale(sale: ManualEsimSale): Promise<{ ok: true } | { ok: false; error: string }> {
+  const now = stamp();
+  const { error } = await supabaseAdmin.from(TABLE).insert({
+    plan_id: MANUAL, payment_provider: MANUAL, payment_status: "paid", fulfillment_status: "ready",
+    region: sale.region, days: sale.days, gb: sale.gb, price_cents: sale.priceCents, cost_cents: sale.costCents,
+    buyer_email: sale.buyer, iccid: sale.iccid,
+    access_token_hash: await hashAccessToken(generateAccessToken()), access_revoked_at: now, terms_accepted_at: now,
+    ...(sale.soldOn ? { created_at: `${sale.soldOn}T12:00:00Z` } : {}),
+  });
+  if (error) {
+    console.error("[esim-sales] could not add manual sale", error);
+    return { ok: false, error: "Der Verkauf konnte nicht gespeichert werden." };
+  }
+  return { ok: true };
+}
+
+/** Removes a hand-recorded sale. Shop sales stay: they belong to a real payment. */
+export async function deleteManualEsimSale(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data, error } = await supabaseAdmin.from(TABLE).delete().eq("id", id).eq("payment_provider", MANUAL).select("id");
+  if (error) {
+    console.error("[esim-sales] could not delete manual sale", error);
+    return { ok: false, error: "Der Verkauf konnte nicht gelöscht werden." };
+  }
+  if (!data || data.length === 0) return { ok: false, error: "Nur von Hand eingetragene Verkäufe können gelöscht werden." };
+  return { ok: true };
 }
 
 /** The shop's eSIM sales for the owner, read with the owner's own rights. */
 export async function loadEsimSales(supabase: SupabaseClient<Database>): Promise<AdminEsimSale[]> {
   const { data, error } = await supabase
     .from(TABLE)
-    .select("id, created_at, buyer_email, region, days, gb, price_cents, cost_cents, payment_status, fulfillment_status, claimed_at, iccid, error_message")
+    .select("id, created_at, buyer_email, region, days, gb, price_cents, cost_cents, payment_status, fulfillment_status, claimed_at, iccid, error_message, payment_provider")
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw new Error(`Could not load eSIM sales: ${error.message}`);
   return (data ?? []).map((row) => ({
     id: row.id, createdAt: row.created_at, buyerEmail: row.buyer_email, region: row.region, days: row.days, gb: row.gb,
     priceCents: row.price_cents, costCents: row.cost_cents, paymentStatus: row.payment_status,
-    fulfillmentStatus: row.fulfillment_status, claimedAt: row.claimed_at, iccid: row.iccid, errorMessage: row.error_message,
+    fulfillmentStatus: row.fulfillment_status, claimedAt: row.claimed_at, iccid: row.iccid, errorMessage: row.error_message, manual: row.payment_provider === MANUAL,
   }));
 }
 

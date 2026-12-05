@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
 import { fulfillmentBadge, paymentBadge, StatusBadge } from "@/components/status-badge";
 import {
@@ -8,8 +10,11 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getAdminEsimSales, retryEsimOrderFn } from "@/lib/esim.functions";
+import { manualEsimSaleSchema, type ManualEsimSaleForm } from "@/lib/esim-account";
+import { addManualEsimSaleFn, deleteManualEsimSaleFn, getAdminEsimSales, retryEsimOrderFn } from "@/lib/esim.functions";
 import type { AdminEsimSale } from "@/lib/esim-orders.server";
 import { esimPlanLabel, esimRetryAllowed } from "@/lib/esim-rules";
 import { formatDateTime } from "@/lib/format";
@@ -23,17 +28,60 @@ export function EsimSales() {
   const sales = useQuery({ queryKey: ["admin", "esim-sales"], queryFn: () => load() });
   const [confirm, setConfirm] = useState<AdminEsimSale | null>(null);
   const retry = useAdminAction(useServerFn(retryEsimOrderFn), { success: "eSIM bereitgestellt" });
+  const addFn = useServerFn(addManualEsimSaleFn);
+  const deleteFn = useServerFn(deleteManualEsimSaleFn);
+  const form = useRef<HTMLFormElement>(null);
+  const [adding, setAdding] = useState(false);
+  const [removal, setRemoval] = useState<AdminEsimSale | null>(null);
+  const add = useAdminAction((input: ManualEsimSaleForm) => addFn({ data: input }), { success: "Verkauf eingetragen.", onDone: () => { form.current?.reset(); setAdding(false); } });
+  const remove = useAdminAction((id: string) => deleteFn({ data: { id } }), { success: "Verkauf gelöscht.", onDone: () => setRemoval(null) });
   const rows = sales.data ?? [];
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const read = (name: string) => String(fields.get(name) ?? "");
+    // Sent as typed; the server runs the same check and turns the text into values.
+    const input: ManualEsimSaleForm = { buyer: read("buyer"), region: read("region"), days: read("days"), gb: read("gb"), priceCents: read("price"), costCents: read("cost"), iccid: read("iccid"), soldOn: read("soldOn") };
+    const parsed = manualEsimSaleSchema.safeParse(input);
+    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen."); return; }
+    add.mutate(input);
+  };
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold sm:text-3xl">eSIM-Verkäufe</h1>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <h1 className="min-w-0 text-2xl font-bold sm:text-3xl">eSIM-Verkäufe</h1>
+        {!adding && <Button onClick={() => setAdding(true)}><Plus /> Verkauf hinzufügen</Button>}
+      </div>
+      {adding && (
+        <form ref={form} onSubmit={submit} className="grid gap-3 rounded-xl border border-border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Verkauf von Hand eintragen">
+          <p className="text-sm leading-relaxed text-muted-foreground sm:col-span-2 lg:col-span-4">Für Verkäufe außerhalb des Shops, z. B. bar oder per Überweisung. Der Eintrag gilt als bezahlt und erledigt; beim Partner wird dadurch nichts gekauft.</p>
+          <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor="sale-buyer">Käufer (Name oder E-Mail)</Label><Input id="sale-buyer" name="buyer" required maxLength={254} autoComplete="off" /></div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="sale-region">Reiseziel</Label>
+            <select id="sale-region" name="region" defaultValue="de" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <option value="de">Deutschland</option><option value="eu">Europa</option>
+            </select>
+          </div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="sale-date">Verkauft am (leer = heute)</Label><Input id="sale-date" name="soldOn" type="date" /></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="sale-gb">Datenvolumen in GB (leer = unbegrenzt)</Label><Input id="sale-gb" name="gb" inputMode="decimal" maxLength={7} autoComplete="off" /></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="sale-days">Laufzeit in Tagen</Label><Input id="sale-days" name="days" required inputMode="numeric" maxLength={3} autoComplete="off" /></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="sale-price">Verkaufspreis in €</Label><Input id="sale-price" name="price" required inputMode="decimal" maxLength={9} placeholder="z. B. 20" autoComplete="off" /></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="sale-cost">Einkaufspreis in € (optional)</Label><Input id="sale-cost" name="cost" inputMode="decimal" maxLength={9} autoComplete="off" /></div>
+          <div className="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-4"><Label htmlFor="sale-iccid">ICCID (optional)</Label><Input id="sale-iccid" name="iccid" inputMode="numeric" maxLength={30} placeholder="18–22 Ziffern" autoComplete="off" /></div>
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+            <Button type="submit" disabled={add.isPending}>Verkauf speichern</Button>
+            <Button type="button" variant="ghost" onClick={() => setAdding(false)}>Abbrechen</Button>
+          </div>
+        </form>
+      )}
       {sales.isPending && <p role="status" className="text-sm text-muted-foreground">Verkäufe werden geladen …</p>}
       {sales.isError && <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">Die Verkäufe konnten nicht geladen werden. Bitte aktualisiere die Seite.</p>}
       {sales.data && rows.length === 0 && (
         <div className="rounded-xl border border-dashed border-input bg-card p-10 text-center">
           <h2 className="text-lg font-semibold">Noch keine eSIM-Verkäufe</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Sobald jemand im Shop eine eSIM bucht, erscheint der Verkauf hier.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Sobald jemand im Shop eine eSIM bucht, erscheint der Verkauf hier. Verkäufe außerhalb des Shops trägst du oben selbst ein.</p>
         </div>
       )}
       {rows.length > 0 && (
@@ -54,7 +102,10 @@ export function EsimSales() {
                   return (
                     <TableRow key={sale.id}>
                       <TableCell data-label="Datum" className="whitespace-nowrap">{formatDateTime(sale.createdAt)}</TableCell>
-                      <TableCell data-label="Käufer" className="max-w-48 break-all">{sale.buyerEmail}</TableCell>
+                      <TableCell data-label="Käufer" className="max-w-48 break-all">
+                        {sale.buyerEmail}
+                        {sale.manual && <p className="mt-1 break-normal text-xs text-muted-foreground">Von Hand eingetragen</p>}
+                      </TableCell>
                       <TableCell data-label="Tarif">{esimPlanLabel(sale)}</TableCell>
                       <TableCell data-label="Zahlung">
                         <p className="font-medium">{formatMoney(sale.priceCents, "eur")}</p>
@@ -69,6 +120,7 @@ export function EsimSales() {
                       <TableCell className="stack-actions">
                         <div className="flex flex-wrap justify-end gap-2">
                           {canRetry && <Button size="sm" disabled={retry.isPending} onClick={() => setConfirm(sale)}>Bereitstellen</Button>}
+                          {sale.manual && <Button size="sm" variant="ghost" onClick={() => setRemoval(sale)}><Trash2 /> Löschen</Button>}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -79,6 +131,21 @@ export function EsimSales() {
           </div>
         </div>
       )}
+
+      <AlertDialog open={removal !== null} onOpenChange={(open) => !open && setRemoval(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Verkauf löschen?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Der von Hand eingetragene Verkauf{removal ? ` „${esimPlanLabel(removal)}“ an ${removal.buyerEmail}` : ""} wird aus der Liste entfernt. An der eSIM selbst ändert sich nichts.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+            <AlertDialogAction disabled={remove.isPending} onClick={(event) => { event.preventDefault(); if (removal) remove.mutate(removal.id); }}>Löschen</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>

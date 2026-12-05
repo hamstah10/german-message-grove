@@ -6,10 +6,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
 import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
-import { customerRequestSchema, esimLookupSchema, esimQuestionSchema, ownCustomerSchema, ownEsimSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
-import { addOwnEsim, clearEsimRequest, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, removeOwnEsim, requestEsimChange, revokeCustomerLink, withdrawEsimRequest } from "@/lib/esim-customers.server";
+import { customerOrderSchema, manualEsimSaleSchema, customerRequestSchema, esimLookupSchema, esimQuestionSchema, CUSTOMER_REQUEST_TARGETS, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
+import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
-import { fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
+import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
 import { isRampexConfigured } from "@/lib/rampex.server";
 import { createPublicClient } from "@/lib/shop.server";
@@ -131,13 +131,46 @@ export const revokeOwnCustomerLinkFn = createServerFn({ method: "POST" })
     return revokeCustomerLink(context.supabase, data.id);
   });
 
-export const clearOwnEsimRequestFn = createServerFn({ method: "POST" })
+export const addOwnNumberFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => ownNumberSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return addOwnNumber(context.supabase, data);
+  });
+
+export const removeOwnNumberFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(rowId)
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    return clearEsimRequest(context.supabase, data.id);
+    return removeOwnNumber(context.supabase, data.id);
   });
+
+export const clearOwnEsimRequestFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid(), target: z.enum(CUSTOMER_REQUEST_TARGETS).default("esim") }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return clearEsimRequest(context.supabase, data.id, data.target);
+  });
+
+export const clearOwnCustomerOrderFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return clearCustomerOrder(context.supabase, data.id);
+  });
+
+/** Public by token: the customer orders a new package or number. Only recorded for the owner. */
+export const placeCustomerOrderFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => customerOrderSchema.parse(data))
+  .handler(async ({ data }) => placeCustomerOrder(data));
+
+export const withdrawCustomerOrderFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ token: z.string().min(1).max(100), orderId: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => withdrawCustomerOrder(data.token, data.orderId));
 
 /** Public by token: the customer's profile. */
 export const getCustomerProfile = createServerFn({ method: "POST" })
@@ -150,11 +183,11 @@ export const getCustomerProfile = createServerFn({ method: "POST" })
 /** Public by token: records a wish for one of the customer's own eSIMs. */
 export const requestCustomerEsimChangeFn = createServerFn({ method: "POST" })
   .inputValidator((data) => customerRequestSchema.parse(data))
-  .handler(async ({ data }) => requestEsimChange(data.token, data.simId, data.request));
+  .handler(async ({ data }) => requestEsimChange(data.token, data.simId, data.request, data.target));
 
 export const withdrawCustomerEsimRequestFn = createServerFn({ method: "POST" })
   .inputValidator((data) => customerRequestSchema.omit({ request: true }).parse(data))
-  .handler(async ({ data }) => withdrawEsimRequest(data.token, data.simId));
+  .handler(async ({ data }) => withdrawEsimRequest(data.token, data.simId, data.target));
 
 export const getAdminEsimOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -217,6 +250,22 @@ export const getAdminEsimSales = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     return loadEsimSales(context.supabase);
+  });
+
+export const addManualEsimSaleFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => manualEsimSaleSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return addManualEsimSale(data);
+  });
+
+export const deleteManualEsimSaleFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return deleteManualEsimSale(data.id);
   });
 
 export const retryEsimOrderFn = createServerFn({ method: "POST" })

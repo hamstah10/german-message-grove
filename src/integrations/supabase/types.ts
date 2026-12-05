@@ -33,6 +33,90 @@ export type Database = {
         }
         Relationships: []
       }
+      customer_numbers: {
+        Row: {
+          created_at: string
+          customer_id: string
+          customer_request: string | null
+          customer_requested_at: string | null
+          id: string
+          note: string | null
+          phone_number: string
+          plan_label: string | null
+          valid_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          customer_request?: string | null
+          customer_requested_at?: string | null
+          id?: string
+          note?: string | null
+          phone_number: string
+          plan_label?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          customer_request?: string | null
+          customer_requested_at?: string | null
+          id?: string
+          note?: string | null
+          phone_number?: string
+          plan_label?: string | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_numbers_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      esim_customer_orders: {
+        Row: {
+          created_at: string
+          customer_id: string
+          id: string
+          item_label: string
+          kind: string
+          note: string | null
+          price_cents: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          id?: string
+          item_label: string
+          kind: string
+          note?: string | null
+          price_cents?: number | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          id?: string
+          item_label?: string
+          kind?: string
+          note?: string | null
+          price_cents?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "esim_customer_orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       esim_customer_sims: {
         Row: {
           created_at: string

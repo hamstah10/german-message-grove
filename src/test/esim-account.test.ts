@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canRequestEsimChange, customerRequestSchema, esimInfoSchema, esimLookupSchema, ownCustomerSchema, ownEsimSchema } from "@/lib/esim-account";
+import { canPlaceCustomerOrder, manualEsimSaleSchema, canRequestEsimChange, customerOrderSchema, customerRequestSchema, MAX_OPEN_CUSTOMER_ORDERS, esimInfoSchema, esimLookupSchema, ownCustomerSchema, ownEsimSchema, ownNumberSchema } from "@/lib/esim-account";
 import { listEsimOrders, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -19,6 +19,38 @@ describe("owner-recorded customers and eSIMs", () => {
     expect(customerRequestSchema.safeParse({ ...wish, request: "delete" }).success).toBe(false);
     expect(canRequestEsimChange(null)).toBe(true);
     expect(canRequestEsimChange("extend")).toBe(false);
+  });
+  it("a customer may order a new eSIM package or SMS number with an optional message, up to the open-order limit", () => {
+    const order = { token: "t".repeat(43), itemId: customerId, note: "" };
+    expect(customerOrderSchema.parse({ ...order, kind: "esim" }).note).toBeNull();
+    expect(customerOrderSchema.parse({ ...order, kind: "sms_number", note: " ab Montag " }).note).toBe("ab Montag");
+    expect(customerOrderSchema.safeParse({ ...order, kind: "voucher" }).success).toBe(false);
+    expect(customerOrderSchema.safeParse({ ...order, kind: "esim", itemId: "" }).success).toBe(false);
+    expect(customerOrderSchema.safeParse({ ...order, kind: "esim", note: "x".repeat(1001) }).success).toBe(false);
+    expect(MAX_OPEN_CUSTOMER_ORDERS).toBe(10);
+    expect(canPlaceCustomerOrder(9)).toBe(true);
+    expect(canPlaceCustomerOrder(10)).toBe(false);
+  });
+  it("a hand-recorded sale needs buyer, duration and a sale price; data volume, purchase cost, ICCID and date are optional", () => {
+    const sale = { buyer: " Max Muster ", region: "eu", days: "30", gb: "", priceCents: "20", costCents: "", iccid: "", soldOn: "" };
+    expect(manualEsimSaleSchema.parse(sale)).toEqual({ buyer: "Max Muster", region: "eu", days: 30, gb: null, priceCents: 2000, costCents: 0, iccid: null, soldOn: null });
+    expect(manualEsimSaleSchema.parse({ ...sale, gb: "1,5", costCents: "9,50", iccid: "8948 6500 0003 4848 920", soldOn: "2026-12-01" }))
+      .toMatchObject({ gb: 1.5, costCents: 950, iccid: "8948650000034848920", soldOn: "2026-12-01" });
+    for (const bad of [{ buyer: " " }, { region: "us" }, { days: "0" }, { days: "abc" }, { gb: "0" }, { priceCents: "" }, { priceCents: "0,10" }, { costCents: "-1" }, { iccid: "123" }, { soldOn: "2999-01-01" }]) {
+      expect(manualEsimSaleSchema.safeParse({ ...sale, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+  it("a customer can also hold SMS numbers, and a wish may be about an eSIM or a number", () => {
+    const blank = { customerId, planLabel: "", validUntil: "", note: "" };
+    const number = ownNumberSchema.parse({ ...blank, phoneNumber: "+44 7700-900 123" });
+    expect(number.phoneNumber).toBe("+447700900123");
+    expect(ownNumberSchema.parse(number)).toEqual(number);
+    expect(ownNumberSchema.safeParse({ ...blank, phoneNumber: "12345" }).success).toBe(false);
+    expect(ownNumberSchema.safeParse({ ...blank, phoneNumber: "keine Nummer" }).success).toBe(false);
+    const wish = { token: "t".repeat(43), simId: customerId, request: "extend" };
+    expect(customerRequestSchema.parse(wish).target).toBe("esim");
+    expect(customerRequestSchema.parse({ ...wish, target: "number" }).target).toBe("number");
+    expect(customerRequestSchema.safeParse({ ...wish, target: "order" }).success).toBe(false);
   });
   it("a checked entry passes the same check again on the server", () => {
     const customer = ownCustomerSchema.parse({ name: "Max", email: "", note: "" });

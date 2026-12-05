@@ -18,6 +18,7 @@ import {
   Smartphone,
   Sparkles,
   Tag,
+  Search,
   Users,
   Wallet,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { useState } from "react";
 
 import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
+import { CustomersTab } from "@/components/admin/customers-tab";
 import { EsimAccounts } from "@/components/admin/esim-accounts";
 import { EsimAssistant } from "@/components/admin/esim-assistant";
 import { EsimSales } from "@/components/admin/esim-sales";
@@ -57,9 +59,10 @@ const SECTIONS = [
   { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
+  { key: "kunden", label: "Kunden", group: "Kunden", icon: Users },
   { key: "esim", label: "Tarife & Preise", group: "eSIM", icon: Smartphone },
   { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM", icon: Receipt },
-  { key: "esim-kunden", label: "Kunden & eSIMs", group: "eSIM", icon: Users },
+  { key: "esim-kunden", label: "Partnerkonto", group: "eSIM", icon: Search },
   { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM", icon: Sparkles },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
@@ -357,6 +360,7 @@ function AdminPage() {
           )}
           {data && section === "esim" && <EsimTab />}
           {data && section === "esim-bestellungen" && <EsimSales />}
+          {data && section === "kunden" && <CustomersTab />}
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "angebote" && (

@@ -34,3 +34,6 @@
 - [x] Logo-Farbe an das Bordeaux des Shops anpassen
 - [x] Admin „Kunden & eSIMs“: Kunden selbst anlegen und eSIMs von Hand eintragen
 - [x] Zugangslink je Kunde erzeugen; Kundenprofil mit Verlängern und Kündigen (als Wunsch an den Betreiber)
+
+- [x] Admin: eSIM-Verkäufe manuell hinzufügen (Bereich „eSIM-Bestellungen“)
+- [x] Admin: Kunden als eigene Kundendatenbank (nicht nur eSIM), auch mit SMS-Nummern

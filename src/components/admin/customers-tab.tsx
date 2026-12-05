@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Link2, Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { Check, Link2, Phone, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -16,31 +16,34 @@ import {
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/copy-button";
 import { Input } from "@/components/ui/input";
+import { formatMoney } from "@/lib/sms-rules";
 import { Label } from "@/components/ui/label";
+import { EsimDetails } from "@/components/admin/esim-accounts";
 import { useAdminAction } from "@/components/admin/use-admin-action";
-import { customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput } from "@/lib/esim-account";
-import { addOwnEsimFn, clearOwnEsimRequestFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
+import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type CustomerRequestTarget, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type OwnNumberInput } from "@/lib/esim-account";
+import { addOwnEsimFn, addOwnNumberFn, lookupAdminEsim, removeOwnNumberFn, clearOwnCustomerOrderFn, clearOwnEsimRequestFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
 
-type Removal = { kind: "customer" | "esim"; id: string; label: string };
+type Removal = { kind: "customer" | "esim" | "number"; id: string; label: string };
 
 const day = (value: string | null) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("de-DE", { dateStyle: "medium" }) : "–");
 
-/** Customers and eSIMs the owner records by hand. `onLookup` asks the partner about one ICCID. */
-export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid: string) => void; lookupPending: boolean }) {
+/** The owner's customer database: every customer with their eSIMs, SMS numbers, profile link and open wishes. */
+export function CustomersTab() {
   const load = useServerFn(getOwnEsimCustomers);
   const createFn = useServerFn(createOwnEsimCustomerFn);
   const deleteFn = useServerFn(deleteOwnEsimCustomerFn);
   const removeFn = useServerFn(removeOwnEsimFn);
+  const removeNumberFn = useServerFn(removeOwnNumberFn);
   const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => load(), refetchOnWindowFocus: false });
   const form = useRef<HTMLFormElement>(null);
   const [removal, setRemoval] = useState<Removal | null>(null);
   const create = useAdminAction((input: OwnCustomerInput) => createFn({ data: input }), { success: "Kunde angelegt.", onDone: () => form.current?.reset() });
   const remove = useAdminAction(
-    (target: Removal) => (target.kind === "customer" ? deleteFn : removeFn)({ data: { id: target.id } }),
+    (target: Removal) => (target.kind === "customer" ? deleteFn : target.kind === "number" ? removeNumberFn : removeFn)({ data: { id: target.id } }),
     { success: "Eintrag gelöscht.", onDone: () => setRemoval(null) },
   );
 
-  const openWishes = (customers.data ?? []).reduce((sum, customer) => sum + customer.esims.filter((esim) => esim.request).length, 0);
+  const openWishes = (customers.data ?? []).reduce((sum, customer) => sum + customer.esims.filter((esim) => esim.request).length + customer.numbers.filter((number) => number.request).length + customer.orders.length, 0);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -52,8 +55,8 @@ export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid
 
   return <section className="min-w-0 space-y-4" aria-labelledby="own-customers-heading">
     <div>
-      <h2 id="own-customers-heading" className="text-xl font-semibold">Eigene Kunden</h2>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Kunden und eSIMs, die du selbst einträgst. Sie liegen nur hier in deiner Verwaltung; im Partnerkonto wird dadurch nichts angelegt oder gebucht.</p>
+      <h1 id="own-customers-heading" className="text-2xl font-bold sm:text-3xl">Kunden</h1>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Deine Kundendatenbank für eSIMs und SMS Nummern. Die Einträge liegen nur hier in deiner Verwaltung; bei deinen Anbietern wird dadurch nichts angelegt, gebucht oder gekündigt.</p>
     </div>
     <form ref={form} onSubmit={submit} className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2" aria-label="Kunde anlegen">
       <div className="min-w-0 space-y-1.5"><Label htmlFor="own-customer-name">Name</Label><Input id="own-customer-name" name="name" required maxLength={120} autoComplete="off" /></div>
@@ -62,24 +65,24 @@ export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid
       <div className="sm:col-span-2"><Button type="submit" disabled={create.isPending}><UserPlus /> Kunde anlegen</Button></div>
     </form>
 
-    {openWishes > 0 && <p role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm font-medium">{openWishes === 1 ? "1 offener Kundenwunsch" : `${openWishes} offene Kundenwünsche`} – siehe unten bei der jeweiligen eSIM.</p>}
+    {openWishes > 0 && <p role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm font-medium">{openWishes === 1 ? "1 offener Kundenwunsch" : `${openWishes} offene Kundenwünsche`} – siehe unten beim jeweiligen Kunden.</p>}
     {customers.isPending && <p role="status" className="text-sm text-muted-foreground">Kunden werden geladen …</p>}
     {customers.isError && <p role="alert" className="text-sm text-destructive">Die Kunden konnten nicht geladen werden.</p>}
-    {customers.data?.length === 0 && <p className="text-sm text-muted-foreground">Noch keine eigenen Kunden angelegt.</p>}
-    <ul className="grid gap-4 xl:grid-cols-2" aria-label="Eigene Kunden">
+    {customers.data?.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Kunden angelegt.</p>}
+    <ul className="grid gap-4 xl:grid-cols-2" aria-label="Kunden">
       {customers.data?.map((customer) => <li key={customer.id} className="min-w-0">
-        <CustomerCard customer={customer} onLookup={onLookup} lookupPending={lookupPending} onRemove={setRemoval} />
+        <CustomerCard customer={customer} onRemove={setRemoval} />
       </li>)}
     </ul>
 
     <AlertDialog open={removal !== null} onOpenChange={(open) => { if (!open) setRemoval(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{removal?.kind === "customer" ? "Kunde löschen?" : "eSIM-Eintrag löschen?"}</AlertDialogTitle>
+          <AlertDialogTitle>{removal?.kind === "customer" ? "Kunde löschen?" : removal?.kind === "number" ? "Nummern-Eintrag löschen?" : "eSIM-Eintrag löschen?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {removal?.kind === "customer"
-              ? `„${removal.label}“ und alle bei diesem Kunden eingetragenen eSIMs werden aus deiner Verwaltung entfernt.`
-              : `Der Eintrag ${removal?.label ?? ""} wird aus deiner Verwaltung entfernt.`} Die eSIM selbst bleibt beim Partner unverändert.
+              ? `„${removal.label}“ mit allen eingetragenen eSIMs, Nummern und offenen Aufträgen wird aus deiner Verwaltung entfernt.`
+              : `Der Eintrag ${removal?.label ?? ""} wird aus deiner Verwaltung entfernt.`} Beim Anbieter bleibt alles unverändert.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -91,18 +94,34 @@ export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid
   </section>;
 }
 
-function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { customer: OwnCustomer; onLookup: (iccid: string) => void; lookupPending: boolean; onRemove: (target: Removal) => void }) {
+function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove: (target: Removal) => void }) {
   const addFn = useServerFn(addOwnEsimFn);
   const linkFn = useServerFn(createOwnCustomerLinkFn);
   const revokeFn = useServerFn(revokeOwnCustomerLinkFn);
   const doneFn = useServerFn(clearOwnEsimRequestFn);
+  const orderDoneFn = useServerFn(clearOwnCustomerOrderFn);
+  const orderDone = useAdminAction((orderId: string) => orderDoneFn({ data: { id: orderId } }), { success: "Auftrag als erledigt markiert." });
   const form = useRef<HTMLFormElement>(null);
   const [adding, setAdding] = useState(false);
   // The link exists only in this browser tab right after it was created; the server keeps no readable copy.
   const [link, setLink] = useState<string | null>(null);
   const createLink = useAdminAction(() => linkFn({ data: { id: customer.id } }), { success: "Zugangslink erzeugt.", onDone: (result) => setLink(`${window.location.origin}/k/${result.token}`) });
   const revokeLink = useAdminAction(() => revokeFn({ data: { id: customer.id } }), { success: "Zugangslink gesperrt.", onDone: () => setLink(null) });
-  const done = useAdminAction((simId: string) => doneFn({ data: { id: simId } }), { success: "Wunsch als erledigt markiert." });
+  const done = useAdminAction((wish: { id: string; target: CustomerRequestTarget }) => doneFn({ data: wish }), { success: "Wunsch als erledigt markiert." });
+  const lookupFn = useServerFn(lookupAdminEsim);
+  // Asks the eSIM partner about one ICCID; the answer is shown in this card.
+  const lookup = useMutation({ mutationFn: (iccid: string) => lookupFn({ data: { kind: "esim", value: iccid } }) });
+  const addNumberFn = useServerFn(addOwnNumberFn);
+  const numberForm = useRef<HTMLFormElement>(null);
+  const [addingNumber, setAddingNumber] = useState(false);
+  const addNumber = useAdminAction((input: OwnNumberInput) => addNumberFn({ data: input }), { success: "Nummer eingetragen.", onDone: () => { numberForm.current?.reset(); setAddingNumber(false); } });
+  const submitNumber = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const parsed = ownNumberSchema.safeParse({ customerId: customer.id, phoneNumber: fields.get("phoneNumber"), planLabel: fields.get("planLabel"), validUntil: fields.get("validUntil"), note: fields.get("note") });
+    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen."); return; }
+    addNumber.mutate(parsed.data);
+  };
   const add = useAdminAction((input: OwnEsimInput) => addFn({ data: input }), { success: "eSIM eingetragen.", onDone: () => { form.current?.reset(); setAdding(false); } });
   const field = (name: string) => `own-esim-${customer.id}-${name}`;
 
@@ -142,6 +161,18 @@ function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { custome
       {customer.hasLink && <p className="mt-2 text-xs text-muted-foreground">Ein neuer Link macht den bisherigen ungültig.</p>}
     </div>
 
+    {customer.orders.length > 0 && <>
+      <h4 className="mt-4 text-sm font-semibold">Neue Aufträge ({customer.orders.length})</h4>
+      <ul className="mt-2 space-y-2" aria-label={`Neue Aufträge von ${customer.name}`}>
+        {customer.orders.map((order) => <li key={order.id} role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-3 text-sm">
+          <p className="break-words font-semibold">{customerOrderKindLabel(order.kind)} gewünscht: {order.itemLabel}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{order.priceCents === null ? "Ohne Preisangabe" : `Verkaufspreis ${formatMoney(order.priceCents, "eur")}`} · beauftragt {formatEsimDate(order.createdAt)}</p>
+          {order.note && <p className="mt-2 whitespace-pre-wrap break-words">„{order.note}“</p>}
+          <Button className="mt-2" size="sm" variant="outline" disabled={orderDone.isPending} onClick={() => orderDone.mutate(order.id)}><Check /> Erledigt</Button>
+        </li>)}
+      </ul>
+    </>}
+
     <h4 className="mt-4 text-sm font-semibold">eSIMs ({customer.esims.length})</h4>
     {customer.esims.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine eSIM eingetragen.</p>}
     <ul className="mt-2 space-y-2">
@@ -155,14 +186,21 @@ function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { custome
         {esim.request && <div role="status" className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-3 text-sm">
           <p className="font-semibold">Kundenwunsch: {customerRequestLabel(esim.request)}</p>
           <p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(esim.requestedAt)}</p>
-          <Button className="mt-2" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate(esim.id)}><Check /> Erledigt</Button>
+          <Button className="mt-2" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate({ id: esim.id, target: "esim" })}><Check /> Erledigt</Button>
         </div>}
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={lookupPending} onClick={() => onLookup(esim.iccid)}><Search /> Status abfragen</Button>
+          <Button size="sm" variant="outline" disabled={lookup.isPending} onClick={() => lookup.mutate(esim.iccid)}><Search /> Status abfragen</Button>
           <Button size="sm" variant="ghost" onClick={() => onRemove({ kind: "esim", id: esim.id, label: esim.iccid })}><Trash2 /> Eintrag löschen</Button>
         </div>
       </li>)}
     </ul>
+
+    {lookup.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">Status wird abgefragt …</p>}
+    {!lookup.isPending && (lookup.isError || (lookup.data && !lookup.data.ok)) && <p role="alert" className="mt-3 text-sm text-destructive">{lookup.data && !lookup.data.ok ? lookup.data.error : "Die Abfrage konnte nicht geladen werden."}</p>}
+    {!lookup.isPending && lookup.data?.ok && lookup.data.kind === "esim" && <div className="mt-3 space-y-2" aria-label="Abfrageergebnis">
+      {lookup.data.demo && <p className="text-sm font-semibold text-highlight">Beispiel – keine echte eSIM</p>}
+      <EsimDetails esim={lookup.data.esim} refresh={() => { if (lookup.variables) lookup.mutate(lookup.variables); }} />
+    </div>}
 
     {adding ? <form ref={form} onSubmit={submit} className="mt-3 grid gap-3 rounded-lg bg-secondary/50 p-3 sm:grid-cols-2" aria-label={`eSIM für ${customer.name} eintragen`}>
       <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("iccid")}>ICCID</Label><Input id={field("iccid")} name="iccid" required inputMode="numeric" maxLength={30} placeholder="18–22 Ziffern" autoComplete="off" /></div>
@@ -171,5 +209,31 @@ function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { custome
       <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("note")}>Notiz (optional)</Label><Input id={field("note")} name="note" maxLength={2000} autoComplete="off" /></div>
       <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={add.isPending}>eSIM speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>Abbrechen</Button></div>
     </form> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAdding(true)}><Plus /> eSIM eintragen</Button>}
+
+    <h4 className="mt-5 flex items-center gap-2 text-sm font-semibold"><Phone className="size-4 text-primary" aria-hidden="true" /> SMS Nummern ({customer.numbers.length})</h4>
+    {customer.numbers.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine Nummer eingetragen.</p>}
+    <ul className="mt-2 space-y-2">
+      {customer.numbers.map((number) => <li key={number.id} className="rounded-lg border border-border p-3">
+        <p className="break-all font-mono text-sm">{number.phoneNumber}</p>
+        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+          <div className="min-w-0"><dt className="text-xs text-muted-foreground">Tarif</dt><dd className="break-words">{number.planLabel ?? "–"}</dd></div>
+          <div className="min-w-0"><dt className="text-xs text-muted-foreground">Gültig bis</dt><dd>{day(number.validUntil)}</dd></div>
+        </dl>
+        {number.note && <p className="mt-2 break-words text-sm text-muted-foreground">{number.note}</p>}
+        {number.request && <div role="status" className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-3 text-sm">
+          <p className="font-semibold">Kundenwunsch: {customerRequestLabel(number.request)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(number.requestedAt)}</p>
+          <Button className="mt-2" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate({ id: number.id, target: "number" })}><Check /> Erledigt</Button>
+        </div>}
+        <div className="mt-3"><Button size="sm" variant="ghost" onClick={() => onRemove({ kind: "number", id: number.id, label: number.phoneNumber })}><Trash2 /> Eintrag löschen</Button></div>
+      </li>)}
+    </ul>
+    {addingNumber ? <form ref={numberForm} onSubmit={submitNumber} className="mt-3 grid gap-3 rounded-lg bg-secondary/50 p-3 sm:grid-cols-2" aria-label={`Nummer für ${customer.name} eintragen`}>
+      <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("phone")}>Telefonnummer</Label><Input id={field("phone")} name="phoneNumber" required inputMode="tel" maxLength={30} placeholder="z. B. +44 7700 900123" autoComplete="off" /></div>
+      <div className="min-w-0 space-y-1.5"><Label htmlFor={field("number-plan")}>Tarif (optional)</Label><Input id={field("number-plan")} name="planLabel" maxLength={120} placeholder="z. B. UK Mobilfunk, 1 Monat" autoComplete="off" /></div>
+      <div className="min-w-0 space-y-1.5"><Label htmlFor={field("number-until")}>Gültig bis (optional)</Label><Input id={field("number-until")} name="validUntil" type="date" /></div>
+      <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("number-note")}>Notiz (optional)</Label><Input id={field("number-note")} name="note" maxLength={2000} autoComplete="off" /></div>
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={addNumber.isPending}>Nummer speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAddingNumber(false)}>Abbrechen</Button></div>
+    </form> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAddingNumber(true)}><Plus /> Nummer eintragen</Button>}
   </article>;
 }
