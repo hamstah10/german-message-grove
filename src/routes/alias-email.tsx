@@ -2,11 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, AtSign, Clock, Compass, MailCheck, MessageSquareText, ShieldCheck } from "lucide-react";
 
 import { AliasExample } from "@/components/alias-example";
+import { ALIAS_DURATIONS } from "@/lib/alias-email";
 import { OPERATOR } from "@/lib/legal";
 
 const title = "Alias E-Mail – E-Mail-Adresse auf Zeit | smsFUX";
 const description =
-  "Alias E-Mail von smsFUX: eine E-Mail-Adresse für eine feste Laufzeit, die nur empfängt – für Anmeldungen und Bestätigungen, ohne deine echte Adresse. Bald verfügbar.";
+  "Alias E-Mail von smsFUX: eine E-Mail-Adresse für eine feste Laufzeit, die nur empfängt – für Anmeldungen und Bestätigungen, ohne deine echte Adresse. Laufzeiten von 1 Stunde bis 30 Tage.";
 
 export const Route = createFileRoute("/alias-email")({
   head: () => ({
@@ -29,14 +30,14 @@ const benefits = [
 ];
 
 const steps = [
-  { title: "Adresse erhalten", text: "Du bekommst eine eigene E-Mail-Adresse für die gewählte Laufzeit." },
+  { title: "Adresse anfragen", text: "Du nennst uns die gewünschte Laufzeit und bekommst deine eigene E-Mail-Adresse." },
   { title: "Bei der Anmeldung angeben", text: "Trage sie dort ein, wo du deine echte Adresse nicht nennen möchtest." },
   { title: "E-Mails empfangen", text: "Bestätigungen und Nachrichten kommen an, bis die Laufzeit endet." },
 ];
 
 function AliasEmailPage() {
   const interest = OPERATOR.email
-    ? `mailto:${OPERATOR.email}?subject=${encodeURIComponent("Alias E-Mail")}`
+    ? `mailto:${OPERATOR.email}?subject=${encodeURIComponent("Alias E-Mail anfragen")}&body=${encodeURIComponent("Hallo smsFUX,\n\nich möchte eine Alias E-Mail.\n\nGewünschte Laufzeit: \n")}`
     : null;
 
   return (
@@ -46,7 +47,7 @@ function AliasEmailPage() {
         <div className="pointer-events-none absolute -bottom-44 -left-24 size-80 rounded-full bg-primary-foreground/10 blur-3xl" aria-hidden="true" />
         <header className="stagger relative mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-16">
           <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
-            <AtSign className="size-3.5" aria-hidden="true" /> Neu · bald verfügbar
+            <AtSign className="size-3.5" aria-hidden="true" /> Neu · jetzt verfügbar
           </p>
           <h1 className="mt-4 max-w-3xl text-4xl font-extrabold leading-tight sm:text-5xl">
             Alias E-Mail. <span className="text-highlight">Eine Adresse auf Zeit.</span>
@@ -60,7 +61,7 @@ function AliasEmailPage() {
               href={interest}
               className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-card transition-colors hover:bg-accent"
             >
-              Interesse anmelden <ArrowRight className="size-4" aria-hidden="true" />
+              Adresse anfragen <ArrowRight className="size-4" aria-hidden="true" />
             </a>
           )}
         </header>
@@ -103,11 +104,23 @@ function AliasEmailPage() {
 
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
         <div className="reveal rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
-          <h2 className="text-2xl font-extrabold">Noch nicht buchbar</h2>
+          <h2 className="text-2xl font-extrabold">Laufzeit wählen und anfragen</h2>
           <p className="mt-3 max-w-2xl leading-relaxed text-ink-soft">
-            Alias E-Mail wird gerade vorbereitet. Bis dahin findest du bei smsFUX SMS Nummern und eSIMs.
+            Du entscheidest, wie lange die Adresse E-Mails empfängt. Danach erlischt sie von selbst.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Verfügbare Laufzeiten">
+            {ALIAS_DURATIONS.map((entry) => (
+              <li key={entry.hours} className="rounded-xl border border-border bg-background px-3 py-4 text-center text-sm font-bold">
+                {entry.label}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-7 flex flex-wrap gap-3">
+            {interest && (
+              <a href={interest} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+                <AtSign className="size-4" aria-hidden="true" /> Adresse anfragen
+              </a>
+            )}
             <Link to="/angebote" className="inline-flex items-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent">
               <MessageSquareText className="size-4" aria-hidden="true" /> SMS Nummer ansehen
             </Link>

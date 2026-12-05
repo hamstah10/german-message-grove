@@ -66,3 +66,4 @@
 ## Alias E-Mail an den Alias-Server anbinden (5. Dez.)
 - [x] Anbindung, Verwaltung mit Posteingang, tägliches Aufräumen
 - [ ] Erste echte Adresse anlegen und Posteingang prüfen (wartet auf SAFEALIAS_API_KEY vom Betreiber)
+- [x] Öffentliche Seite „Alias E-Mail“: als verfügbar zeigen, Laufzeiten und Anfrage per E-Mail

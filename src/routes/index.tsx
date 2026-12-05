@@ -22,7 +22,7 @@ import { formatMoney } from "@/lib/sms-rules";
 
 const title = "smsFUX – SMS Nummer, eSIM und Alias E-Mail";
 const description =
-  "SMS Nummern für den privaten SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und bald E-Mail-Adressen auf Zeit – übersichtlich bei smsFUX.";
+  "SMS Nummern für den privaten SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und E-Mail-Adressen auf Zeit – übersichtlich bei smsFUX.";
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { produkt?: "esim" } =>
@@ -344,7 +344,7 @@ function LandingPage() {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-20 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:items-center">
           <div className="reveal">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-background px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary">
-              <span className="size-1.5 rounded-full bg-highlight" aria-hidden="true" /> Neu · bald verfügbar
+              <span className="size-1.5 rounded-full bg-highlight" aria-hidden="true" /> Neu · jetzt verfügbar
             </p>
             <h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">
               Alias E-Mail: <span className="text-primary">eine Adresse auf Zeit.</span>
