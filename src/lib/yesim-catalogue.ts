@@ -22,7 +22,7 @@ export interface YesimFilters {
 }
 
 export function yesimCountryName(country: YesimCountry): string {
-  if (country.code === "nn" || country.code === "an") return country.name;
+  if (country.code === "nn" || country.code === "an" || country.code === "eu") return country.name;
   return countryLabel(country.code, country.name);
 }
 

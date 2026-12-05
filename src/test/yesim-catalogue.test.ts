@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterYesimPlans, type YesimCountry, type YesimFilters } from "@/lib/yesim-catalogue";
+import regionalCatalogue from "@/data/yesim-regional-catalogue.json";
 
 const countries: YesimCountry[] = [
   { code: "us", name: "USA", url: "https://yesim.app/country/united-states/", plans: [
@@ -13,6 +14,11 @@ const countries: YesimCountry[] = [
 const all: YesimFilters = { search: "", country: "all", volume: "all", days: "all" };
 
 describe("Yesim offer comparison", () => {
+  it("currently publishes only Germany and the Europe regional package", () => {
+    expect(regionalCatalogue.countries.map((country) => country.code).sort()).toEqual(["de", "eu"]);
+    expect(regionalCatalogue.countries.every((country) => country.plans.length > 0)).toBe(true);
+    expect(filterYesimPlans(regionalCatalogue.countries, all).every(({ country }) => ["de", "eu"].includes(country.code))).toBe(true);
+  });
   it("filters country without including offers from another country", () => {
     expect(filterYesimPlans(countries, { ...all, country: "us" }).map(({ plan }) => plan.id)).toEqual(["us-unlimited", "us-1"]);
   });

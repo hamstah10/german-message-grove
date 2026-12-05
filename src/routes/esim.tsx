@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import { YESIM_PARTNER_URL } from "@/lib/yesim";
 import installImage from "@/assets/yesim-install.webp.asset.json";
 import { YesimComparison } from "@/components/yesim-comparison";
-import catalogue from "@/data/yesim-catalogue.json";
+import catalogue from "@/data/yesim-regional-catalogue.json";
 
-const description = "Yesim-Reise-eSIMs nach Land, Datenvolumen und Laufzeit vergleichen: passende Datenpakete für mobiles Internet unterwegs bei smsFUX entdecken.";
+const description = "Yesim-eSIMs für Deutschland und Europa nach Datenvolumen und Laufzeit vergleichen: passende Datenpakete bei smsFUX entdecken.";
 
 export const Route = createFileRoute("/esim")({
   head: () => ({
@@ -57,8 +57,8 @@ function EsimPage() {
           </p>
           <h1 className="font-display text-4xl font-bold sm:text-5xl">Reise-eSIMs von Yesim</h1>
           <p className="mb-8 mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-            Mobiles Internet für deine nächste Reise. Entdecke bei Yesim das passende Datenpaket
-            für dein Reiseziel – ohne eine physische SIM-Karte zu wechseln.
+            Mobiles Internet für Deutschland und Europa. Entdecke bei Yesim das passende Datenpaket
+            – ohne eine physische SIM-Karte zu wechseln.
           </p>
           <BookingAction />
         </div>
@@ -68,7 +68,7 @@ function EsimPage() {
 
       <section className="mx-auto grid max-w-6xl gap-8 border-b border-border px-4 py-10 sm:px-6 md:grid-cols-3">
         {[
-          { icon: Globe2, title: "Dein Reiseziel", text: "Lokale, regionale und globale Datenpakete direkt bei Yesim vergleichen." },
+          { icon: Globe2, title: "Deutschland & Europa", text: "Deutschland-Tarife und länderübergreifende Europa-Pakete vergleichen. Die enthaltenen Länder findest du bei Yesim." },
           { icon: Smartphone, title: "Digital statt SIM-Karte", text: "eSIM auf einem kompatiblen, nicht gesperrten Smartphone installieren." },
           { icon: Wifi, title: "Unterwegs verbunden", text: "Karten, Messenger und deine Lieblings-Apps über mobile Daten nutzen." },
         ].map(({ icon: Icon, title, text }) => (
