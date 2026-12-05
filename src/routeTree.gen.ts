@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AliasEmailRouteImport } from './routes/alias-email'
 import { Route as AngeboteRouteImport } from './routes/angebote'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BeraterRouteImport } from './routes/berater'
@@ -36,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AliasEmailRoute = AliasEmailRouteImport.update({
+  id: '/alias-email',
+  path: '/alias-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AngeboteRoute = AngeboteRouteImport.update({
@@ -127,6 +133,7 @@ const ApiPublicPaymentsWebhookRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/alias-email': typeof AliasEmailRoute
   '/angebote': typeof AngeboteRoute
   '/auth': typeof AuthRoute
   '/berater': typeof BeraterRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/alias-email': typeof AliasEmailRoute
   '/angebote': typeof AngeboteRoute
   '/auth': typeof AuthRoute
   '/berater': typeof BeraterRoute
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/alias-email': typeof AliasEmailRoute
   '/angebote': typeof AngeboteRoute
   '/auth': typeof AuthRoute
   '/berater': typeof BeraterRoute
@@ -191,6 +200,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/alias-email'
     | '/angebote'
     | '/auth'
     | '/berater'
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/alias-email'
     | '/angebote'
     | '/auth'
     | '/berater'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/alias-email'
     | '/angebote'
     | '/auth'
     | '/berater'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AliasEmailRoute: typeof AliasEmailRoute
   AngeboteRoute: typeof AngeboteRoute
   AuthRoute: typeof AuthRoute
   BeraterRoute: typeof BeraterRoute
@@ -286,6 +299,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alias-email': {
+      id: '/alias-email'
+      path: '/alias-email'
+      fullPath: '/alias-email'
+      preLoaderRoute: typeof AliasEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/angebote': {
@@ -424,6 +444,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AliasEmailRoute: AliasEmailRoute,
   AngeboteRoute: AngeboteRoute,
   AuthRoute: AuthRoute,
   BeraterRoute: BeraterRoute,

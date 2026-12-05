@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Compass, Mail, MessageSquareText, Smartphone } from "lucide-react";
+import { AtSign, Compass, Mail, MessageSquareText, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OPERATOR } from "@/lib/legal";
 
@@ -12,7 +12,7 @@ export function SiteHeader() {
         <Link to="/" className="flex min-w-0 items-center">
           <BrandLogo className="h-6 w-auto max-w-full text-brand sm:h-7" />
         </Link>
-        <nav className="flex w-full flex-wrap items-center justify-between gap-1 text-sm font-medium sm:w-auto sm:justify-start">
+        <nav className="flex w-full flex-wrap items-center justify-between gap-0.5 text-[13px] font-medium sm:w-auto sm:gap-1 sm:text-sm sm:justify-start">
           <Link
             to="/esim"
             onClick={() =>
@@ -21,10 +21,10 @@ export function SiteHeader() {
                 placement: "header",
               })
             }
-            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
+            className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
             activeProps={{ className: "bg-secondary text-foreground" }}
           >
-            <Smartphone className="size-4 shrink-0" aria-hidden="true" />
+            <Smartphone className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" />
             eSIM
           </Link>
           <Link
@@ -35,14 +35,17 @@ export function SiteHeader() {
                 placement: "header",
               })
             }
-            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
+            className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
             activeProps={{ className: "bg-secondary text-foreground" }}
           >
-            <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
+            <MessageSquareText className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" />
             SMS Nummer
           </Link>
-          <Link to="/berater" className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3" activeProps={{ className: "bg-secondary text-foreground" }}>
-            <Compass className="size-4 shrink-0" aria-hidden="true" /> Berater
+          <Link to="/alias-email" className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3" activeProps={{ className: "bg-secondary text-foreground" }}>
+            <AtSign className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" /> Alias E-Mail
+          </Link>
+          <Link to="/berater" className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3" activeProps={{ className: "bg-secondary text-foreground" }}>
+            <Compass className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" /> Berater
           </Link>
         </nav>
       </div>
@@ -52,7 +55,7 @@ export function SiteHeader() {
 
 export function AdvisorLink() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  if (pathname !== "/" && pathname !== "/esim" && pathname !== "/angebote") return null;
+  if (pathname !== "/" && pathname !== "/esim" && pathname !== "/angebote" && pathname !== "/alias-email") return null;
   return <Button asChild className="fixed bottom-4 right-4 z-40 h-12 gap-2 rounded-full px-5 shadow-lift sm:bottom-6 sm:right-6"><Link to="/berater" aria-label="Berater öffnen"><Compass className="size-5" aria-hidden="true" /> Berater</Link></Button>;
 }
 
@@ -77,7 +80,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link to="/angebote" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "sms_number", placement: "footer" })} className={FOOTER_LINK}>SMS Nummer</Link></li>
             <li><Link to="/esim" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "esim", placement: "footer" })} className={FOOTER_LINK}>eSIM</Link></li>
-            <li><Link to="/" hash="alias-email" className={FOOTER_LINK}>Alias E-Mail</Link></li>
+            <li><Link to="/alias-email" className={FOOTER_LINK}>Alias E-Mail</Link></li>
             <li><Link to="/berater" className={FOOTER_LINK}>Berater für SMS & eSIM</Link></li>
           </ul>
         </nav>

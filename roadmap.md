@@ -59,5 +59,6 @@
 ## Alias E-Mail
 - [x] Abschnitt auf der Startseite und Link in der Fußzeile („bald verfügbar“)
 - [x] Verwaltung: Adressen mit Kunde und Ablaufdatum von Hand eintragen, ändern, löschen
+- [x] Alias E-Mail als eigener Hauptmenüpunkt mit eigener Seite
 - [ ] Alias-Server verbinden: Adressen anlegen und nach Ablauf abschalten (wartet auf Adresse und Schlüssel des Betreibers)
 - [ ] Klären, wie der Kunde seine E-Mails liest (wartet auf den Betreiber; der Alias-Server leitet nur weiter)
