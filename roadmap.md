@@ -1,5 +1,9 @@
 # Aktuelle Aufgaben
 
+## Kundendetails
+- [x] Eigene Kundendetailansicht mit Buchungen, Produkten, Wünschen und Profilzugang
+- [x] Zuordnungstests und Prüfung auf Desktop und Handy
+
 ## Ausgewählte Sicherheitsbefunde
 - [x] Automatische Betreibervergabe sperren, bestehenden Zugang erhalten
 - [x] Fremde Rollenabfragen sperren

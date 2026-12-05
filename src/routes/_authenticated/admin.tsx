@@ -70,6 +70,8 @@ type SectionKey = (typeof SECTIONS)[number]["key"];
 interface AdminSearch {
   bereich?: string;
   nummer?: number;
+  kunde?: string;
+  ansicht?: string;
 }
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -81,6 +83,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
         ? { bereich }
         : {}),
       ...(Number.isInteger(nummer) && nummer > 0 ? { nummer } : {}),
+      ...(typeof search["kunde"] === "string" ? { kunde: search["kunde"] } : {}),
+      ...(typeof search["ansicht"] === "string" ? { ansicht: search["ansicht"] } : {}),
     };
   },
   head: () => ({
@@ -360,7 +364,7 @@ function AdminPage() {
           )}
           {data && section === "esim" && <EsimTab />}
           {data && section === "esim-bestellungen" && <EsimSales />}
-          {data && section === "kunden" && <CustomersTab />}
+          {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} />}
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "angebote" && (

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Link2, Phone, Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, Check, Link2, Phone, Plus, Search, Trash2, UserPlus, Receipt, Smartphone, MessageSquareText } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -17,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/copy-button";
 import { Input } from "@/components/ui/input";
 import { CustomerDataTable } from "@/components/admin/customer-data-table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { CustomerBookings } from "@/components/admin/customer-bookings";
+import type { AdminOrder } from "@/lib/admin.server";
 import { formatMoney } from "@/lib/sms-rules";
 import { Label } from "@/components/ui/label";
 import { EsimDetails } from "@/components/admin/esim-accounts";
@@ -30,7 +32,8 @@ type Removal = { kind: "customer" | "esim" | "number"; id: string; label: string
 const day = (value: string | null) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("de-DE", { dateStyle: "medium" }) : "–");
 
 /** The owner's customer database: every customer with their eSIMs, SMS numbers, profile link and open wishes. */
-export function CustomersTab() {
+export function CustomersTab({ selectedId, view, orders }: { selectedId: string | undefined; view: string | undefined; orders: AdminOrder[] }) {
+  const navigate = useNavigate();
   const load = useServerFn(getOwnEsimCustomers);
   const createFn = useServerFn(createOwnEsimCustomerFn);
   const deleteFn = useServerFn(deleteOwnEsimCustomerFn);
@@ -39,7 +42,6 @@ export function CustomersTab() {
   const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => load(), refetchOnWindowFocus: false });
   const form = useRef<HTMLFormElement>(null);
   const [removal, setRemoval] = useState<Removal | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedCustomer = customers.data?.find((customer) => customer.id === selectedId);
   const create = useAdminAction((input: OwnCustomerInput) => createFn({ data: input }), { success: "Kunde angelegt.", onDone: () => form.current?.reset() });
   const remove = useAdminAction(
@@ -58,7 +60,7 @@ export function CustomersTab() {
   };
 
   return <section className="min-w-0 space-y-4" aria-labelledby="own-customers-heading">
-    <div>
+    {!selectedId && <><div>
       <h1 id="own-customers-heading" className="text-2xl font-bold sm:text-3xl">Kunden</h1>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Deine Kundendatenbank für eSIMs und SMS Nummern. Die Einträge liegen nur hier in deiner Verwaltung; bei deinen Anbietern wird dadurch nichts angelegt, gebucht oder gekündigt.</p>
     </div>
@@ -72,13 +74,11 @@ export function CustomersTab() {
     {openWishes > 0 && <p role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm font-medium">{openWishes === 1 ? "1 offener Kundenwunsch" : `${openWishes} offene Kundenwünsche`} – siehe unten beim jeweiligen Kunden.</p>}
     {customers.isPending && <p role="status" className="text-sm text-muted-foreground">Kunden werden geladen …</p>}
     {customers.isError && <p role="alert" className="text-sm text-destructive">Die Kunden konnten nicht geladen werden.</p>}
-    {customers.data && <CustomerDataTable customers={customers.data} onOpen={setSelectedId} onRemove={(customer) => setRemoval({ kind: "customer", id: customer.id, label: customer.name })} />}
-    <Dialog open={!!selectedCustomer} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-lg">
-        <DialogHeader><DialogTitle>Kundendetails</DialogTitle><DialogDescription>eSIMs, SMS Nummern, Aufträge und Profilzugang</DialogDescription></DialogHeader>
-        {selectedCustomer && <CustomerCard customer={selectedCustomer} onRemove={setRemoval} />}
-      </DialogContent>
-    </Dialog>
+    {customers.data && <CustomerDataTable customers={customers.data} onOpen={(id) => void navigate({ to: "/admin", search: { bereich: "kunden", kunde: id, ansicht: "buchungen" } })} onRemove={(customer) => setRemoval({ kind: "customer", id: customer.id, label: customer.name })} />}</>}
+    {selectedId && customers.isPending && <p role="status">Kundendetails werden geladen …</p>}
+    {selectedId && customers.isError && <p role="alert" className="text-destructive">Kundendetails konnten nicht geladen werden.</p>}
+    {selectedId && customers.data && !selectedCustomer && <div className="space-y-4"><Button variant="outline" asChild><Link to="/admin" search={{ bereich: "kunden" }}><ArrowLeft /> Zur Kundenliste</Link></Button><p role="status">Dieser Kunde wurde nicht gefunden oder wurde gelöscht.</p></div>}
+    {selectedCustomer && <CustomerDetail key={selectedCustomer.id} customer={selectedCustomer} customers={customers.data ?? []} orders={orders} view={view} onRemove={setRemoval} />}
 
     <AlertDialog open={removal !== null} onOpenChange={(open) => { if (!open) setRemoval(null); }}>
       <AlertDialogContent>
@@ -99,7 +99,32 @@ export function CustomersTab() {
   </section>;
 }
 
-function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove: (target: Removal) => void }) {
+const DETAIL_VIEWS = [
+  { key: "buchungen", label: "Buchungen", icon: Receipt },
+  { key: "esims", label: "eSIMs", icon: Smartphone },
+  { key: "nummern", label: "SMS Nummern", icon: Phone },
+  { key: "wuensche", label: "Wünsche", icon: MessageSquareText },
+  { key: "zugang", label: "Profilzugang", icon: Link2 },
+] as const;
+
+function CustomerDetail({ customer, customers, orders, view, onRemove }: { customer: OwnCustomer; customers: OwnCustomer[]; orders: AdminOrder[]; view: string | undefined; onRemove: (target: Removal) => void }) {
+  const active = DETAIL_VIEWS.some((item) => item.key === view) ? view : "buchungen";
+  const wishes = customer.orders.length + customer.esims.filter((sim) => sim.request).length + customer.numbers.filter((number) => number.request).length;
+  return <div className="min-w-0 space-y-6">
+    <Button variant="ghost" size="sm" asChild><Link to="/admin" search={{ bereich: "kunden" }}><ArrowLeft /> Kundenliste</Link></Button>
+    <header className="flex flex-col items-start justify-between gap-4 border-b border-border pb-6 sm:flex-row">
+      <div className="flex min-w-0 flex-1 items-start gap-4"><div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">{customer.name.slice(0, 1).toUpperCase()}</div><div className="min-w-0"><p className="text-xs font-semibold uppercase text-muted-foreground">Kundendetails</p><h1 id="own-customers-heading" className="mt-1 break-words text-2xl font-bold sm:text-3xl">{customer.name}</h1><p className="mt-2 break-all text-sm text-muted-foreground">{customer.email ?? "Keine E-Mail hinterlegt"}</p><p className="mt-1 text-xs text-muted-foreground">Kunde seit {formatEsimDate(customer.createdAt)}</p></div></div>
+      <Button variant="outline" size="sm" onClick={() => onRemove({ kind: "customer", id: customer.id, label: customer.name })}><Trash2 /> Kunde löschen</Button>
+    </header>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-b border-border pb-6 sm:grid-cols-4">{[{ label: "eSIMs", value: customer.esims.length }, { label: "SMS Nummern", value: customer.numbers.length }, { label: "Offene Wünsche", value: wishes }, { label: "Profilzugang", value: customer.hasLink ? "Freigegeben" : "Gesperrt" }].map((item) => <div key={item.label} className="min-w-0"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 break-words text-lg font-semibold">{item.value}</dd></div>)}</dl>
+    {customer.note && <div className="border-l-2 border-primary pl-4"><h2 className="text-xs font-semibold text-muted-foreground">Interne Notiz</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{customer.note}</p></div>}
+    <nav aria-label="Kundenbereiche" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{DETAIL_VIEWS.map((item) => <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="justify-start" asChild><Link to="/admin" search={{ bereich: "kunden", kunde: customer.id, ansicht: item.key }} aria-current={active === item.key ? "page" : undefined}><item.icon className="size-4 shrink-0" />{item.label}{item.key === "wuensche" && wishes > 0 ? ` (${wishes})` : ""}</Link></Button>)}</nav>
+    {active === "buchungen" && <CustomerBookings customer={customer} customers={customers} orders={orders} />}
+    <CustomerCard customer={customer} view={active} onRemove={onRemove} />
+  </div>;
+}
+
+function CustomerCard({ customer, view, onRemove }: { customer: OwnCustomer; view: string | undefined; onRemove: (target: Removal) => void }) {
   const addFn = useServerFn(addOwnEsimFn);
   const linkFn = useServerFn(createOwnCustomerLinkFn);
   const revokeFn = useServerFn(revokeOwnCustomerLinkFn);
@@ -139,17 +164,7 @@ function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove:
   };
 
   return <article className="min-w-0">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-      <div className="min-w-0">
-        <h3 className="break-words font-semibold">{customer.name}</h3>
-        <p className="mt-1 break-all text-sm text-muted-foreground">{customer.email ?? "Keine E-Mail hinterlegt"}</p>
-        {customer.note && <p className="mt-2 break-words text-sm">{customer.note}</p>}
-        <p className="mt-2 text-xs text-muted-foreground">Angelegt {formatEsimDate(customer.createdAt)}</p>
-      </div>
-      <Button variant="ghost" size="icon" className="shrink-0" aria-label={`Kunde ${customer.name} löschen`} title="Kunde löschen" onClick={() => onRemove({ kind: "customer", id: customer.id, label: customer.name })}><Trash2 /></Button>
-    </div>
-
-    <div className="mt-4 rounded-lg border border-border p-3">
+    <div hidden={view !== "zugang"} className="rounded-lg border border-border bg-card p-5">
       <h4 className="flex items-center gap-2 text-sm font-semibold"><Link2 className="size-4 text-primary" aria-hidden="true" /> Zugangslink zum Kundenprofil</h4>
       <p className="mt-1 text-sm text-muted-foreground">
         {customer.hasLink ? `Link erzeugt ${formatEsimDate(customer.linkCreatedAt)}. Der Kunde meldet sich damit ohne Passwort an.` : "Noch kein Link. Mit dem Link öffnet der Kunde sein Profil ohne Passwort."}
@@ -166,6 +181,9 @@ function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove:
       {customer.hasLink && <p className="mt-2 text-xs text-muted-foreground">Ein neuer Link macht den bisherigen ungültig.</p>}
     </div>
 
+    <div hidden={view !== "wuensche"}>
+    <h2 className="text-lg font-semibold">Offene Kundenwünsche</h2>
+    {customer.orders.length === 0 && !customer.esims.some((sim) => sim.request) && !customer.numbers.some((number) => number.request) && <p className="mt-3 text-sm text-muted-foreground">Keine offenen Wünsche oder Aufträge.</p>}
     {customer.orders.length > 0 && <>
       <h4 className="mt-4 text-sm font-semibold">Neue Aufträge ({customer.orders.length})</h4>
       <ul className="mt-2 space-y-2" aria-label={`Neue Aufträge von ${customer.name}`}>
@@ -177,7 +195,10 @@ function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove:
         </li>)}
       </ul>
     </>}
+    {[...customer.esims.map((sim) => ({ ...sim, label: sim.planLabel ?? sim.iccid, target: "esim" as const })), ...customer.numbers.map((number) => ({ ...number, label: number.phoneNumber, target: "number" as const }))].filter((item) => item.request).map((item) => <div key={item.id} className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-4"><p className="break-words text-sm font-semibold">{item.target === "esim" ? "eSIM" : "SMS Nummer"}: {item.label}</p><p className="mt-1 text-sm">{item.request ? customerRequestLabel(item.request) : ""}</p><p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(item.requestedAt)}</p><Button className="mt-3" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate({ id: item.id, target: item.target })}><Check /> Erledigt</Button></div>)}
+    </div>
 
+    <div hidden={view !== "esims"}>
     <h4 className="mt-4 text-sm font-semibold">eSIMs ({customer.esims.length})</h4>
     {customer.esims.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine eSIM eingetragen.</p>}
     <ul className="mt-2 space-y-2">
@@ -215,6 +236,8 @@ function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove:
       <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={add.isPending}>eSIM speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)}>Abbrechen</Button></div>
     </form> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAdding(true)}><Plus /> eSIM eintragen</Button>}
 
+    </div>
+    <div hidden={view !== "nummern"}>
     <h4 className="mt-5 flex items-center gap-2 text-sm font-semibold"><Phone className="size-4 text-primary" aria-hidden="true" /> SMS Nummern ({customer.numbers.length})</h4>
     {customer.numbers.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine Nummer eingetragen.</p>}
     <ul className="mt-2 space-y-2">
@@ -240,5 +263,6 @@ function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove:
       <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("number-note")}>Notiz (optional)</Label><Input id={field("number-note")} name="note" maxLength={2000} autoComplete="off" /></div>
       <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={addNumber.isPending}>Nummer speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAddingNumber(false)}>Abbrechen</Button></div>
     </form> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAddingNumber(true)}><Plus /> Nummer eintragen</Button>}
+    </div>
   </article>;
 }
