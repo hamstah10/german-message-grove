@@ -188,9 +188,9 @@ export async function settleCustomerWish(supabase: Client, input: SettleWishInpu
   return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
 }
 
-/** The owner discards a handed-in paysafe code (invalid or withdrawn); the stored code is removed and nothing is booked. */
+/** The owner discards a handed-in paysafe code (invalid or withdrawn); the stored code is removed, nothing is booked, and the same code is refused if handed in again. */
 export async function clearCustomerTopup(supabase: Client, id: string): Promise<Result> {
-  const { error } = await supabase.from("customer_topups").delete().eq("id", id);
+  const { error } = await supabase.rpc("discard_customer_topup", { _id: id });
   return error ? failed("could not clear topup", error) : { ok: true };
 }
 

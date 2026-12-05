@@ -120,6 +120,22 @@ export type Database = {
           },
         ]
       }
+      customer_topup_checked_codes: {
+        Row: {
+          checked_at: string
+          code_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          code_hash: string
+        }
+        Update: {
+          checked_at?: string
+          code_hash?: string
+        }
+        Relationships: []
+      }
       customer_topup_income: {
         Row: {
           amount_cents: number
@@ -630,6 +646,7 @@ export type Database = {
         Returns: string
       }
       claim_first_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      discard_customer_topup: { Args: { _id: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -641,6 +658,7 @@ export type Database = {
         Args: { _amount_cents: number; _id: string; _target: string }
         Returns: string
       }
+      topup_code_hash: { Args: { _code: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "user"
