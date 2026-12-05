@@ -23,3 +23,5 @@
 ## Schritt-für-Schritt-Berater
 - [x] Berater für SMS Nummer und eSIM mit passenden Angeboten ergänzen
 - [x] Beide Auswahlwege auf Desktop und Handy prüfen
+- [x] Berater als eigene Seite statt Fenster bereitstellen
+- [x] OTP und Dienstauswahl nach Anbieterinformationen ergänzen und prüfen

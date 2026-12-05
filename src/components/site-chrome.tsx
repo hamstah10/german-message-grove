@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
-import { Mail, MessageSquareText, Smartphone } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { Compass, Mail, MessageSquareText, Smartphone } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { OPERATOR } from "@/lib/legal";
 
 import { BrandMark, BrandName } from "@/components/brand-mark";
@@ -12,7 +13,7 @@ export function SiteHeader() {
           <BrandMark className="size-8 shrink-0" />
           <BrandName className="truncate font-display text-xl font-extrabold tracking-tight" />
         </Link>
-        <nav className="flex shrink-0 items-center gap-1 text-sm font-medium">
+        <nav className="flex w-full flex-wrap items-center justify-between gap-1 text-sm font-medium sm:w-auto sm:justify-start">
           <Link
             to="/esim"
             onClick={() =>
@@ -41,10 +42,19 @@ export function SiteHeader() {
             <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
             SMS Nummer
           </Link>
+          <Link to="/berater" className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3" activeProps={{ className: "bg-secondary text-foreground" }}>
+            <Compass className="size-4 shrink-0" aria-hidden="true" /> Berater
+          </Link>
         </nav>
       </div>
     </header>
   );
+}
+
+export function AdvisorLink() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (pathname !== "/" && pathname !== "/esim" && pathname !== "/angebote") return null;
+  return <Button asChild className="fixed bottom-4 right-4 z-40 h-12 gap-2 rounded-full px-5 shadow-lift sm:bottom-6 sm:right-6"><Link to="/berater" aria-label="Berater öffnen"><Compass className="size-5" aria-hidden="true" /> Berater</Link></Button>;
 }
 
 const FOOTER_LINK = "text-primary-foreground/80 underline-offset-4 hover:text-primary-foreground hover:underline";
@@ -71,6 +81,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link to="/angebote" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "sms_number", placement: "footer" })} className={FOOTER_LINK}>SMS Nummer</Link></li>
             <li><Link to="/esim" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "esim", placement: "footer" })} className={FOOTER_LINK}>eSIM</Link></li>
+            <li><Link to="/berater" className={FOOTER_LINK}>Berater für SMS & eSIM</Link></li>
           </ul>
         </nav>
 

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AngeboteRouteImport } from './routes/angebote'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BeraterRouteImport } from './routes/berater'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as EsimRouteImport } from './routes/esim'
 import { Route as ImpressumRouteImport } from './routes/impressum'
@@ -41,6 +42,11 @@ const AngeboteRoute = AngeboteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BeraterRoute = BeraterRouteImport.update({
+  id: '/berater',
+  path: '/berater',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DatenschutzRoute = DatenschutzRouteImport.update({
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/angebote': typeof AngeboteRoute
   '/auth': typeof AuthRoute
+  '/berater': typeof BeraterRoute
   '/datenschutz': typeof DatenschutzRoute
   '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/angebote': typeof AngeboteRoute
   '/auth': typeof AuthRoute
+  '/berater': typeof BeraterRoute
   '/datenschutz': typeof DatenschutzRoute
   '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/angebote': typeof AngeboteRoute
   '/auth': typeof AuthRoute
+  '/berater': typeof BeraterRoute
   '/datenschutz': typeof DatenschutzRoute
   '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/'
     | '/angebote'
     | '/auth'
+    | '/berater'
     | '/datenschutz'
     | '/esim'
     | '/impressum'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/'
     | '/angebote'
     | '/auth'
+    | '/berater'
     | '/datenschutz'
     | '/esim'
     | '/impressum'
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/angebote'
     | '/auth'
+    | '/berater'
     | '/datenschutz'
     | '/esim'
     | '/impressum'
@@ -196,6 +208,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AngeboteRoute: typeof AngeboteRoute
   AuthRoute: typeof AuthRoute
+  BeraterRoute: typeof BeraterRoute
   DatenschutzRoute: typeof DatenschutzRoute
   EsimRoute: typeof EsimRoute
   ImpressumRoute: typeof ImpressumRoute
@@ -235,6 +248,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/berater': {
+      id: '/berater'
+      path: '/berater'
+      fullPath: '/berater'
+      preLoaderRoute: typeof BeraterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/datenschutz': {
@@ -326,6 +346,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AngeboteRoute: AngeboteRoute,
   AuthRoute: AuthRoute,
+  BeraterRoute: BeraterRoute,
   DatenschutzRoute: DatenschutzRoute,
   EsimRoute: EsimRoute,
   ImpressumRoute: ImpressumRoute,

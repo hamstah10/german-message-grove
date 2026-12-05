@@ -1,9 +1,8 @@
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { QueryErrorResetBoundary, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Compass, LoaderCircle, MessageSquareText, RotateCcw, Smartphone } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, MessageSquareText, RotateCcw, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Flag } from "@/components/flag";
 import { catalogQuery, esimCatalogueQuery } from "@/lib/shop-queries";
 import { countryLabel } from "@/lib/format";
@@ -46,7 +45,7 @@ function Frame({ step, total, title, subtitle, back, restart, children }: { step
   </>;
 }
 
-function EsimAdvice({ restart, done }: { restart: () => void; done: () => void }) {
+function EsimAdvice({ restart }: { restart: () => void }) {
   const { data } = useSuspenseQuery(esimCatalogueQuery);
   const [step, setStep] = useState(1);
   const [compatible, setCompatible] = useState<boolean | null>(null);
@@ -75,15 +74,18 @@ function EsimAdvice({ restart, done }: { restart: () => void; done: () => void }
       <p className="text-2xl font-bold text-primary">{formatMoney(plan.priceCents, "eur")}</p>
       <p className="text-sm leading-relaxed text-muted-foreground">Das günstigste passende Paket für deine Auswahl.</p>
       <p role="note" className="rounded-md bg-secondary p-3 text-sm">{data.demo ? "Vorschau: Tarife und Preise sind Beispielwerte. Die Buchung ist noch nicht verfügbar." : "Die eSIM-Buchung startet in Kürze."}</p>
-      <Button asChild className="h-11 w-full"><Link to="/esim" search={{ ziel: region, art: plan.gb === null ? "flat" : "paket", tarif: plan.id }} onClick={done}>Paket ansehen <ArrowRight /></Link></Button>
+      <Button asChild className="h-11 w-full"><Link to="/esim" search={{ ziel: region, art: plan.gb === null ? "flat" : "paket", tarif: plan.id }}>Paket ansehen <ArrowRight /></Link></Button>
     </> : <p role="status" className="text-sm text-muted-foreground">Für diese Auswahl ist gerade kein Paket verfügbar. Gehe zurück und passe deine Auswahl an.</p>)}
     {data.plans.length === 0 && <p role="status" className="text-sm text-muted-foreground">Zurzeit sind keine eSIM-Angebote verfügbar.</p>}
   </Frame>;
 }
 
-function SmsAdvice({ restart, done }: { restart: () => void; done: () => void }) {
+const OTP_SERVICES = ["WhatsApp", "Telegram", "Google / Gmail", "Instagram", "Facebook", "Discord", "TikTok", "Amazon", "Signal", "Anderer Dienst"];
+
+function SmsAdvice({ restart }: { restart: () => void }) {
   const { data: offers } = useSuspenseQuery(catalogQuery);
   const [step, setStep] = useState(1);
+  const [service, setService] = useState("");
   const [country, setCountry] = useState("");
   const [type, setType] = useState("");
   const [duration, setDuration] = useState("");
@@ -91,38 +93,36 @@ function SmsAdvice({ restart, done }: { restart: () => void; done: () => void })
   const types = [...new Set(offers.filter((o) => o.countryCode === country).map((o) => o.numberType))];
   const durations = DURATIONS.filter((d) => offers.some((o) => o.countryCode === country && o.numberType === type && o.duration === d));
   const offer = adviseSms(offers, country, type, duration);
-  const titles = ["", "Aus welchem Land soll deine Nummer sein?", "Welchen Nummerntyp brauchst du?", "Wie lange brauchst du deine Nummer?", "Deine passende SMS Nummer"];
-  return <Frame step={step} total={4} title={titles[step] ?? "Deine SMS Nummer"} back={() => step === 1 ? restart() : setStep(step - 1)} restart={restart}>
-    {step === 1 && <><p className="text-sm text-muted-foreground">Das Land bestimmt die Vorwahl deiner Nummer, nicht deinen Aufenthaltsort.</p><div className="grid gap-2 sm:grid-cols-2">{countries.map((c) => <Choice key={c} selected={country === c} onClick={() => { setCountry(c); setType(""); setDuration(""); setStep(2); }}><Flag code={c} className="h-6 w-8" />{countryLabel(c, offers.find((o) => o.countryCode === c)?.countryName ?? c)}</Choice>)}</div></>}
-    {step === 2 && <>{types.map((t) => <Choice key={t} selected={type === t} onClick={() => { setType(t); setDuration(""); setStep(3); }}><span><span className="block font-semibold">{numberTypeLabel(t)}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{t === "non_voip" ? "Mobilfunknummer, wenn ein Dienst VoIP nicht akzeptiert." : "Virtuelle Internetnummer – prüfe, ob dein Dienst sie akzeptiert."}</span></span></Choice>)}<p className="text-xs leading-relaxed text-muted-foreground">Die Annahme einer Nummer hängt vom jeweiligen Dienst ab und ist nicht garantiert.</p></>}
-    {step === 3 && durations.map((d) => { const option = adviseSms(offers, country, type, d); return <Choice key={d} selected={duration === d} onClick={() => { setDuration(d); setStep(4); }}><span className="flex flex-1 flex-wrap items-center justify-between gap-2"><span>{durationLabel(d)}</span>{option && <span className="font-semibold text-primary">{formatMoney(option.priceCents, option.currency)}</span>}</span></Choice>; })}
-    {step === 4 && (offer ? <>
+  const titles = ["", "Für welchen Dienst brauchst du einen SMS-Code?", "Aus welchem Land soll deine Nummer sein?", "Welchen Nummerntyp brauchst du?", "Wie lange brauchst du deine Nummer?", "Deine passende SMS Nummer"];
+  return <Frame step={step} total={5} title={titles[step] ?? "Deine SMS Nummer"} back={() => step === 1 ? restart() : setStep(step - 1)} restart={restart}>
+    {step === 1 && <>
+      <p className="text-sm leading-relaxed text-muted-foreground">OTP sind einmalige Bestätigungscodes per SMS, etwa für eine Anmeldung oder Verifizierung. Mit einer privaten Mietnummer kannst du solche Codes während deiner Laufzeit empfangen.</p>
+      <div className="grid gap-2 sm:grid-cols-2">{OTP_SERVICES.map((name) => <Choice key={name} selected={service === name} onClick={() => { setService(name); setStep(2); }}><MessageSquareText className="text-primary" /><span>{name}</span></Choice>)}</div>
+      <p className="text-xs leading-relaxed text-muted-foreground">Beispiele für SMS-Verifizierung, keine garantierte Dienstfreigabe. Hier mietest du eine Nummer – du kaufst keinen einzelnen, dienstspezifischen OTP-Code.</p>
+    </>}
+    {step === 2 && <><p className="text-sm text-muted-foreground">{service === "Anderer Dienst" ? "Dein Dienst" : service}: Das Land bestimmt die Vorwahl deiner Nummer, nicht deinen Aufenthaltsort. Prüfe, welche Länder der Dienst akzeptiert.</p><div className="grid gap-2 sm:grid-cols-2">{countries.map((c) => <Choice key={c} selected={country === c} onClick={() => { setCountry(c); setType(""); setDuration(""); setStep(3); }}><Flag code={c} className="h-6 w-8" />{countryLabel(c, offers.find((o) => o.countryCode === c)?.countryName ?? c)}</Choice>)}</div></>}
+    {step === 3 && <><p className="text-sm leading-relaxed text-muted-foreground">Für SMS-Verifizierungen bei {service === "Anderer Dienst" ? "deinem Dienst" : service} ist eine Mobilfunknummer (Non-VoIP) häufig die passendere Wahl, besonders wenn virtuelle Internetnummern abgelehnt werden.</p>{types.map((t) => <Choice key={t} selected={type === t} onClick={() => { setType(t); setDuration(""); setStep(4); }}><span><span className="block font-semibold">{numberTypeLabel(t)}</span><span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{t === "non_voip" ? "Mobilfunknummer für Dienste, die VoIP ablehnen." : "Virtuelle Internetnummer – prüfe, ob dein Dienst sie akzeptiert."}</span></span></Choice>)}<p className="text-xs leading-relaxed text-muted-foreground">Die Annahme hängt vom Dienst, Land und der jeweiligen Nummer ab. Eine erfolgreiche Verifizierung ist nicht garantiert.</p></>}
+    {step === 4 && <><p className="text-sm leading-relaxed text-muted-foreground">Für ein Konto, das du behalten möchtest, brauchst du auch später Zugriff auf seine Wiederherstellung. Eine Mietnummer steht dir nur während ihrer Laufzeit zur Verfügung.</p>{durations.map((d) => { const option = adviseSms(offers, country, type, d); return <Choice key={d} selected={duration === d} onClick={() => { setDuration(d); setStep(5); }}><span className="flex flex-1 flex-wrap items-center justify-between gap-2"><span>{durationLabel(d)}</span>{option && <span className="font-semibold text-primary">{formatMoney(option.priceCents, option.currency)}</span>}</span></Choice>; })}</>}
+    {step === 5 && (offer ? <>
+      <p className="text-sm font-semibold text-primary">SMS-Verifizierung · {service}</p>
       <div className="flex items-center gap-3"><Flag code={country} className="h-6 w-8" /><span className="font-semibold">{countryLabel(country, offer.countryName)}</span></div>
       <p className="text-xl font-bold">{numberTypeLabel(type)} · {durationLabel(duration)}</p>
       <p className="text-3xl font-extrabold text-primary">{formatMoney(offer.priceCents, offer.currency)}</p>
-      <p className="text-sm leading-relaxed text-muted-foreground">Einmaliger Preis, kein Abo. Nach bestätigter Zahlung erhältst du deinen privaten Link zur Nummer und zu den eingehenden SMS. Kein SMS-Versand.</p>
-      <Button asChild className="h-11 w-full"><Link to="/angebote" search={{ land: country.toLowerCase(), schritt: "tarif", typ: type, tarif: duration }} onClick={done}>Angebot ansehen <ArrowRight /></Link></Button>
+      <p className="text-sm leading-relaxed text-muted-foreground">Einmaliger Mietpreis, kein Abo und kein Einzelcode-Kauf. Nach bestätigter Zahlung erhältst du deinen privaten Link zur Nummer und zu den eingehenden SMS. Kein SMS-Versand und keine Anrufe.</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">Fordere bei {service === "Anderer Dienst" ? "deinem Dienst" : service} die Bestätigung per SMS an. Der eingehende Code erscheint in deinem privaten Posteingang. Die Zustellung und Annahme der Nummer sind nicht garantiert.</p>
+      <Button asChild className="h-11 w-full sm:w-auto"><Link to="/angebote" search={{ land: country.toLowerCase(), schritt: "tarif", typ: type, tarif: duration }}>Angebot ansehen <ArrowRight /></Link></Button>
     </> : <p role="status" className="text-sm text-muted-foreground">Dieses Angebot ist nicht mehr verfügbar. Bitte wähle eine andere Laufzeit.</p>)}
     {offers.length === 0 && <p role="status" className="text-sm text-muted-foreground">Zurzeit sind keine SMS-Nummern im Angebot.</p>}
   </Frame>;
 }
 
 export function ProductAdvisor() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [open, setOpen] = useState(false);
   const [product, setProduct] = useState<Product | null>(null);
-  const visible = pathname === "/" || pathname === "/esim" || pathname === "/angebote";
-  if (!visible) return null;
   const restart = () => setProduct(null);
-  const finish = () => { setOpen(false); restart(); };
-  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) restart(); }}>
-    <DialogTrigger asChild><Button className="fixed bottom-4 right-4 z-40 h-12 gap-2 rounded-full px-5 shadow-lift sm:bottom-6 sm:right-6" aria-label="Berater öffnen"><Compass className="size-5" />Berater</Button></DialogTrigger>
-    <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg p-5 sm:p-6">
-      <DialogHeader className="pr-6 text-left"><DialogTitle className="flex items-center gap-2 text-primary"><Compass className="size-5" />smsFUX Berater</DialogTitle><DialogDescription>Das passende Angebot für dich.</DialogDescription></DialogHeader>
-      {!product ? <div className="swap-in"><h2 className="text-xl font-bold">Was möchtest du machen?</h2><div className="mt-5 space-y-3">
-        <Choice onClick={() => setProduct("sms")}><MessageSquareText className="text-primary" /><span><span className="block font-semibold">SMS online empfangen</span><span className="block text-xs text-muted-foreground">Eigene Nummer mit privatem Posteingang</span></span></Choice>
-        <Choice onClick={() => setProduct("esim")}><Smartphone className="text-primary" /><span><span className="block font-semibold">Mobiles Internet nutzen</span><span className="block text-xs text-muted-foreground">eSIM für Deutschland oder Europa</span></span></Choice>
-      </div></div> : <QueryErrorResetBoundary>{({ reset }) => <AdvisorError key={product} onRetry={reset}><Suspense fallback={<div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />Angebote werden geladen …</div>}>{product === "sms" ? <SmsAdvice restart={restart} done={finish} /> : <EsimAdvice restart={restart} done={finish} />}</Suspense></AdvisorError>}</QueryErrorResetBoundary>}
-    </DialogContent>
-  </Dialog>;
+  return <section aria-label="Produktberatung" className="min-w-0 space-y-5">
+    {!product ? <div className="swap-in"><p className="text-xs font-semibold uppercase text-primary">Dein Vorhaben</p><h2 className="mt-2 text-2xl font-bold">Was möchtest du machen?</h2><div className="mt-6 grid gap-3">
+      <Choice onClick={() => setProduct("sms")}><MessageSquareText className="size-6 text-primary" /><span><span className="block font-semibold">SMS-Codes / OTP empfangen</span><span className="mt-1 block text-sm text-muted-foreground">Zum Beispiel für WhatsApp, Telegram oder Google – mit privater SMS Nummer.</span></span></Choice>
+      <Choice onClick={() => setProduct("esim")}><Smartphone className="size-6 text-primary" /><span><span className="block font-semibold">Mobiles Internet nutzen</span><span className="mt-1 block text-sm text-muted-foreground">eSIM für Deutschland oder Europa</span></span></Choice>
+    </div></div> : <QueryErrorResetBoundary>{({ reset }) => <AdvisorError key={product} onRetry={reset}><Suspense fallback={<div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />Angebote werden geladen …</div>}>{product === "sms" ? <SmsAdvice restart={restart} /> : <EsimAdvice restart={restart} />}</Suspense></AdvisorError>}</QueryErrorResetBoundary>}
+  </section>;
 }
