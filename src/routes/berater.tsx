@@ -36,7 +36,7 @@ function AdvisorPage() {
             <h2 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="size-5 text-primary" aria-hidden="true" /> Deine Nummer. Dein Posteingang.</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">SMS-Codes für WhatsApp, Telegram, Google, Instagram und weitere Dienste können auf einer privaten Mietnummer empfangen werden. Ob ein Dienst eine bestimmte Nummer akzeptiert, entscheidet der Dienst selbst.</p>
           </div>
-          <div className="rounded-lg border border-border bg-card p-5 shadow-card" aria-label="Beispiel eines SMS-Codes">
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-card" aria-label="Beispiel eines SMS-Codes">
             <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 font-bold"><BrandMark className="size-7" /> smsFUX</span><span className="text-xs text-muted-foreground">Beispiel</span></div>
             <p className="mt-5 flex items-center gap-2 text-sm font-semibold"><Inbox className="size-4 text-primary" aria-hidden="true" /> Privater SMS-Posteingang</p>
             <p className="mt-4 text-xs text-muted-foreground">SMS-Bestätigung</p>

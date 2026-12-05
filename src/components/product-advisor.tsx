@@ -22,7 +22,7 @@ class AdvisorError extends Component<{ children: ReactNode; onRetry: () => void 
 }
 
 function Choice({ children, onClick, selected = false }: { children: ReactNode; onClick: () => void; selected?: boolean }) {
-  return <Button variant="outline" onClick={onClick} className={`h-auto min-h-16 w-full justify-start whitespace-normal p-4 text-left ${selected ? "border-primary bg-accent" : "hover:border-primary/50"}`}><span className="flex min-w-0 flex-1 items-center gap-3">{children}</span><ArrowRight className="shrink-0 text-primary" aria-hidden="true" /></Button>;
+  return <Button variant="outline" onClick={onClick} className={`h-auto min-h-16 w-full justify-start whitespace-normal rounded-xl p-4 text-left ${selected ? "border-primary bg-accent" : "hover:border-primary/50"}`}><span className="flex min-w-0 flex-1 items-center gap-3">{children}</span><ArrowRight className="shrink-0 text-primary" aria-hidden="true" /></Button>;
 }
 
 function Frame({ step, total, title, subtitle, back, restart, children }: { step: number; total: number; title: string; subtitle?: string; back: () => void; restart: () => void; children: ReactNode }) {
@@ -62,7 +62,7 @@ function EsimAdvice({ restart }: { restart: () => void }) {
       <p className="text-sm leading-relaxed text-muted-foreground">Dein Gerät muss eSIM unterstützen und darf keine Anbietersperre haben.</p>
       <Choice selected={compatible === true} onClick={() => { setCompatible(true); setStep(2); }}><Check className="text-primary" /><span>Ja, mein Gerät ist kompatibel</span></Choice>
       <Choice selected={compatible === false} onClick={() => setCompatible(false)}><Smartphone className="text-primary" /><span>Nein oder ich bin nicht sicher</span></Choice>
-      {compatible === false && <p role="status" className="rounded-md bg-secondary p-4 text-sm leading-relaxed">Prüfe beim Gerätehersteller, ob dein Modell eSIM unterstützt. Ohne kompatibles Gerät kannst du eine eSIM nicht nutzen.</p>}
+      {compatible === false && <p role="status" className="rounded-xl bg-secondary p-4 text-sm leading-relaxed">Prüfe beim Gerätehersteller, ob dein Modell eSIM unterstützt. Ohne kompatibles Gerät kannst du eine eSIM nicht nutzen.</p>}
     </>}
     {step === 2 && ESIM_REGIONS.filter((r) => data.plans.some((p) => p.region === r)).map((r) => <Choice key={r} selected={region === r} onClick={() => { setRegion(r); setStep(3); }}><Flag code={r} className="h-6 w-8" /><span><span className="block font-semibold">{ESIM_REGION_NAMES[r]}</span><span className="block text-xs text-muted-foreground">{r === "de" ? "Nur innerhalb Deutschlands" : "Länderübergreifendes Europa-Paket"}</span></span></Choice>)}
     {step === 3 && <><p className="text-sm text-muted-foreground">Wähle eine Laufzeit, die deine gesamte Reise abdeckt.</p><div className="grid grid-cols-2 gap-2">{lengths.map((d) => <Choice key={d} selected={days === d} onClick={() => { setDays(d); setStep(4); }}>{d} {d === 1 ? "Tag" : "Tage"}</Choice>)}</div></>}
@@ -73,8 +73,8 @@ function EsimAdvice({ restart }: { restart: () => void }) {
       <p className="text-sm text-muted-foreground">{plan.days} Tage gültig · mobiles Internet, keine SMS-Nummer</p>
       <p className="text-2xl font-bold text-primary">{formatMoney(plan.priceCents, "eur")}</p>
       <p className="text-sm leading-relaxed text-muted-foreground">Das günstigste passende Paket für deine Auswahl.</p>
-      <p role="note" className="rounded-md bg-secondary p-3 text-sm">{data.demo ? "Vorschau: Tarife und Preise sind Beispielwerte. Die Buchung ist noch nicht verfügbar." : "Die eSIM-Buchung startet in Kürze."}</p>
-      <Button asChild className="h-11 w-full"><Link to="/esim" search={{ ziel: region, art: plan.gb === null ? "flat" : "paket", tarif: plan.id }}>Paket ansehen <ArrowRight /></Link></Button>
+      <p role="note" className="rounded-xl bg-secondary p-3 text-sm">{data.demo ? "Vorschau: Tarife und Preise sind Beispielwerte. Die Buchung ist noch nicht verfügbar." : "Die eSIM-Buchung startet in Kürze."}</p>
+      <Button asChild className="h-11 w-full rounded-xl"><Link to="/esim" search={{ ziel: region, art: plan.gb === null ? "flat" : "paket", tarif: plan.id }}>Paket ansehen <ArrowRight /></Link></Button>
     </> : <p role="status" className="text-sm text-muted-foreground">Für diese Auswahl ist gerade kein Paket verfügbar. Gehe zurück und passe deine Auswahl an.</p>)}
     {data.plans.length === 0 && <p role="status" className="text-sm text-muted-foreground">Zurzeit sind keine eSIM-Angebote verfügbar.</p>}
   </Frame>;
@@ -110,7 +110,7 @@ function SmsAdvice({ restart }: { restart: () => void }) {
       <p className="text-3xl font-extrabold text-primary">{formatMoney(offer.priceCents, offer.currency)}</p>
       <p className="text-sm leading-relaxed text-muted-foreground">Einmaliger Mietpreis, kein Abo und kein Einzelcode-Kauf. Nach bestätigter Zahlung erhältst du deinen privaten Link zur Nummer und zu den eingehenden SMS. Kein SMS-Versand und keine Anrufe.</p>
       <p className="text-sm leading-relaxed text-muted-foreground">Fordere bei {service === "Anderer Dienst" ? "deinem Dienst" : service} die Bestätigung per SMS an. Der eingehende Code erscheint in deinem privaten Posteingang. Die Zustellung und Annahme der Nummer sind nicht garantiert.</p>
-      <Button asChild className="h-11 w-full sm:w-auto"><Link to="/angebote" search={{ land: country.toLowerCase(), schritt: "tarif", typ: type, tarif: duration }}>Angebot ansehen <ArrowRight /></Link></Button>
+      <Button asChild className="h-11 w-full rounded-xl sm:w-auto"><Link to="/angebote" search={{ land: country.toLowerCase(), schritt: "tarif", typ: type, tarif: duration }}>Angebot ansehen <ArrowRight /></Link></Button>
     </> : <p role="status" className="text-sm text-muted-foreground">Dieses Angebot ist nicht mehr verfügbar. Bitte wähle eine andere Laufzeit.</p>)}
     {offers.length === 0 && <p role="status" className="text-sm text-muted-foreground">Zurzeit sind keine SMS-Nummern im Angebot.</p>}
   </Frame>;
