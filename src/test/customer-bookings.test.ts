@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bookingBelongsToCustomer } from "@/lib/customer-bookings";
 import type { OwnCustomer } from "@/lib/esim-account";
 
-const customer: OwnCustomer = { id: "a", name: "Max Muster", email: "max@example.com", note: null, creditCents: 0, createdAt: "2026-12-05", hasLink: false, linkCreatedAt: null, esims: [{ id: "sim", iccid: "8997250230001543705", planLabel: null, validUntil: null, note: null, createdAt: "2026-12-05", request: null, requestedAt: null }], numbers: [{ id: "num", phoneNumber: "+44 7700 900123", planLabel: null, validUntil: null, note: null, createdAt: "2026-12-05", request: null, requestedAt: null }], orders: [] };
+const customer: OwnCustomer = { id: "a", name: "Max Muster", email: "max@example.com", note: null, creditCents: 0, creditEntries: [], createdAt: "2026-12-05", hasLink: false, linkCreatedAt: null, esims: [{ id: "sim", iccid: "8997250230001543705", planLabel: null, validUntil: null, note: null, createdAt: "2026-12-05", request: null, requestedAt: null }], numbers: [{ id: "num", phoneNumber: "+44 7700 900123", planLabel: null, validUntil: null, note: null, createdAt: "2026-12-05", request: null, requestedAt: null }], orders: [] };
 describe("read-only customer booking association", () => {
   it("matches the customer's recorded ICCID", () => {
     expect(bookingBelongsToCustomer({ buyerEmail: "other@example.com", iccid: "8997250230001543705" }, customer, [customer])).toBe(true);

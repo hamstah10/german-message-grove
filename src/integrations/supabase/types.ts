@@ -33,6 +33,48 @@ export type Database = {
         }
         Relationships: []
       }
+      customer_credit_entries: {
+        Row: {
+          amount_cents: number
+          balance_after_cents: number
+          created_at: string
+          customer_id: string
+          id: string
+          item_label: string
+          request: string
+          target: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          balance_after_cents: number
+          created_at?: string
+          customer_id: string
+          id?: string
+          item_label: string
+          request: string
+          target: string
+        }
+        Update: {
+          amount_cents?: number
+          balance_after_cents?: number
+          created_at?: string
+          customer_id?: string
+          id?: string
+          item_label?: string
+          request?: string
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_credit_entries_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_numbers: {
         Row: {
           created_at: string
@@ -515,6 +557,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      settle_customer_wish: {
+        Args: { _amount_cents: number; _id: string; _target: string }
+        Returns: string
       }
     }
     Enums: {

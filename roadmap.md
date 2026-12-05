@@ -1,6 +1,7 @@
 # Aktuelle Aufgaben
 
 ## Kundendetails
+- [x] Guthaben beim Erledigen von Verlängerung/Kündigung abziehen, Abbuchungen anzeigen
 - [x] Guthaben je Kunde manuell in Euro speichern und ändern
 - [x] Aktive Nummern aus „Meine Nummern“ im Kundenformular auswählen und zuordnen
 - [x] Eigene Kundendetailansicht mit Buchungen, Produkten, Wünschen und Profilzugang

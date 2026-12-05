@@ -21,13 +21,14 @@ import { CustomerDataTable } from "@/components/admin/customer-data-table";
 import { CustomerBookings } from "@/components/admin/customer-bookings";
 import { CustomerNumberForm } from "@/components/admin/customer-number-form";
 import { CustomerCredit } from "@/components/admin/customer-credit";
+import { WishDoneDialog, type OpenWish } from "@/components/admin/wish-done-dialog";
 import type { AdminNumber, AdminOrder } from "@/lib/admin.server";
 import { formatMoney } from "@/lib/sms-rules";
 import { Label } from "@/components/ui/label";
 import { EsimDetails } from "@/components/admin/esim-accounts";
 import { useAdminAction } from "@/components/admin/use-admin-action";
-import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, type CustomerRequestTarget, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type OwnNumberInput } from "@/lib/esim-account";
-import { addOwnEsimFn, addOwnNumberFn, lookupAdminEsim, removeOwnNumberFn, clearOwnCustomerOrderFn, clearOwnEsimRequestFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
+import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type OwnNumberInput } from "@/lib/esim-account";
+import { addOwnEsimFn, addOwnNumberFn, lookupAdminEsim, removeOwnNumberFn, clearOwnCustomerOrderFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
 
 type Removal = { kind: "customer" | "esim" | "number"; id: string; label: string };
 
@@ -119,7 +120,7 @@ function CustomerDetail({ customer, customers, orders, numbers, numbersError, vi
       <Button variant="outline" size="sm" onClick={() => onRemove({ kind: "customer", id: customer.id, label: customer.name })}><Trash2 /> Kunde löschen</Button>
     </header>
     <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-b border-border pb-6 sm:grid-cols-4">{[{ label: "eSIMs", value: customer.esims.length }, { label: "SMS Nummern", value: customer.numbers.length }, { label: "Offene Wünsche", value: wishes }, { label: "Profilzugang", value: customer.hasLink ? "Freigegeben" : "Gesperrt" }].map((item) => <div key={item.label} className="min-w-0"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 break-words text-lg font-semibold">{item.value}</dd></div>)}</dl>
-    <CustomerCredit customerId={customer.id} creditCents={customer.creditCents} />
+    <CustomerCredit customerId={customer.id} creditCents={customer.creditCents} entries={customer.creditEntries} />
     {customer.note && <div className="border-l-2 border-primary pl-4"><h2 className="text-xs font-semibold text-muted-foreground">Interne Notiz</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{customer.note}</p></div>}
     <nav aria-label="Kundenbereiche" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{DETAIL_VIEWS.map((item) => <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="justify-start" asChild><Link to="/admin" search={{ bereich: "kunden", kunde: customer.id, ansicht: item.key }} aria-current={active === item.key ? "page" : undefined}><item.icon className="size-4 shrink-0" />{item.label}{item.key === "wuensche" && wishes > 0 ? ` (${wishes})` : ""}</Link></Button>)}</nav>
     {active === "buchungen" && <CustomerBookings customer={customer} customers={customers} orders={orders} />}
@@ -131,7 +132,6 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
   const addFn = useServerFn(addOwnEsimFn);
   const linkFn = useServerFn(createOwnCustomerLinkFn);
   const revokeFn = useServerFn(revokeOwnCustomerLinkFn);
-  const doneFn = useServerFn(clearOwnEsimRequestFn);
   const orderDoneFn = useServerFn(clearOwnCustomerOrderFn);
   const orderDone = useAdminAction((orderId: string) => orderDoneFn({ data: { id: orderId } }), { success: "Auftrag als erledigt markiert." });
   const form = useRef<HTMLFormElement>(null);
@@ -140,7 +140,7 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
   const [link, setLink] = useState<string | null>(null);
   const createLink = useAdminAction(() => linkFn({ data: { id: customer.id } }), { success: "Zugangslink erzeugt.", onDone: (result) => setLink(`${window.location.origin}/k/${result.token}`) });
   const revokeLink = useAdminAction(() => revokeFn({ data: { id: customer.id } }), { success: "Zugangslink gesperrt.", onDone: () => setLink(null) });
-  const done = useAdminAction((wish: { id: string; target: CustomerRequestTarget }) => doneFn({ data: wish }), { success: "Wunsch als erledigt markiert." });
+  const [wish, setWish] = useState<OpenWish | null>(null);
   const lookupFn = useServerFn(lookupAdminEsim);
   // Asks the eSIM partner about one ICCID; the answer is shown in this card.
   const lookup = useMutation({ mutationFn: (iccid: string) => lookupFn({ data: { kind: "esim", value: iccid } }) });
@@ -190,7 +190,7 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
         </li>)}
       </ul>
     </>}
-    {[...customer.esims.map((sim) => ({ ...sim, label: sim.planLabel ?? sim.iccid, target: "esim" as const })), ...customer.numbers.map((number) => ({ ...number, label: number.phoneNumber, target: "number" as const }))].filter((item) => item.request).map((item) => <div key={item.id} className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-4"><p className="break-words text-sm font-semibold">{item.target === "esim" ? "eSIM" : "SMS Nummer"}: {item.label}</p><p className="mt-1 text-sm">{item.request ? customerRequestLabel(item.request) : ""}</p><p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(item.requestedAt)}</p><Button className="mt-3" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate({ id: item.id, target: item.target })}><Check /> Erledigt</Button></div>)}
+    {[...customer.esims.map((sim) => ({ ...sim, label: sim.planLabel ?? sim.iccid, target: "esim" as const })), ...customer.numbers.map((number) => ({ ...number, label: number.phoneNumber, target: "number" as const }))].filter((item) => item.request).map((item) => <div key={item.id} className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-4"><p className="break-words text-sm font-semibold">{item.target === "esim" ? "eSIM" : "SMS Nummer"}: {item.label}</p><p className="mt-1 text-sm">{item.request ? customerRequestLabel(item.request) : ""}</p><p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(item.requestedAt)}</p><Button className="mt-3" size="sm" variant="outline" onClick={() => { if (item.request) setWish({ id: item.id, target: item.target, request: item.request, label: item.label }); }}><Check /> Erledigt</Button></div>)}
     </div>
 
     <div hidden={view !== "esims"}>
@@ -207,7 +207,7 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
         {esim.request && <div role="status" className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-3 text-sm">
           <p className="font-semibold">Kundenwunsch: {customerRequestLabel(esim.request)}</p>
           <p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(esim.requestedAt)}</p>
-          <Button className="mt-2" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate({ id: esim.id, target: "esim" })}><Check /> Erledigt</Button>
+          <Button className="mt-2" size="sm" variant="outline" onClick={() => { if (esim.request) setWish({ id: esim.id, target: "esim", request: esim.request, label: esim.planLabel ?? esim.iccid }); }}><Check /> Erledigt</Button>
         </div>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={lookup.isPending} onClick={() => lookup.mutate(esim.iccid)}><Search /> Status abfragen</Button>
@@ -246,12 +246,13 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
         {number.request && <div role="status" className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-3 text-sm">
           <p className="font-semibold">Kundenwunsch: {customerRequestLabel(number.request)}</p>
           <p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(number.requestedAt)}</p>
-          <Button className="mt-2" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate({ id: number.id, target: "number" })}><Check /> Erledigt</Button>
+          <Button className="mt-2" size="sm" variant="outline" onClick={() => { if (number.request) setWish({ id: number.id, target: "number", request: number.request, label: number.phoneNumber }); }}><Check /> Erledigt</Button>
         </div>}
         <div className="mt-3"><Button size="sm" variant="ghost" onClick={() => onRemove({ kind: "number", id: number.id, label: number.phoneNumber })}><Trash2 /> Eintrag löschen</Button></div>
       </li>)}
     </ul>
     {addingNumber ? <CustomerNumberForm customer={customer} numbers={numbers} error={numbersError} pending={addNumber.isPending} onSave={(input) => addNumber.mutate(input)} onCancel={() => setAddingNumber(false)} /> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAddingNumber(true)}><Plus /> Nummer zuordnen / eintragen</Button>}
     </div>
+    <WishDoneDialog wish={wish} creditCents={customer.creditCents} onClose={() => setWish(null)} />
   </article>;
 }

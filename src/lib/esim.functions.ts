@@ -7,8 +7,8 @@ import { assertAdmin } from "@/lib/admin.server";
 import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 import { customerOrderSchema, manualEsimSaleSchema, customerRequestSchema, esimLookupSchema, esimQuestionSchema, CUSTOMER_REQUEST_TARGETS, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
-import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, setCustomerCredit, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
-import { customerCreditSchema } from "@/lib/customer-credit";
+import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, settleCustomerWish, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, setCustomerCredit, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
+import { customerCreditSchema, settleWishSchema } from "@/lib/customer-credit";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
@@ -162,6 +162,15 @@ export const clearOwnEsimRequestFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return clearEsimRequest(context.supabase, data.id, data.target);
+  });
+
+/** Closes an extend or cancel wish and deducts the owner's amount from the customer's credit. */
+export const settleCustomerWishFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => settleWishSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return settleCustomerWish(context.supabase, data);
   });
 
 export const clearOwnCustomerOrderFn = createServerFn({ method: "POST" })

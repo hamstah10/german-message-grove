@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerCreditSchema, parseCustomerCredit } from "@/lib/customer-credit";
+import { creditAfterDeduction, customerCreditSchema, parseCustomerCredit } from "@/lib/customer-credit";
 
 describe("manually recorded customer credit in EUR", () => {
   it("stores the entered euros exactly in cents", () => {
@@ -17,5 +17,17 @@ describe("manually recorded customer credit in EUR", () => {
   it("rejects invalid, fractional-cent or overflowing entries", () => {
     for (const value of ["", "abc", "1,234", "1e3", "21474836,48"]) expect(parseCustomerCredit(value)).toBeNull();
     expect(parseCustomerCredit("21474836,47")).toBe(2147483647);
+  });
+});
+describe("deducting credit when a wish is done", () => {
+  it("shows what is left after the deduction", () => {
+    expect(creditAfterDeduction(2500, 1000)).toBe(1500);
+    expect(creditAfterDeduction(2500, 2500)).toBe(0);
+    expect(creditAfterDeduction(2500, 0)).toBe(2500);
+  });
+  it("never lets the credit go below zero", () => {
+    expect(creditAfterDeduction(2500, 2501)).toBeNull();
+    expect(creditAfterDeduction(0, 1)).toBeNull();
+    expect(creditAfterDeduction(2500, -1)).toBeNull();
   });
 });

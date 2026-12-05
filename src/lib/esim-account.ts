@@ -139,7 +139,8 @@ export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
 export interface OwnNumber { id: string; phoneNumber: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
-export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; creditCents: number; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[]; numbers: OwnNumber[]; orders: CustomerOrder[] }
+export interface CreditEntry { id: string; amountCents: number; balanceAfterCents: number; request: CustomerRequest; target: CustomerRequestTarget; itemLabel: string; createdAt: string }
+export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; creditCents: number; creditEntries: CreditEntry[]; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[]; numbers: OwnNumber[]; orders: CustomerOrder[] }
 
 /** The customer's own view behind their link: no e-mail and none of the owner's notes. */
 export interface ProfileEsim {

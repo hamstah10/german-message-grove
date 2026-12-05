@@ -11,7 +11,7 @@ import { countryLabel } from "@/lib/format";
 import { createPublicClient, fetchOffer } from "@/lib/shop.server";
 import { durationLabel, numberTypeLabel } from "@/lib/sms-rules";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens.server";
-import type { CustomerCreditInput } from "@/lib/customer-credit";
+import type { CustomerCreditInput, SettleWishInput } from "@/lib/customer-credit";
 
 type Client = SupabaseClient<Database>;
 type Result = { ok: true } | { ok: false; error: string };
@@ -30,11 +30,12 @@ const toOrders = (rows: OrderRow[]): CustomerOrder[] => rows.flatMap((row) => (i
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at)")
+    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })
-    .order("created_at", { referencedTable: "esim_customer_orders", ascending: false });
+    .order("created_at", { referencedTable: "esim_customer_orders", ascending: false })
+    .order("created_at", { referencedTable: "customer_credit_entries", ascending: false });
   if (error) throw new Error(`Could not load own eSIM customers: ${error.message}`);
   return (data ?? []).map((row) => ({
     id: row.id,
@@ -42,6 +43,9 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
     email: row.email,
     note: row.note,
     creditCents: row.credit_cents,
+    creditEntries: row.customer_credit_entries.flatMap((entry) => (isCustomerRequest(entry.request) && (entry.target === "esim" || entry.target === "number")
+      ? [{ id: entry.id, amountCents: entry.amount_cents, balanceAfterCents: entry.balance_after_cents, request: entry.request, target: entry.target, itemLabel: entry.item_label, createdAt: entry.created_at }]
+      : [])),
     createdAt: row.created_at,
     // Only whether a link exists leaves the server, never its hash.
     hasLink: row.access_token_hash !== null,
@@ -137,6 +141,16 @@ export async function clearEsimRequest(supabase: Client, id: string, target: Cus
     ? await supabase.from("customer_numbers").update(NO_REQUEST).eq("id", id)
     : await supabase.from("esim_customer_sims").update(NO_REQUEST).eq("id", id);
   return error ? failed("could not clear request", error) : { ok: true };
+}
+
+/** The owner closes an extend or cancel wish; the amount leaves the customer's credit in the same database transaction. */
+export async function settleCustomerWish(supabase: Client, input: SettleWishInput): Promise<Result> {
+  const { data, error } = await supabase.rpc("settle_customer_wish", { _target: input.target, _id: input.id, _amount_cents: input.amountCents });
+  if (error) return failed("could not settle wish", error);
+  if (data === "ok") return { ok: true };
+  if (data === "insufficient") return { ok: false, error: "Das Guthaben des Kunden reicht für diesen Betrag nicht. Bitte zuerst das Guthaben erhöhen oder einen kleineren Betrag abziehen." };
+  if (data === "no_wish") return { ok: false, error: "Dieser Wunsch ist nicht mehr offen." };
+  return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
 }
 
 /** The owner marks a customer's order for a new package or number as done; the entry is removed. */

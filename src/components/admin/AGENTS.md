@@ -1,6 +1,6 @@
 # Admin customer views
 
-- Customer credit is an admin-only absolute EUR-cent balance on the customer row, set through an authenticated admin action; never deduct it or treat it as a payment automatically. Why: this is a manual owner record, not checkout funds.
+- Customer credit is an admin-only EUR-cent balance on the customer row, set by the owner; the only automatic change is `settle_customer_wish` (via `settleCustomerWishFn`), which closes an extend/cancel wish, deducts the owner's amount and writes `customer_credit_entries` in one transaction, never below zero. The profile link never touches credit. Why: balance and history must not drift apart, and a bearer link must not spend.
 
 - Customer details stay inside `/admin`, selected by `kunde` and `ansicht` search values; reuse customer actions across the product, wishes and profile sections. Why: a detail view can be reloaded and linked without another admin layout.
 - Customer number selection uses the dashboard's live active numbers and the existing customer-entry action; copy phone, type and expiry without buying or changing a provider number. Why: allocation is an owner record, not another paid purchase.
