@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
+import { Route as EsimRouteImport } from './routes/esim'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as RegelnRouteImport } from './routes/regeln'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -39,6 +40,11 @@ const AuthRoute = AuthRouteImport.update({
 const DatenschutzRoute = DatenschutzRouteImport.update({
   id: '/datenschutz',
   path: '/datenschutz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EsimRoute = EsimRouteImport.update({
+  id: '/esim',
+  path: '/esim',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImpressumRoute = ImpressumRouteImport.update({
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
+  '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
+  '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/datenschutz': typeof DatenschutzRoute
+  '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/datenschutz'
+    | '/esim'
     | '/impressum'
     | '/regeln'
     | '/reset-password'
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/datenschutz'
+    | '/esim'
     | '/impressum'
     | '/regeln'
     | '/reset-password'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/datenschutz'
+    | '/esim'
     | '/impressum'
     | '/regeln'
     | '/reset-password'
@@ -172,6 +184,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   DatenschutzRoute: typeof DatenschutzRoute
+  EsimRoute: typeof EsimRoute
   ImpressumRoute: typeof ImpressumRoute
   RegelnRoute: typeof RegelnRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -209,6 +222,13 @@ declare module '@tanstack/react-router' {
       path: '/datenschutz'
       fullPath: '/datenschutz'
       preLoaderRoute: typeof DatenschutzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/esim': {
+      id: '/esim'
+      path: '/esim'
+      fullPath: '/esim'
+      preLoaderRoute: typeof EsimRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/impressum': {
@@ -286,6 +306,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   DatenschutzRoute: DatenschutzRoute,
+  EsimRoute: EsimRoute,
   ImpressumRoute: ImpressumRoute,
   RegelnRoute: RegelnRoute,
   ResetPasswordRoute: ResetPasswordRoute,

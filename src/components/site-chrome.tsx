@@ -5,12 +5,19 @@ import { BrandMark, BrandName } from "@/components/brand-mark";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <Link to="/" className="flex min-w-0 items-center gap-2.5">
           <BrandMark className="size-8 shrink-0" />
           <BrandName className="truncate font-display text-xl font-extrabold tracking-tight" />
         </Link>
         <nav className="flex shrink-0 items-center gap-1 text-sm font-medium">
+          <Link
+            to="/esim"
+            className="rounded-md px-3 py-2 text-ink-soft hover:bg-secondary hover:text-foreground"
+            activeProps={{ className: "bg-secondary text-foreground" }}
+          >
+            Reise-eSIM
+          </Link>
           <Link
             to="/"
             hash="angebote"
@@ -37,6 +44,9 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>smsFUX – virtuelle Nummern zum Empfangen von SMS. Kein SMS-Versand.</p>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link to="/esim" className="underline-offset-4 hover:text-foreground hover:underline">
+            Reise-eSIM
+          </Link>
           <Link to="/regeln" className="underline-offset-4 hover:text-foreground hover:underline">
             Nutzungsregeln
           </Link>
