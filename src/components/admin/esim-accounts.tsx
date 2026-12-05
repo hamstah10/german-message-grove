@@ -27,7 +27,7 @@ export function EsimAccounts() {
     </div>
     <p className="text-sm leading-relaxed text-muted-foreground">Was dein eSIM-Partner zu Kunden und eSIMs meldet. Deine eigene Kundendatenbank findest du im Menü unter „Kunden“.</p>
     {data?.ok && data.demo && <p className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm">Beispieldaten – keine echten Kunden oder Käufe. Nach Verbindung des Zugangsschlüssels werden die Daten deines Partnerkontos abgerufen.</p>}
-    <form className="space-y-3" onSubmit={(event) => {
+    <form className="space-y-3 rounded-lg border border-border bg-card p-5" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const parsed = esimLookupSchema.safeParse({ kind, value: form.get("kennung") });
@@ -50,7 +50,7 @@ export function EsimAccounts() {
     {data?.ok && <>
       <h2 className="text-xl font-semibold">Bestellungen im Partnerkonto</h2>
       {data.truncated && <p className="text-sm text-muted-foreground">Die neuesten 200 Einträge werden angezeigt. Weitere Kunden und eSIMs kannst du oben direkt abfragen.</p>}
-      {data.orders.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine eSIM-Bestellungen im Partnerkonto.</p> : <div className="stack-table-wrap">
+      {data.orders.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine eSIM-Bestellungen im Partnerkonto.</p> : <div className="stack-table-wrap rounded-lg border border-border bg-card p-4">
         <Table className="stack-table"><TableHeader><TableRow><TableHead>Kunde</TableHead><TableHead>ICCID</TableHead><TableHead>Tarif-ID</TableHead><TableHead>Einkauf</TableHead><TableHead>Erstellt</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
           <TableBody>{data.orders.map((order) => <TableRow key={order.id}>
             <TableCell data-label="Kunde">{order.user_id ?? "Ohne Kunden-ID"}</TableCell>
@@ -71,7 +71,7 @@ export function EsimAccounts() {
       {result.demo && <p className="text-sm font-semibold text-highlight">Beispiel – keine echte eSIM</p>}
       {result.kind === "customer" ? <>
         <h2 className="text-xl font-semibold">Kunde {result.customer.id}</h2>
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="grid gap-3 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-3">
           <Field label="E-Mail" value={result.customer.email} />
           <Field label="Erstellt" value={formatEsimDate(result.customer.created_at)} />
           <Field label="eSIM-Ersetzungen" value={String(result.customer.esim_change_count)} />

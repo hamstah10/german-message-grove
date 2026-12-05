@@ -115,11 +115,11 @@ function CustomerDetail({ customer, customers, orders, numbers, numbersError, vi
   const wishes = customer.orders.length + customer.esims.filter((sim) => sim.request).length + customer.numbers.filter((number) => number.request).length;
   return <div className="min-w-0 space-y-6">
     <Button variant="ghost" size="sm" asChild><Link to="/admin" search={{ bereich: "kunden" }}><ArrowLeft /> Kundenliste</Link></Button>
-    <header className="flex flex-col items-start justify-between gap-4 border-b border-border pb-6 sm:flex-row">
+    <header className="flex flex-col items-start justify-between gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row">
       <div className="flex min-w-0 flex-1 items-start gap-4"><div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">{customer.name.slice(0, 1).toUpperCase()}</div><div className="min-w-0"><p className="text-xs font-semibold uppercase text-muted-foreground">Kundendetails</p><h1 id="own-customers-heading" className="mt-1 break-words text-2xl font-bold sm:text-3xl">{customer.name}</h1><p className="mt-2 break-all text-sm text-muted-foreground">{customer.email ?? "Keine E-Mail hinterlegt"}</p><p className="mt-1 text-xs text-muted-foreground">Kunde seit {formatEsimDate(customer.createdAt)}</p></div></div>
       <Button variant="outline" size="sm" onClick={() => onRemove({ kind: "customer", id: customer.id, label: customer.name })}><Trash2 /> Kunde löschen</Button>
     </header>
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-b border-border pb-6 sm:grid-cols-4">{[{ label: "eSIMs", value: customer.esims.length }, { label: "SMS Nummern", value: customer.numbers.length }, { label: "Offene Wünsche", value: wishes }, { label: "Profilzugang", value: customer.hasLink ? "Freigegeben" : "Gesperrt" }].map((item) => <div key={item.label} className="min-w-0"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 break-words text-lg font-semibold">{item.value}</dd></div>)}</dl>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-lg border border-border bg-card p-5 sm:grid-cols-4">{[{ label: "eSIMs", value: customer.esims.length }, { label: "SMS Nummern", value: customer.numbers.length }, { label: "Offene Wünsche", value: wishes }, { label: "Profilzugang", value: customer.hasLink ? "Freigegeben" : "Gesperrt" }].map((item) => <div key={item.label} className="min-w-0"><dt className="text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 break-words text-lg font-semibold">{item.value}</dd></div>)}</dl>
     <CustomerCredit customerId={customer.id} creditCents={customer.creditCents} entries={customer.creditEntries} topups={customer.topups} />
     {customer.note && <div className="border-l-2 border-primary pl-4"><h2 className="text-xs font-semibold text-muted-foreground">Interne Notiz</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{customer.note}</p></div>}
     <nav aria-label="Kundenbereiche" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{DETAIL_VIEWS.map((item) => <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="justify-start" asChild><Link to="/admin" search={{ bereich: "kunden", kunde: customer.id, ansicht: item.key }} aria-current={active === item.key ? "page" : undefined}><item.icon className="size-4 shrink-0" />{item.label}{item.key === "wuensche" && wishes > 0 ? ` (${wishes})` : ""}</Link></Button>)}</nav>
@@ -197,7 +197,7 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
     <h4 className="mt-4 text-sm font-semibold">eSIMs ({customer.esims.length})</h4>
     {customer.esims.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine eSIM eingetragen.</p>}
     <ul className="mt-2 space-y-2">
-      {customer.esims.map((esim) => <li key={esim.id} className="rounded-lg border border-border p-3">
+      {customer.esims.map((esim) => <li key={esim.id} className="rounded-lg border border-border bg-card p-3">
         <p className="break-all font-mono text-sm">{esim.iccid}</p>
         <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">Tarif</dt><dd className="break-words">{esim.planLabel ?? "–"}</dd></div>
@@ -236,7 +236,7 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
     <h4 className="mt-5 flex items-center gap-2 text-sm font-semibold"><Phone className="size-4 text-primary" aria-hidden="true" /> SMS Nummern ({customer.numbers.length})</h4>
     {customer.numbers.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine Nummer eingetragen.</p>}
     <ul className="mt-2 space-y-2">
-      {customer.numbers.map((number) => <li key={number.id} className="rounded-lg border border-border p-3">
+      {customer.numbers.map((number) => <li key={number.id} className="rounded-lg border border-border bg-card p-3">
         <p className="break-all font-mono text-sm">{number.phoneNumber}</p>
         <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">Tarif</dt><dd className="break-words">{number.planLabel ?? "–"}</dd></div>
