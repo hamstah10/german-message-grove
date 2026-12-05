@@ -85,15 +85,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "smsFUX – SMS Nummer und eSIM" },
+      { title: "smsFUX – SMS Nummer, eSIM und Alias E-Mail" },
       {
         name: "description",
-        content: "SMS Nummern für den SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa.",
+        content: "SMS Nummern für den SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und Alias E-Mail für E-Mails auf Zeit.",
       },
-      { property: "og:title", content: "smsFUX – SMS Nummer und eSIM" },
+      { property: "og:title", content: "smsFUX – SMS Nummer, eSIM und Alias E-Mail" },
       {
         property: "og:description",
-        content: "SMS Nummern für den SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa.",
+        content: "SMS Nummern für den SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und Alias E-Mail für E-Mails auf Zeit.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

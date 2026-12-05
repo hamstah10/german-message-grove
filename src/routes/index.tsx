@@ -453,7 +453,7 @@ function LandingPage() {
               {
                 icon: Globe2,
                 title: "Passendes Angebot wählen",
-                text: "Entscheide dich für eine SMS Nummer oder eine eSIM und stelle deinen Tarif zusammen.",
+                text: "Wähle SMS Nummer, eSIM oder Alias E-Mail und stelle deinen Tarif oder deine Laufzeit zusammen.",
               },
               {
                 icon: ShieldCheck,
@@ -463,7 +463,7 @@ function LandingPage() {
               {
                 icon: Link2,
                 title: "Digital zugreifen",
-                text: "Dein privater Link führt dich zur Nummer mit Posteingang oder zu deiner eSIM mit QR-Code.",
+                text: "Über deinen privaten Link öffnest du dein SMS- oder E-Mail-Postfach oder erhältst den QR-Code deiner eSIM.",
               },
             ].map(({ icon: Icon, title: heading, text }, index) => (
               <li key={heading} className="reveal lift rounded-2xl border border-border bg-card p-6 shadow-card">
@@ -481,12 +481,12 @@ function LandingPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:items-center">
+      <section className="mx-auto max-w-6xl space-y-8 px-4 py-16 sm:px-6">
         <div className="reveal">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gut zu wissen</p>
-          <h2 className="mt-3 text-3xl font-extrabold">Zwei Produkte, zwei klare Zwecke.</h2>
+          <h2 className="mt-3 text-3xl font-extrabold">Drei Produkte, drei klare Zwecke.</h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-3">
           <div className="reveal lift rounded-xl border border-border bg-card p-5">
             <Inbox className="size-6 text-primary" aria-hidden="true" />
             <h3 className="mt-4 font-bold">SMS Nummer</h3>
@@ -499,6 +499,13 @@ function LandingPage() {
             <h3 className="mt-4 font-bold">eSIM</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               Für mobile Daten auf einem kompatiblen Gerät – nicht für den SMS-Empfang über eine virtuelle Nummer.
+            </p>
+          </div>
+          <div className="reveal lift rounded-xl border border-border bg-card p-5">
+            <MailCheck className="size-6 text-primary" aria-hidden="true" />
+            <h3 className="mt-4 font-bold">Alias E-Mail</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Eine E-Mail-Adresse für eine feste Laufzeit. Nur zum Empfangen von E-Mails, ohne Versand oder Weiterleitung an deine echte Adresse.
             </p>
           </div>
         </div>

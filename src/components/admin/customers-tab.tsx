@@ -66,7 +66,7 @@ export function CustomersTab({ selectedId, view, orders, numbers, numbersError }
   return <section className="min-w-0 space-y-4" aria-labelledby="own-customers-heading">
     {!selectedId && <><div>
       <h1 id="own-customers-heading" className="text-2xl font-bold sm:text-3xl">Kunden</h1>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Deine Kundendatenbank für eSIMs und SMS Nummern. Die Einträge liegen nur hier in deiner Verwaltung; bei deinen Anbietern wird dadurch nichts angelegt, gebucht oder gekündigt.</p>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Deine Kundendatenbank für SMS Nummern, eSIMs und Alias E-Mail. Ein Kunde wird nur hier in deiner Verwaltung angelegt; dadurch wird bei deinen Anbietern nichts angelegt, gebucht oder gekündigt.</p>
     </div>
     <form ref={form} onSubmit={submit} className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2" aria-label="Kunde anlegen">
       <div className="min-w-0 space-y-1.5"><Label htmlFor="own-customer-name">Name</Label><Input id="own-customer-name" name="name" required maxLength={120} autoComplete="off" /></div>

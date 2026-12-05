@@ -48,7 +48,7 @@ import { catalogQuery, customerProfileQuery, esimCatalogueQuery } from "@/lib/sh
 import { durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
 
 const title = "Dein Profil – smsFUX";
-const description = "Privater Zugang zu deinen eSIMs und SMS Nummern bei smsFUX.";
+const description = "Privater Zugang zu deinen SMS Nummern, eSIMs und Alias-E-Mail-Postfächern bei smsFUX.";
 
 export const Route = createFileRoute("/k/$token")({
   loader: async ({ context, params }) => {

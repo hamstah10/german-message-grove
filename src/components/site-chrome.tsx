@@ -71,7 +71,7 @@ export function SiteFooter() {
             <BrandLogo className="h-7 w-auto text-primary-foreground" />
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
-            Virtuelle Nummern zum Empfangen von SMS, eSIMs für mobiles Internet und E-Mail-Adressen auf Zeit. Kein SMS-Versand.
+            SMS Nummer für eingehende SMS, eSIM für mobiles Internet und Alias E-Mail für E-Mails auf Zeit. SMS Nummer und Alias E-Mail sind nur zum Empfangen gedacht.
           </p>
         </div>
 
