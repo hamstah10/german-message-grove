@@ -113,6 +113,13 @@
       "when": 1796462518659,
       "tag": "0015_remember_checked_paysafe_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796465590219,
+      "tag": "0016_link_customers_to_installfux",
+      "breakpoints": true
     }
   ]
 }

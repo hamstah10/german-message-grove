@@ -99,3 +99,48 @@ export function customerMatches(customer: InstallfuxCustomer, query: string): bo
   ];
   return haystack.some((value) => value.toLowerCase().replace(/\s+/g, "").includes(needle));
 }
+
+export const CUSTOMER_ID_PATTERN = /^c\d{6,20}$/;
+
+/** Linking a shop customer to the same customer in installFUX; null removes the link. */
+export const installfuxLinkSchema = z.object({
+  customerId: z.string().uuid(),
+  installfuxId: z.string().regex(CUSTOMER_ID_PATTERN).nullable(),
+});
+export type InstallfuxLinkInput = z.infer<typeof installfuxLinkSchema>;
+
+export interface ShopCustomerRef { id: string; name: string; email: string | null; installfuxId: string | null }
+export interface InstallfuxSyncPlan {
+  link: { shopId: string; installfuxId: string }[];
+  create: { installfuxId: string; name: string; email: string | null }[];
+  /** Names that match several shop customers, or have no name; left for the owner to link by hand. */
+  unclear: string[];
+}
+
+const norm = (value: string | null) => (value ?? "").trim().toLowerCase();
+export const installfuxName = (customer: InstallfuxCustomer) => customer.name.trim() || customer.company.trim();
+
+/**
+ * Which installFUX customers become linked to which shop customers: an existing link is kept, one unlinked shop
+ * customer with the same name or e-mail is linked, none creates a new shop customer, several are left unclear.
+ */
+export function planInstallfuxSync(shop: ShopCustomerRef[], remote: InstallfuxCustomer[]): InstallfuxSyncPlan {
+  const plan: InstallfuxSyncPlan = { link: [], create: [], unclear: [] };
+  const linked = new Set(shop.flatMap((customer) => (customer.installfuxId ? [customer.installfuxId] : [])));
+  const taken = new Set<string>();
+  for (const customer of remote) {
+    if (linked.has(customer.id) || !CUSTOMER_ID_PATTERN.test(customer.id)) continue;
+    const name = installfuxName(customer);
+    if (!name) { plan.unclear.push(customer.phone || customer.id); continue; }
+    const email = norm(customer.email);
+    const matches = shop.filter(
+      (entry) => !entry.installfuxId && !taken.has(entry.id)
+        && (norm(entry.name) === norm(name) || (email !== "" && norm(entry.email) === email)),
+    );
+    const match = matches[0];
+    if (matches.length > 1) plan.unclear.push(name);
+    else if (match) { taken.add(match.id); plan.link.push({ shopId: match.id, installfuxId: customer.id }); }
+    else plan.create.push({ installfuxId: customer.id, name: name.slice(0, 120), email: z.string().email().max(254).safeParse(customer.email).success ? customer.email : null });
+  }
+  return plan;
+}

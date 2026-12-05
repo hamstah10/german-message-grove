@@ -1,7 +1,13 @@
 // installFUX API (the owner's Mac system) through the Lovable connector gateway. Server only.
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/integrations/supabase/types";
+
 import {
   customersResponseSchema,
+  planInstallfuxSync,
+  type InstallfuxLinkInput,
   topupBody,
   topupOutcomeUnknown,
   type InstallfuxCustomer,
@@ -89,4 +95,61 @@ export async function topupInstallfuxSim(
     }
     return { ok: false, error: problem(error) };
   }
+}
+
+type Client = SupabaseClient<Database>;
+
+/** Sets or removes the link between a shop customer and an installFUX customer; one installFUX customer links once. */
+export async function setInstallfuxLink(
+  supabase: Client,
+  input: InstallfuxLinkInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data, error } = await supabase
+    .from("esim_customers")
+    .update({ installfux_id: input.installfuxId })
+    .eq("id", input.customerId)
+    .select("id");
+  if (error?.code === "23505") return { ok: false, error: "Dieser installFUX-Kunde ist schon mit einem anderen Kunden verknüpft." };
+  if (error) {
+    console.error("[installfux] could not set link", error.message);
+    return { ok: false, error: "Die Verknüpfung konnte nicht gespeichert werden." };
+  }
+  return data.length ? { ok: true } : { ok: false, error: "Kunde nicht gefunden." };
+}
+
+/** Links every installFUX customer to its shop customer and creates the shop customers that are missing. */
+export async function syncInstallfuxCustomers(
+  supabase: Client,
+): Promise<{ ok: true; linked: number; created: number; unclear: string[] } | { ok: false; error: string }> {
+  const remote = await listInstallfuxCustomers();
+  if (remote.error !== null) return { ok: false, error: remote.error };
+  const { data, error } = await supabase.from("esim_customers").select("id, name, email, installfux_id");
+  if (error) {
+    console.error("[installfux] could not read customers", error.message);
+    return { ok: false, error: "Die Kunden konnten nicht gelesen werden." };
+  }
+  const plan = planInstallfuxSync(
+    data.map((row) => ({ id: row.id, name: row.name, email: row.email, installfuxId: row.installfux_id })),
+    remote.customers,
+  );
+  let linked = 0;
+  let created = 0;
+  for (const entry of plan.link) {
+    // Only an unlinked row is claimed, so a link set meanwhile is never overwritten.
+    const result = await supabase
+      .from("esim_customers")
+      .update({ installfux_id: entry.installfuxId })
+      .eq("id", entry.shopId)
+      .is("installfux_id", null)
+      .select("id");
+    if (result.data?.length) linked += 1;
+  }
+  for (const entry of plan.create) {
+    const result = await supabase
+      .from("esim_customers")
+      .insert({ name: entry.name, email: entry.email, installfux_id: entry.installfuxId });
+    if (!result.error) created += 1;
+    else console.error("[installfux] could not create customer", result.error.message);
+  }
+  return { ok: true, linked, created, unclear: plan.unclear };
 }

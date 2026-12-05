@@ -61,7 +61,7 @@ export async function deleteTopupIncome(supabase: Client, id: string): Promise<R
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, created_at)")
+    .select("id, name, email, note, credit_cents, installfux_id, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })
@@ -76,6 +76,7 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
     email: row.email,
     note: row.note,
     creditCents: row.credit_cents,
+    installfuxId: row.installfux_id,
     creditEntries: row.customer_credit_entries.flatMap((entry) => (isCustomerRequest(entry.request) && (entry.target === "esim" || entry.target === "number")
       ? [{ id: entry.id, amountCents: entry.amount_cents, balanceAfterCents: entry.balance_after_cents, request: entry.request, target: entry.target, itemLabel: entry.item_label, createdAt: entry.created_at }]
       : [])),

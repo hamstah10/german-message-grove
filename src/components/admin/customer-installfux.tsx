@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, RefreshCw, Search, Smartphone } from "lucide-react";
+import { Link2, Loader2, RefreshCw, Smartphone, Unlink } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,16 +15,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { OwnCustomer } from "@/lib/esim-account";
 import { parseCustomerCredit } from "@/lib/customer-credit";
 import { formatDateTime } from "@/lib/format";
 import {
-  customerMatches,
+  installfuxName,
   TOPUP_MAX_MONTHS,
   type InstallfuxCustomer,
   type InstallfuxSim,
   type InstallfuxTopupInput,
 } from "@/lib/installfux";
-import { getInstallfuxCustomersFn, topupInstallfuxSimFn } from "@/lib/installfux.functions";
+import {
+  getInstallfuxCustomersFn,
+  setInstallfuxLinkFn,
+  syncInstallfuxCustomersFn,
+  topupInstallfuxSimFn,
+} from "@/lib/installfux.functions";
 import { formatMoney } from "@/lib/sms-rules";
 
 import { useAdminAction } from "./use-admin-action";
@@ -33,103 +40,124 @@ type TopupTarget = { sim: InstallfuxSim; customer: string; device: string };
 const simTitle = (sim: InstallfuxSim) =>
   [sim.carrier || (sim.esim ? "eSIM" : "SIM"), sim.plan].filter(Boolean).join(" · ");
 
-/** Customers, phones, SIMs and numbers from the owner's installFUX, read live; top-ups are booked there. */
-export function InstallfuxTab() {
+/** A shop customer's phones, SIMs and numbers from the same customer in installFUX, read live; top-ups are booked there. */
+export function CustomerInstallfux({ customer, customers }: { customer: OwnCustomer; customers: OwnCustomer[] }) {
   const load = useServerFn(getInstallfuxCustomersFn);
-  const query = useQuery({ queryKey: ["admin", "installfux"], queryFn: () => load() });
-  const [filter, setFilter] = useState("");
+  const linkFn = useServerFn(setInstallfuxLinkFn);
+  const query = useQuery({ queryKey: ["admin", "installfux"], queryFn: () => load(), refetchOnWindowFocus: false });
   const [target, setTarget] = useState<TopupTarget | null>(null);
+  const link = useAdminAction((installfuxId: string | null) => linkFn({ data: { customerId: customer.id, installfuxId } }), {
+    success: "Verknüpfung gespeichert.",
+  });
 
-  const customers = (query.data?.customers ?? []).filter((customer) => customerMatches(customer, filter));
-  const problem = query.isError
-    ? "Die Daten konnten nicht geladen werden. Bitte versuche es erneut."
-    : (query.data?.error ?? null);
+  const remote = query.data?.customers ?? [];
+  const linked = remote.find((entry) => entry.id === customer.installfuxId);
+  const takenIds = new Set(customers.flatMap((entry) => (entry.installfuxId ? [entry.installfuxId] : [])));
+  const free = remote.filter((entry) => !takenIds.has(entry.id));
+  const problem = query.isError ? "Die Daten konnten nicht geladen werden. Bitte versuche es erneut." : (query.data?.error ?? null);
+
+  function handleLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const id = String(new FormData(event.currentTarget).get("installfuxId") ?? "");
+    if (id) link.mutate(id);
+  }
 
   return (
-    <div className="space-y-5">
+    <section className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6" aria-labelledby="installfux-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold sm:text-3xl">installFUX</h1>
-        <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>
-          {query.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />} Aktualisieren
-        </Button>
+        <div className="min-w-0">
+          <h2 id="installfux-heading" className="text-lg font-semibold">Geräte & SIMs</h2>
+          <p className="text-xs text-muted-foreground">Live aus installFUX auf deinem Mac, im Shop wird davon nichts gespeichert.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>
+            {query.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />} Aktualisieren
+          </Button>
+          {customer.installfuxId && (
+            <Button variant="ghost" size="sm" onClick={() => link.mutate(null)} disabled={link.isPending}>
+              <Unlink /> Verknüpfung lösen
+            </Button>
+          )}
+        </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-4">
-        <Label htmlFor="installfux-filter" className="sr-only">
-          Kunden suchen
-        </Label>
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="installfux-filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="Name, Firma, E-Mail oder Nummer"
-            className="pl-9"
-          />
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Live aus installFUX auf deinem Mac gelesen, im Shop wird davon nichts gespeichert.
-        </p>
-      </div>
+      {query.isLoading && <Loader2 className="size-5 animate-spin text-ink-soft" />}
+      {problem && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{problem}</p>}
 
-      {query.isLoading && (
-        <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-ink-soft" />
-        </div>
+      {query.data && !problem && customer.installfuxId && !linked && (
+        <p role="status" className="text-sm text-ink-soft">Der verknüpfte Kunde wurde in installFUX nicht mehr gefunden.</p>
       )}
-      {problem && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">
-          {problem}
-        </p>
-      )}
-      {query.data && !problem && customers.length === 0 && (
-        <p className="rounded-lg border border-border bg-card p-6 text-sm text-ink-soft">
-          {filter ? "Kein Kunde passt zur Suche." : "In installFUX sind noch keine Kunden angelegt."}
-        </p>
-      )}
+      {linked && <Devices customer={linked} onTopup={setTarget} />}
 
-      {customers.map((customer) => (
-        <CustomerCard key={customer.id} customer={customer} onTopup={setTarget} />
-      ))}
+      {query.data && !problem && !customer.installfuxId && (
+        free.length === 0 ? (
+          <p className="text-sm text-ink-soft">Noch nicht verknüpft, und in installFUX gibt es keinen freien Kunden dafür.</p>
+        ) : (
+          <form onSubmit={handleLink} className="space-y-2">
+            <Label htmlFor="installfux-pick">Mit diesem Kunden in installFUX verknüpfen</Label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select id="installfux-pick" name="installfuxId" required defaultValue="" className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm">
+                <option value="" disabled>Bitte wählen …</option>
+                {free.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {[installfuxName(entry) || "Ohne Namen", entry.phone].filter(Boolean).join(" · ")}
+                  </option>
+                ))}
+              </select>
+              <Button type="submit" disabled={link.isPending}><Link2 /> Verknüpfen</Button>
+            </div>
+          </form>
+        )
+      )}
 
       <Dialog open={target !== null} onOpenChange={(open) => !open && setTarget(null)}>
         <DialogContent>
           {target && <TopupForm key={target.sim.id} target={target} onClose={() => setTarget(null)} />}
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }
 
-function CustomerCard({
+/** Links all installFUX customers to the shop's customers and adds the ones the shop does not have yet. */
+export function InstallfuxSyncButton() {
+  const syncFn = useServerFn(syncInstallfuxCustomersFn);
+  const queryClient = useQueryClient();
+  const sync = useMutation({
+    mutationFn: () => syncFn(),
+    onSuccess: (result) => {
+      if (!result.ok) return void toast.error(result.error);
+      const parts = [`${result.linked} verknüpft`, `${result.created} neu angelegt`];
+      if (result.unclear.length) parts.push(`nicht eindeutig: ${result.unclear.join(", ")}`);
+      toast.success(`Abgleich mit installFUX: ${parts.join(", ")}.`);
+    },
+    onError: () => toast.error("Der Abgleich ist fehlgeschlagen. Bitte versuche es erneut."),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
+  });
+  return (
+    <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending}>
+      {sync.isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />} Mit installFUX abgleichen
+    </Button>
+  );
+}
+
+function Devices({
   customer,
   onTopup,
 }: {
   customer: InstallfuxCustomer;
   onTopup: (target: TopupTarget) => void;
 }) {
-  const name = customer.name || customer.company || "Ohne Namen";
+  const name = installfuxName(customer) || "Ohne Namen";
   return (
-    <section className="rounded-lg border border-border bg-card p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{name}</h2>
-          <p className="text-sm break-words text-ink-soft">
-            {[customer.name ? customer.company : "", customer.phone, customer.email].filter(Boolean).join(" · ") ||
-              "Keine Kontaktdaten"}
-          </p>
-        </div>
-        {customer.openAmount > 0 && (
-          <span className="shrink-0 rounded-md bg-destructive/10 px-2.5 py-1 text-sm font-medium text-destructive">
-            Offen: {formatMoney(Math.round(customer.openAmount * 100), "EUR")}
-          </span>
-        )}
-      </div>
-
-      {customer.devices.length === 0 && <p className="mt-4 text-sm text-ink-soft">Keine Geräte hinterlegt.</p>}
-
-      <div className="mt-4 space-y-4">
+    <div className="space-y-4">
+      {customer.openAmount > 0 && (
+        <p className="text-sm font-medium text-destructive">
+          Offen in installFUX: {formatMoney(Math.round(customer.openAmount * 100), "EUR")}
+        </p>
+      )}
+      {customer.devices.length === 0 && <p className="text-sm text-ink-soft">Keine Geräte hinterlegt.</p>}
+      <div className="space-y-4">
         {customer.devices.map((device) => (
           <div key={device.id} className="rounded-md border border-border p-3 sm:p-4">
             <div className="flex items-center gap-2">
@@ -196,7 +224,7 @@ function CustomerCard({
           </div>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { customerMatches, customersResponseSchema, installfuxTopupSchema, topupBody, topupOutcomeUnknown } from "@/lib/installfux";
+import { customerMatches, customersResponseSchema, installfuxLinkSchema, installfuxTopupSchema, planInstallfuxSync, topupBody, topupOutcomeUnknown } from "@/lib/installfux";
 
 const base = { simId: "s1796464340818", amountCents: 1500, paid: true };
 
@@ -43,5 +43,31 @@ describe("reading installFUX customers", () => {
     expect(customerMatches(customer, "+44 7000")).toBe(true);
     expect(customerMatches(customer, "")).toBe(true);
     expect(customerMatches(customer, "nobody")).toBe(false);
+  });
+});
+
+describe("linking installFUX customers to shop customers", () => {
+  const remote = (id: string, name: string, email = "") => customersResponseSchema.parse({ customers: [{ id, name, email }] }).customers[0]!;
+  const shop = (id: string, name: string, installfuxId: string | null = null, email: string | null = null) => ({ id, name, email, installfuxId });
+  it("links the one shop customer with the same name and creates the missing one", () => {
+    const plan = planInstallfuxSync([shop("a", " mr.delivery ")], [remote("c1000001", "Mr.Delivery"), remote("c1000002", "Erika", "erika@example.com")]);
+    expect(plan.link).toEqual([{ shopId: "a", installfuxId: "c1000001" }]);
+    expect(plan.create).toEqual([{ installfuxId: "c1000002", name: "Erika", email: "erika@example.com" }]);
+  });
+  it("keeps existing links and never links one shop customer twice", () => {
+    expect(planInstallfuxSync([shop("a", "Erika", "c1000001")], [remote("c1000001", "Other")])).toEqual({ link: [], create: [], unclear: [] });
+    const plan = planInstallfuxSync([shop("a", "Erika")], [remote("c1000001", "Erika"), remote("c1000002", "Erika")]);
+    expect(plan.link).toEqual([{ shopId: "a", installfuxId: "c1000001" }]);
+    expect(plan.create.map((entry) => entry.installfuxId)).toEqual(["c1000002"]);
+  });
+  it("leaves a name that fits several shop customers to the owner", () => {
+    const plan = planInstallfuxSync([shop("a", "Erika"), shop("b", "erika")], [remote("c1000001", "Erika")]);
+    expect(plan).toEqual({ link: [], create: [], unclear: ["Erika"] });
+  });
+  it("accepts only installFUX customer ids for a link", () => {
+    const customerId = "3f0c2a1e-5b7d-4c8e-9a10-1b2c3d4e5f60";
+    expect(installfuxLinkSchema.safeParse({ customerId, installfuxId: "c1796338604515" }).success).toBe(true);
+    expect(installfuxLinkSchema.safeParse({ customerId, installfuxId: null }).success).toBe(true);
+    expect(installfuxLinkSchema.safeParse({ customerId, installfuxId: "s1796338604515" }).success).toBe(false);
   });
 });

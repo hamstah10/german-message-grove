@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Link2, Phone, Plus, Search, Trash2, UserPlus, Receipt, Smartphone, MessageSquareText } from "lucide-react";
+import { ArrowLeft, Check, Link2, Phone, Plus, Search, Trash2, UserPlus, Receipt, Smartphone, MessageSquareText, MonitorSmartphone } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { CustomerDataTable } from "@/components/admin/customer-data-table";
 import { CustomerBookings } from "@/components/admin/customer-bookings";
 import { CustomerNumberForm } from "@/components/admin/customer-number-form";
+import { CustomerInstallfux, InstallfuxSyncButton } from "@/components/admin/customer-installfux";
 import { CustomerCredit } from "@/components/admin/customer-credit";
 import { WishDoneDialog, type OpenWish } from "@/components/admin/wish-done-dialog";
 import type { AdminNumber, AdminOrder } from "@/lib/admin.server";
@@ -71,7 +72,7 @@ export function CustomersTab({ selectedId, view, orders, numbers, numbersError }
       <div className="min-w-0 space-y-1.5"><Label htmlFor="own-customer-name">Name</Label><Input id="own-customer-name" name="name" required maxLength={120} autoComplete="off" /></div>
       <div className="min-w-0 space-y-1.5"><Label htmlFor="own-customer-email">E-Mail (optional)</Label><Input id="own-customer-email" name="email" type="email" maxLength={254} autoComplete="off" /></div>
       <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor="own-customer-note">Notiz (optional)</Label><Input id="own-customer-note" name="note" maxLength={2000} autoComplete="off" /></div>
-      <div className="sm:col-span-2"><Button type="submit" disabled={create.isPending}><UserPlus /> Kunde anlegen</Button></div>
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" disabled={create.isPending}><UserPlus /> Kunde anlegen</Button><InstallfuxSyncButton /></div>
     </form>
 
     {openWishes > 0 && <p role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm font-medium">{openWishes === 1 ? "1 offener Kundenwunsch" : `${openWishes} offene Kundenwünsche`} – siehe unten beim jeweiligen Kunden.</p>}
@@ -106,6 +107,7 @@ const DETAIL_VIEWS = [
   { key: "buchungen", label: "Buchungen", icon: Receipt },
   { key: "esims", label: "eSIMs", icon: Smartphone },
   { key: "nummern", label: "SMS Nummern", icon: Phone },
+  { key: "geraete", label: "Geräte & SIMs", icon: MonitorSmartphone },
   { key: "wuensche", label: "Wünsche", icon: MessageSquareText },
   { key: "zugang", label: "Profilzugang", icon: Link2 },
 ] as const;
@@ -123,6 +125,7 @@ function CustomerDetail({ customer, customers, orders, numbers, numbersError, vi
     <CustomerCredit customerId={customer.id} creditCents={customer.creditCents} entries={customer.creditEntries} topups={customer.topups} income={customer.topupIncome} />
     {customer.note && <div className="border-l-2 border-primary pl-4"><h2 className="text-xs font-semibold text-muted-foreground">Interne Notiz</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{customer.note}</p></div>}
     <nav aria-label="Kundenbereiche" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{DETAIL_VIEWS.map((item) => <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="justify-start" asChild><Link to="/admin" search={{ bereich: "kunden", kunde: customer.id, ansicht: item.key }} aria-current={active === item.key ? "page" : undefined}><item.icon className="size-4 shrink-0" />{item.label}{item.key === "wuensche" && wishes > 0 ? ` (${wishes})` : ""}</Link></Button>)}</nav>
+    {active === "geraete" && <CustomerInstallfux customer={customer} customers={customers} />}
     {active === "buchungen" && <CustomerBookings customer={customer} customers={customers} orders={orders} />}
     <CustomerCard customer={customer} numbers={numbers} numbersError={numbersError} view={active} onRemove={onRemove} />
   </div>;

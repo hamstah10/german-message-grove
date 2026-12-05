@@ -50,6 +50,7 @@
 - [x] Paysafe-Aufladungen nach dem Einlösen als Einnahme buchen; Dashboard zeigt die Summe
 
 ## installFUX-Anbindung
-- [x] Kunden, Geräte, SIMs und Nummern aus installFUX im Admin anzeigen
-- [x] Aufladung einer SIM im Admin in installFUX buchen (von Hand, mit Bestätigung)
+- [x] Shop-Kunden mit denselben Kunden in installFUX verknüpfen (Abgleich-Knopf, „Mr.Delivery“ ist verknüpft)
+- [x] Geräte, SIMs und Nummern aus installFUX beim Kunden anzeigen („Geräte & SIMs“)
+- [x] Aufladung einer SIM beim Kunden in installFUX buchen (von Hand, mit Bestätigung)
 - [ ] Erste echte Aufladung buchen und in installFUX prüfen (macht der Betreiber, ändert echte Daten)

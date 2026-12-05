@@ -146,7 +146,7 @@ export interface CustomerTopup { id: string; code: string; amountCents: number; 
 export interface ProfileTopup { id: string; codeEnd: string; amountCents: number; createdAt: string }
 /** A top-up the owner redeemed and booked as income. Only the last four digits of the code are kept. */
 export interface TopupIncome { id: string; customerId: string | null; customerName: string; amountCents: number; statedCents: number; codeEnd: string; bookedAt: string }
-export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; creditCents: number; creditEntries: CreditEntry[]; topups: CustomerTopup[]; topupIncome: TopupIncome[]; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[]; numbers: OwnNumber[]; orders: CustomerOrder[] }
+export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; creditCents: number; /** ID of the same customer in installFUX, when linked. */ installfuxId: string | null; creditEntries: CreditEntry[]; topups: CustomerTopup[]; topupIncome: TopupIncome[]; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[]; numbers: OwnNumber[]; orders: CustomerOrder[] }
 
 /** The customer's own view behind their link: no e-mail and none of the owner's notes. */
 export interface ProfileEsim {

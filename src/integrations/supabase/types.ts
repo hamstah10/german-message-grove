@@ -303,6 +303,7 @@ export type Database = {
           credit_cents: number
           email: string | null
           id: string
+          installfux_id: string | null
           name: string
           note: string | null
           updated_at: string
@@ -315,6 +316,7 @@ export type Database = {
           credit_cents?: number
           email?: string | null
           id?: string
+          installfux_id?: string | null
           name: string
           note?: string | null
           updated_at?: string
@@ -326,6 +328,7 @@ export type Database = {
           credit_cents?: number
           email?: string | null
           id?: string
+          installfux_id?: string | null
           name?: string
           note?: string | null
           updated_at?: string
