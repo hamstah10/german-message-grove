@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { esimInfoSchema, esimLookupSchema, ownCustomerSchema, ownEsimSchema } from "@/lib/esim-account";
+import { canRequestEsimChange, customerRequestSchema, esimInfoSchema, esimLookupSchema, ownCustomerSchema, ownEsimSchema } from "@/lib/esim-account";
 import { listEsimOrders, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -11,6 +11,14 @@ describe("owner-recorded customers and eSIMs", () => {
     expect(ownCustomerSchema.safeParse({ name: "   ", email: "", note: "" }).success).toBe(false);
     expect(ownCustomerSchema.safeParse({ name: "Max", email: "max-at-example", note: "" }).success).toBe(false);
     expect(ownCustomerSchema.parse({ name: "Max", email: " max@example.com ", note: "" }).email).toBe("max@example.com");
+  });
+  it("a customer may ask to extend or cancel, and only once per eSIM until it is done", () => {
+    const wish = { token: "t".repeat(43), simId: customerId };
+    expect(customerRequestSchema.safeParse({ ...wish, request: "extend" }).success).toBe(true);
+    expect(customerRequestSchema.safeParse({ ...wish, request: "cancel" }).success).toBe(true);
+    expect(customerRequestSchema.safeParse({ ...wish, request: "delete" }).success).toBe(false);
+    expect(canRequestEsimChange(null)).toBe(true);
+    expect(canRequestEsimChange("extend")).toBe(false);
   });
   it("a checked entry passes the same check again on the server", () => {
     const customer = ownCustomerSchema.parse({ name: "Max", email: "", note: "" });

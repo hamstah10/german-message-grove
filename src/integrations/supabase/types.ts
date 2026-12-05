@@ -37,6 +37,8 @@ export type Database = {
         Row: {
           created_at: string
           customer_id: string
+          customer_request: string | null
+          customer_requested_at: string | null
           iccid: string
           id: string
           note: string | null
@@ -47,6 +49,8 @@ export type Database = {
         Insert: {
           created_at?: string
           customer_id: string
+          customer_request?: string | null
+          customer_requested_at?: string | null
           iccid: string
           id?: string
           note?: string | null
@@ -56,6 +60,8 @@ export type Database = {
         Update: {
           created_at?: string
           customer_id?: string
+          customer_request?: string | null
+          customer_requested_at?: string | null
           iccid?: string
           id?: string
           note?: string | null
@@ -74,6 +80,8 @@ export type Database = {
       }
       esim_customers: {
         Row: {
+          access_created_at: string | null
+          access_token_hash: string | null
           created_at: string
           email: string | null
           id: string
@@ -83,6 +91,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          access_created_at?: string | null
+          access_token_hash?: string | null
           created_at?: string
           email?: string | null
           id?: string
@@ -91,6 +101,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          access_created_at?: string | null
+          access_token_hash?: string | null
           created_at?: string
           email?: string | null
           id?: string

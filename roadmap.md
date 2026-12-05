@@ -33,4 +33,4 @@
 - [x] Neues Logo im Shop (Kopfzeile, Fußzeile, Admin) einsetzen
 - [x] Logo-Farbe an das Bordeaux des Shops anpassen
 - [x] Admin „Kunden & eSIMs“: Kunden selbst anlegen und eSIMs von Hand eintragen
-- [ ] Zugangslink je Kunde erzeugen; Kundenprofil mit Verlängern und Kündigen
+- [x] Zugangslink je Kunde erzeugen; Kundenprofil mit Verlängern und Kündigen (als Wunsch an den Betreiber)

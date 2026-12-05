@@ -23,6 +23,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as BeraterSmsNummerRouteImport } from './routes/berater_.sms-nummer'
 import { Route as ETokenRouteImport } from './routes/e.$token'
 import { Route as EsimKaufenRouteImport } from './routes/esim_.kaufen'
+import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as KaufenOfferIdRouteImport } from './routes/kaufen.$offerId'
 import { Route as NTokenRouteImport } from './routes/n.$token'
 import { Route as ApiPublicPaymentsRampexRouteImport } from './routes/api/public/payments/rampex'
@@ -97,6 +98,11 @@ const EsimKaufenRoute = EsimKaufenRouteImport.update({
   path: '/esim/kaufen',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KTokenRoute = KTokenRouteImport.update({
+  id: '/k/$token',
+  path: '/k/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KaufenOfferIdRoute = KaufenOfferIdRouteImport.update({
   id: '/kaufen/$offerId',
   path: '/kaufen/$offerId',
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/berater/sms-nummer': typeof BeraterSmsNummerRoute
   '/e/$token': typeof ETokenRoute
   '/esim/kaufen': typeof EsimKaufenRoute
+  '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/berater/sms-nummer': typeof BeraterSmsNummerRoute
   '/e/$token': typeof ETokenRoute
   '/esim/kaufen': typeof EsimKaufenRoute
+  '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/berater_/sms-nummer': typeof BeraterSmsNummerRoute
   '/e/$token': typeof ETokenRoute
   '/esim_/kaufen': typeof EsimKaufenRoute
+  '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/berater/sms-nummer'
     | '/e/$token'
     | '/esim/kaufen'
+    | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
     | '/api/public/payments/rampex'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/berater/sms-nummer'
     | '/e/$token'
     | '/esim/kaufen'
+    | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
     | '/api/public/payments/rampex'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/berater_/sms-nummer'
     | '/e/$token'
     | '/esim_/kaufen'
+    | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
     | '/api/public/payments/rampex'
@@ -253,6 +265,7 @@ export interface RootRouteChildren {
   BeraterSmsNummerRoute: typeof BeraterSmsNummerRoute
   ETokenRoute: typeof ETokenRoute
   EsimKaufenRoute: typeof EsimKaufenRoute
+  KTokenRoute: typeof KTokenRoute
   KaufenOfferIdRoute: typeof KaufenOfferIdRoute
   NTokenRoute: typeof NTokenRoute
   ApiPublicPaymentsRampexRoute: typeof ApiPublicPaymentsRampexRoute
@@ -359,6 +372,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EsimKaufenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/k/$token': {
+      id: '/k/$token'
+      path: '/k/$token'
+      fullPath: '/k/$token'
+      preLoaderRoute: typeof KTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/kaufen/$offerId': {
       id: '/kaufen/$offerId'
       path: '/kaufen/$offerId'
@@ -415,6 +435,7 @@ const rootRouteChildren: RootRouteChildren = {
   BeraterSmsNummerRoute: BeraterSmsNummerRoute,
   ETokenRoute: ETokenRoute,
   EsimKaufenRoute: EsimKaufenRoute,
+  KTokenRoute: KTokenRoute,
   KaufenOfferIdRoute: KaufenOfferIdRoute,
   NTokenRoute: NTokenRoute,
   ApiPublicPaymentsRampexRoute: ApiPublicPaymentsRampexRoute,

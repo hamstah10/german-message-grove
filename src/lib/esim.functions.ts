@@ -6,8 +6,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
 import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
-import { esimLookupSchema, esimQuestionSchema, ownCustomerSchema, ownEsimSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
-import { addOwnEsim, createOwnCustomer, deleteOwnCustomer, loadOwnCustomers, removeOwnEsim } from "@/lib/esim-customers.server";
+import { customerRequestSchema, esimLookupSchema, esimQuestionSchema, ownCustomerSchema, ownEsimSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
+import { addOwnEsim, clearEsimRequest, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, removeOwnEsim, requestEsimChange, revokeCustomerLink, withdrawEsimRequest } from "@/lib/esim-customers.server";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
@@ -113,6 +113,48 @@ export const removeOwnEsimFn = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     return removeOwnEsim(context.supabase, data.id);
   });
+
+export const createOwnCustomerLinkFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    setResponseHeader("Cache-Control", "no-store");
+    return createCustomerLink(context.supabase, data.id);
+  });
+
+export const revokeOwnCustomerLinkFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return revokeCustomerLink(context.supabase, data.id);
+  });
+
+export const clearOwnEsimRequestFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return clearEsimRequest(context.supabase, data.id);
+  });
+
+/** Public by token: the customer's profile. */
+export const getCustomerProfile = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ token: z.string().min(1).max(100) }).parse(data))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    return fetchCustomerProfile(data.token);
+  });
+
+/** Public by token: records a wish for one of the customer's own eSIMs. */
+export const requestCustomerEsimChangeFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => customerRequestSchema.parse(data))
+  .handler(async ({ data }) => requestEsimChange(data.token, data.simId, data.request));
+
+export const withdrawCustomerEsimRequestFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => customerRequestSchema.omit({ request: true }).parse(data))
+  .handler(async ({ data }) => withdrawEsimRequest(data.token, data.simId));
 
 export const getAdminEsimOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

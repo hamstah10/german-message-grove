@@ -57,6 +57,13 @@
       "when": 1796453990134,
       "tag": "0007_esim_own_customers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796454283136,
+      "tag": "0008_esim_customer_profile_links",
+      "breakpoints": true
     }
   ]
 }

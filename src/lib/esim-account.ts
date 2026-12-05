@@ -68,8 +68,28 @@ export const ownEsimSchema = z.object({
 
 export type OwnCustomerInput = z.infer<typeof ownCustomerSchema>;
 export type OwnEsimInput = z.infer<typeof ownEsimSchema>;
-export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string }
-export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; createdAt: string; esims: OwnEsim[] }
+// What a customer may ask for in their profile. A wish is only recorded for the owner; nothing is booked or cancelled by it.
+export const CUSTOMER_REQUESTS = ["extend", "cancel"] as const;
+export type CustomerRequest = (typeof CUSTOMER_REQUESTS)[number];
+export const customerRequestSchema = z.object({ token: z.string().min(1).max(100), simId: z.string().uuid(), request: z.enum(CUSTOMER_REQUESTS) });
+export const isCustomerRequest = (value: string | null): value is CustomerRequest => CUSTOMER_REQUESTS.some((entry) => entry === value);
+export const customerRequestLabel = (request: CustomerRequest): string => (request === "extend" ? "Verlängerung" : "Kündigung");
+/** One open wish per eSIM: a second one waits until the first is done or withdrawn. */
+export const canRequestEsimChange = (open: string | null): boolean => open === null;
+/** Shape of a private-link token (32 random bytes, base64url). */
+export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
+export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[] }
+
+/** The customer's own view behind their link: no e-mail and none of the owner's notes. */
+export interface ProfileEsim {
+  id: string; iccid: string; planLabel: string | null; validUntil: string | null;
+  request: CustomerRequest | null; requestedAt: string | null;
+  /** Live figures from the partner; null when they are not available. */
+  live: { status: string | null; expiresAt: string | null; packageMb: number | null; usedMb: number | null; leftMb: number | null } | null;
+}
+export type CustomerProfile = { state: "not_found" } | { state: "ready"; name: string; esims: ProfileEsim[] };
 
 export type EsimInfo = z.infer<typeof esimInfoSchema>;
 export type EsimCustomer = z.infer<typeof esimCustomerSchema>;

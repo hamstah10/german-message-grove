@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search, Trash2, UserPlus } from "lucide-react";
+import { Check, Link2, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -14,11 +14,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/copy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAdminAction } from "@/components/admin/use-admin-action";
-import { formatEsimDate, ownCustomerSchema, ownEsimSchema, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput } from "@/lib/esim-account";
-import { addOwnEsimFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn } from "@/lib/esim.functions";
+import { customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput } from "@/lib/esim-account";
+import { addOwnEsimFn, clearOwnEsimRequestFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
 
 type Removal = { kind: "customer" | "esim"; id: string; label: string };
 
@@ -38,6 +39,8 @@ export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid
     (target: Removal) => (target.kind === "customer" ? deleteFn : removeFn)({ data: { id: target.id } }),
     { success: "Eintrag gelöscht.", onDone: () => setRemoval(null) },
   );
+
+  const openWishes = (customers.data ?? []).reduce((sum, customer) => sum + customer.esims.filter((esim) => esim.request).length, 0);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,6 +62,7 @@ export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid
       <div className="sm:col-span-2"><Button type="submit" disabled={create.isPending}><UserPlus /> Kunde anlegen</Button></div>
     </form>
 
+    {openWishes > 0 && <p role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm font-medium">{openWishes === 1 ? "1 offener Kundenwunsch" : `${openWishes} offene Kundenwünsche`} – siehe unten bei der jeweiligen eSIM.</p>}
     {customers.isPending && <p role="status" className="text-sm text-muted-foreground">Kunden werden geladen …</p>}
     {customers.isError && <p role="alert" className="text-sm text-destructive">Die Kunden konnten nicht geladen werden.</p>}
     {customers.data?.length === 0 && <p className="text-sm text-muted-foreground">Noch keine eigenen Kunden angelegt.</p>}
@@ -89,8 +93,16 @@ export function EsimOwnCustomers({ onLookup, lookupPending }: { onLookup: (iccid
 
 function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { customer: OwnCustomer; onLookup: (iccid: string) => void; lookupPending: boolean; onRemove: (target: Removal) => void }) {
   const addFn = useServerFn(addOwnEsimFn);
+  const linkFn = useServerFn(createOwnCustomerLinkFn);
+  const revokeFn = useServerFn(revokeOwnCustomerLinkFn);
+  const doneFn = useServerFn(clearOwnEsimRequestFn);
   const form = useRef<HTMLFormElement>(null);
   const [adding, setAdding] = useState(false);
+  // The link exists only in this browser tab right after it was created; the server keeps no readable copy.
+  const [link, setLink] = useState<string | null>(null);
+  const createLink = useAdminAction(() => linkFn({ data: { id: customer.id } }), { success: "Zugangslink erzeugt.", onDone: (result) => setLink(`${window.location.origin}/k/${result.token}`) });
+  const revokeLink = useAdminAction(() => revokeFn({ data: { id: customer.id } }), { success: "Zugangslink gesperrt.", onDone: () => setLink(null) });
+  const done = useAdminAction((simId: string) => doneFn({ data: { id: simId } }), { success: "Wunsch als erledigt markiert." });
   const add = useAdminAction((input: OwnEsimInput) => addFn({ data: input }), { success: "eSIM eingetragen.", onDone: () => { form.current?.reset(); setAdding(false); } });
   const field = (name: string) => `own-esim-${customer.id}-${name}`;
 
@@ -113,6 +125,23 @@ function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { custome
       <Button variant="ghost" size="icon" className="shrink-0" aria-label={`Kunde ${customer.name} löschen`} title="Kunde löschen" onClick={() => onRemove({ kind: "customer", id: customer.id, label: customer.name })}><Trash2 /></Button>
     </div>
 
+    <div className="mt-4 rounded-lg border border-border p-3">
+      <h4 className="flex items-center gap-2 text-sm font-semibold"><Link2 className="size-4 text-primary" aria-hidden="true" /> Zugangslink zum Kundenprofil</h4>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {customer.hasLink ? `Link erzeugt ${formatEsimDate(customer.linkCreatedAt)}. Der Kunde meldet sich damit ohne Passwort an.` : "Noch kein Link. Mit dem Link öffnet der Kunde sein Profil ohne Passwort."}
+      </p>
+      {link && <div className="mt-3 rounded-lg bg-secondary/60 p-3">
+        <p className="text-xs font-semibold">Jetzt kopieren – der Link wird nur dieses eine Mal angezeigt.</p>
+        <p className="mt-1 break-all font-mono text-xs" aria-label="Zugangslink">{link}</p>
+        <CopyButton className="mt-2" value={link} label="Link kopieren" />
+      </div>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={createLink.isPending} onClick={() => createLink.mutate(undefined)}>{customer.hasLink ? "Neuen Link erzeugen" : "Link erzeugen"}</Button>
+        {customer.hasLink && <Button size="sm" variant="ghost" disabled={revokeLink.isPending} onClick={() => revokeLink.mutate(undefined)}>Link sperren</Button>}
+      </div>
+      {customer.hasLink && <p className="mt-2 text-xs text-muted-foreground">Ein neuer Link macht den bisherigen ungültig.</p>}
+    </div>
+
     <h4 className="mt-4 text-sm font-semibold">eSIMs ({customer.esims.length})</h4>
     {customer.esims.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine eSIM eingetragen.</p>}
     <ul className="mt-2 space-y-2">
@@ -123,6 +152,11 @@ function CustomerCard({ customer, onLookup, lookupPending, onRemove }: { custome
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">Gültig bis</dt><dd>{day(esim.validUntil)}</dd></div>
         </dl>
         {esim.note && <p className="mt-2 break-words text-sm text-muted-foreground">{esim.note}</p>}
+        {esim.request && <div role="status" className="mt-3 rounded-lg border border-highlight/40 bg-highlight/10 p-3 text-sm">
+          <p className="font-semibold">Kundenwunsch: {customerRequestLabel(esim.request)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Angefragt {formatEsimDate(esim.requestedAt)}</p>
+          <Button className="mt-2" size="sm" variant="outline" disabled={done.isPending} onClick={() => done.mutate(esim.id)}><Check /> Erledigt</Button>
+        </div>}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={lookupPending} onClick={() => onLookup(esim.iccid)}><Search /> Status abfragen</Button>
           <Button size="sm" variant="ghost" onClick={() => onRemove({ kind: "esim", id: esim.id, label: esim.iccid })}><Trash2 /> Eintrag löschen</Button>
