@@ -1,6 +1,7 @@
 # Aktuelle Aufgaben
 
 ## Kundendetails
+- [x] Aktive Nummern aus „Meine Nummern“ im Kundenformular auswählen und zuordnen
 - [x] Eigene Kundendetailansicht mit Buchungen, Produkten, Wünschen und Profilzugang
 - [x] Zuordnungstests und Prüfung auf Desktop und Handy
 

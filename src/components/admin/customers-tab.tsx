@@ -19,12 +19,13 @@ import { CopyButton } from "@/components/copy-button";
 import { Input } from "@/components/ui/input";
 import { CustomerDataTable } from "@/components/admin/customer-data-table";
 import { CustomerBookings } from "@/components/admin/customer-bookings";
-import type { AdminOrder } from "@/lib/admin.server";
+import { CustomerNumberForm } from "@/components/admin/customer-number-form";
+import type { AdminNumber, AdminOrder } from "@/lib/admin.server";
 import { formatMoney } from "@/lib/sms-rules";
 import { Label } from "@/components/ui/label";
 import { EsimDetails } from "@/components/admin/esim-accounts";
 import { useAdminAction } from "@/components/admin/use-admin-action";
-import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type CustomerRequestTarget, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type OwnNumberInput } from "@/lib/esim-account";
+import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, type CustomerRequestTarget, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type OwnNumberInput } from "@/lib/esim-account";
 import { addOwnEsimFn, addOwnNumberFn, lookupAdminEsim, removeOwnNumberFn, clearOwnCustomerOrderFn, clearOwnEsimRequestFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
 
 type Removal = { kind: "customer" | "esim" | "number"; id: string; label: string };
@@ -32,7 +33,7 @@ type Removal = { kind: "customer" | "esim" | "number"; id: string; label: string
 const day = (value: string | null) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("de-DE", { dateStyle: "medium" }) : "–");
 
 /** The owner's customer database: every customer with their eSIMs, SMS numbers, profile link and open wishes. */
-export function CustomersTab({ selectedId, view, orders }: { selectedId: string | undefined; view: string | undefined; orders: AdminOrder[] }) {
+export function CustomersTab({ selectedId, view, orders, numbers, numbersError }: { selectedId: string | undefined; view: string | undefined; orders: AdminOrder[]; numbers: AdminNumber[]; numbersError: string | null }) {
   const navigate = useNavigate();
   const load = useServerFn(getOwnEsimCustomers);
   const createFn = useServerFn(createOwnEsimCustomerFn);
@@ -78,7 +79,7 @@ export function CustomersTab({ selectedId, view, orders }: { selectedId: string 
     {selectedId && customers.isPending && <p role="status">Kundendetails werden geladen …</p>}
     {selectedId && customers.isError && <p role="alert" className="text-destructive">Kundendetails konnten nicht geladen werden.</p>}
     {selectedId && customers.data && !selectedCustomer && <div className="space-y-4"><Button variant="outline" asChild><Link to="/admin" search={{ bereich: "kunden" }}><ArrowLeft /> Zur Kundenliste</Link></Button><p role="status">Dieser Kunde wurde nicht gefunden oder wurde gelöscht.</p></div>}
-    {selectedCustomer && <CustomerDetail key={selectedCustomer.id} customer={selectedCustomer} customers={customers.data ?? []} orders={orders} view={view} onRemove={setRemoval} />}
+    {selectedCustomer && <CustomerDetail key={selectedCustomer.id} customer={selectedCustomer} customers={customers.data ?? []} orders={orders} numbers={numbers} numbersError={numbersError} view={view} onRemove={setRemoval} />}
 
     <AlertDialog open={removal !== null} onOpenChange={(open) => { if (!open) setRemoval(null); }}>
       <AlertDialogContent>
@@ -107,7 +108,7 @@ const DETAIL_VIEWS = [
   { key: "zugang", label: "Profilzugang", icon: Link2 },
 ] as const;
 
-function CustomerDetail({ customer, customers, orders, view, onRemove }: { customer: OwnCustomer; customers: OwnCustomer[]; orders: AdminOrder[]; view: string | undefined; onRemove: (target: Removal) => void }) {
+function CustomerDetail({ customer, customers, orders, numbers, numbersError, view, onRemove }: { customer: OwnCustomer; customers: OwnCustomer[]; orders: AdminOrder[]; numbers: AdminNumber[]; numbersError: string | null; view: string | undefined; onRemove: (target: Removal) => void }) {
   const active = DETAIL_VIEWS.some((item) => item.key === view) ? view : "buchungen";
   const wishes = customer.orders.length + customer.esims.filter((sim) => sim.request).length + customer.numbers.filter((number) => number.request).length;
   return <div className="min-w-0 space-y-6">
@@ -120,11 +121,11 @@ function CustomerDetail({ customer, customers, orders, view, onRemove }: { custo
     {customer.note && <div className="border-l-2 border-primary pl-4"><h2 className="text-xs font-semibold text-muted-foreground">Interne Notiz</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{customer.note}</p></div>}
     <nav aria-label="Kundenbereiche" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{DETAIL_VIEWS.map((item) => <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="justify-start" asChild><Link to="/admin" search={{ bereich: "kunden", kunde: customer.id, ansicht: item.key }} aria-current={active === item.key ? "page" : undefined}><item.icon className="size-4 shrink-0" />{item.label}{item.key === "wuensche" && wishes > 0 ? ` (${wishes})` : ""}</Link></Button>)}</nav>
     {active === "buchungen" && <CustomerBookings customer={customer} customers={customers} orders={orders} />}
-    <CustomerCard customer={customer} view={active} onRemove={onRemove} />
+    <CustomerCard customer={customer} numbers={numbers} numbersError={numbersError} view={active} onRemove={onRemove} />
   </div>;
 }
 
-function CustomerCard({ customer, view, onRemove }: { customer: OwnCustomer; view: string | undefined; onRemove: (target: Removal) => void }) {
+function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { customer: OwnCustomer; numbers: AdminNumber[]; numbersError: string | null; view: string | undefined; onRemove: (target: Removal) => void }) {
   const addFn = useServerFn(addOwnEsimFn);
   const linkFn = useServerFn(createOwnCustomerLinkFn);
   const revokeFn = useServerFn(revokeOwnCustomerLinkFn);
@@ -142,16 +143,8 @@ function CustomerCard({ customer, view, onRemove }: { customer: OwnCustomer; vie
   // Asks the eSIM partner about one ICCID; the answer is shown in this card.
   const lookup = useMutation({ mutationFn: (iccid: string) => lookupFn({ data: { kind: "esim", value: iccid } }) });
   const addNumberFn = useServerFn(addOwnNumberFn);
-  const numberForm = useRef<HTMLFormElement>(null);
   const [addingNumber, setAddingNumber] = useState(false);
-  const addNumber = useAdminAction((input: OwnNumberInput) => addNumberFn({ data: input }), { success: "Nummer eingetragen.", onDone: () => { numberForm.current?.reset(); setAddingNumber(false); } });
-  const submitNumber = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const parsed = ownNumberSchema.safeParse({ customerId: customer.id, phoneNumber: fields.get("phoneNumber"), planLabel: fields.get("planLabel"), validUntil: fields.get("validUntil"), note: fields.get("note") });
-    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen."); return; }
-    addNumber.mutate(parsed.data);
-  };
+  const addNumber = useAdminAction((input: OwnNumberInput) => addNumberFn({ data: input }), { success: "Nummer eingetragen.", onDone: () => setAddingNumber(false) });
   const add = useAdminAction((input: OwnEsimInput) => addFn({ data: input }), { success: "eSIM eingetragen.", onDone: () => { form.current?.reset(); setAdding(false); } });
   const field = (name: string) => `own-esim-${customer.id}-${name}`;
 
@@ -256,13 +249,7 @@ function CustomerCard({ customer, view, onRemove }: { customer: OwnCustomer; vie
         <div className="mt-3"><Button size="sm" variant="ghost" onClick={() => onRemove({ kind: "number", id: number.id, label: number.phoneNumber })}><Trash2 /> Eintrag löschen</Button></div>
       </li>)}
     </ul>
-    {addingNumber ? <form ref={numberForm} onSubmit={submitNumber} className="mt-3 grid gap-3 rounded-lg bg-secondary/50 p-3 sm:grid-cols-2" aria-label={`Nummer für ${customer.name} eintragen`}>
-      <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("phone")}>Telefonnummer</Label><Input id={field("phone")} name="phoneNumber" required inputMode="tel" maxLength={30} placeholder="z. B. +44 7700 900123" autoComplete="off" /></div>
-      <div className="min-w-0 space-y-1.5"><Label htmlFor={field("number-plan")}>Tarif (optional)</Label><Input id={field("number-plan")} name="planLabel" maxLength={120} placeholder="z. B. UK Mobilfunk, 1 Monat" autoComplete="off" /></div>
-      <div className="min-w-0 space-y-1.5"><Label htmlFor={field("number-until")}>Gültig bis (optional)</Label><Input id={field("number-until")} name="validUntil" type="date" /></div>
-      <div className="min-w-0 space-y-1.5 sm:col-span-2"><Label htmlFor={field("number-note")}>Notiz (optional)</Label><Input id={field("number-note")} name="note" maxLength={2000} autoComplete="off" /></div>
-      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={addNumber.isPending}>Nummer speichern</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAddingNumber(false)}>Abbrechen</Button></div>
-    </form> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAddingNumber(true)}><Plus /> Nummer eintragen</Button>}
+    {addingNumber ? <CustomerNumberForm customer={customer} numbers={numbers} error={numbersError} pending={addNumber.isPending} onSave={(input) => addNumber.mutate(input)} onCancel={() => setAddingNumber(false)} /> : <Button className="mt-3" size="sm" variant="outline" onClick={() => setAddingNumber(true)}><Plus /> Nummer zuordnen / eintragen</Button>}
     </div>
   </article>;
 }

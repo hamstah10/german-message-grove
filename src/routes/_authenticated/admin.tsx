@@ -364,7 +364,7 @@ function AdminPage() {
           )}
           {data && section === "esim" && <EsimTab />}
           {data && section === "esim-bestellungen" && <EsimSales />}
-          {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} />}
+          {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} numbers={data.numbers} numbersError={data.numbersError} />}
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "angebote" && (
