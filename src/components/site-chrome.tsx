@@ -3,15 +3,14 @@ import { Compass, Mail, MessageSquareText, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OPERATOR } from "@/lib/legal";
 
-import { BrandMark, BrandName } from "@/components/brand-mark";
+import { BrandLogo } from "@/components/brand-mark";
 
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
-        <Link to="/" className="flex min-w-0 items-center gap-2.5">
-          <BrandMark className="size-8 shrink-0" />
-          <BrandName className="truncate font-display text-xl font-extrabold tracking-tight" />
+        <Link to="/" className="flex min-w-0 items-center">
+          <BrandLogo className="h-6 w-auto max-w-full text-brand sm:h-7" />
         </Link>
         <nav className="flex w-full flex-wrap items-center justify-between gap-1 text-sm font-medium sm:w-auto sm:justify-start">
           <Link
@@ -65,11 +64,8 @@ export function SiteFooter() {
     <footer className="mt-16 bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
         <div>
-          <Link to="/" className="flex items-center gap-2.5">
-            <BrandMark className="size-9 shrink-0" />
-            <span className="font-display text-xl font-extrabold tracking-tight" aria-label="smsFUX">
-              sms<span className="text-highlight">FUX</span>
-            </span>
+          <Link to="/" className="inline-flex items-center">
+            <BrandLogo className="h-7 w-auto text-primary-foreground" />
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
             Virtuelle Nummern zum Empfangen von SMS und eSIMs für mobiles Internet. Kein SMS-Versand.

@@ -30,3 +30,5 @@
 - [x] OTP und Dienstauswahl nach Anbieterinformationen ergänzen und prüfen
 - [x] Interne Notiz dauerhaft bei der Bestellung speichern („saubere Datenbank“)
 - [x] Hochgeladenes Logo (smsfux.svg) freischneiden
+- [x] Neues Logo im Shop (Kopfzeile, Fußzeile, Admin) einsetzen
+- [x] Logo-Farbe an das Bordeaux des Shops anpassen

@@ -35,7 +35,7 @@ import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
 import { VerifyLinkTab } from "@/components/admin/verify-link-tab";
-import { BrandMark, BrandName } from "@/components/brand-mark";
+import { BrandLogo } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -167,10 +167,9 @@ function AdminPage() {
 
   const brand = (
     <>
-      <BrandMark className="size-9 shrink-0" />
       <span className="min-w-0">
-        <BrandName className="block truncate font-display font-extrabold leading-tight" />
-        <span className="block text-[0.65rem] font-bold uppercase tracking-widest text-primary">
+        <BrandLogo className="block h-6 w-auto max-w-full text-brand" />
+        <span className="mt-1 block text-[0.65rem] font-bold uppercase tracking-widest text-primary">
           Dashboard
         </span>
       </span>
