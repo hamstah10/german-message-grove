@@ -20,9 +20,9 @@ export function EsimAccounts() {
   const result = details.data;
   const open = (input: EsimLookup) => { setValidation(null); details.mutate(input); };
 
-  return <section className="min-w-0 space-y-5 border-t border-border pt-5" aria-labelledby="esim-accounts-heading">
+  return <section className="min-w-0 space-y-5" aria-labelledby="esim-accounts-heading">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="esim-accounts-heading" className="text-xl font-semibold">Kunden & eSIMs</h2>
+      <h1 id="esim-accounts-heading" className="text-2xl font-bold sm:text-3xl">Kunden & eSIMs</h1>
       <Button variant="outline" size="icon" aria-label="eSIM-Bestellungen aktualisieren" title="Aktualisieren" disabled={orders.isFetching} onClick={() => void orders.refetch()}><RefreshCw className={orders.isFetching ? "animate-spin motion-reduce:animate-none" : ""} /></Button>
     </div>
     {data?.ok && data.demo && <p className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm">Beispieldaten – keine echten Kunden oder Käufe. Nach Verbindung des Zugangsschlüssels werden die Daten deines Partnerkontos abgerufen.</p>}
@@ -47,7 +47,7 @@ export function EsimAccounts() {
     {orders.isPending && <p role="status" className="text-sm text-muted-foreground">eSIM-Bestellungen werden geladen …</p>}
     {(orders.isError || (data && !data.ok)) && <p role="alert" className="text-sm text-destructive">{data && !data.ok ? data.error : "Die Bestellübersicht konnte nicht geladen werden."}</p>}
     {data?.ok && <>
-      <h3 className="font-semibold">Bestellungen im Partnerkonto</h3>
+      <h2 className="text-xl font-semibold">Bestellungen im Partnerkonto</h2>
       {data.truncated && <p className="text-sm text-muted-foreground">Die neuesten 200 Einträge werden angezeigt. Weitere Kunden und eSIMs kannst du oben direkt abfragen.</p>}
       {data.orders.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine eSIM-Bestellungen im Partnerkonto.</p> : <div className="stack-table-wrap">
         <Table className="stack-table"><TableHeader><TableRow><TableHead>Kunde</TableHead><TableHead>ICCID</TableHead><TableHead>Tarif-ID</TableHead><TableHead>Einkauf</TableHead><TableHead>Erstellt</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
@@ -69,7 +69,7 @@ export function EsimAccounts() {
     {!details.isPending && !details.isError && result?.ok && <div className="space-y-4 border-t border-border pt-5" aria-label="Abfrageergebnis">
       {result.demo && <p className="text-sm font-semibold text-highlight">Beispiel – keine echte eSIM</p>}
       {result.kind === "customer" ? <>
-        <h3 className="text-lg font-semibold">Kunde {result.customer.id}</h3>
+        <h2 className="text-xl font-semibold">Kunde {result.customer.id}</h2>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <Field label="E-Mail" value={result.customer.email} />
           <Field label="Erstellt" value={formatEsimDate(result.customer.created_at)} />
@@ -88,7 +88,7 @@ function Field({ label, value }: { label: string; value: string }) {
 
 function EsimDetails({ esim, refresh }: { esim: EsimInfo; refresh: () => void }) {
   return <article className="min-w-0 rounded-xl border border-border bg-card p-4">
-    <div className="mb-4 flex items-start justify-between gap-3"><div className="min-w-0"><h4 className="font-semibold">eSIM</h4><p className="mt-1 break-all font-mono text-sm">{esim.iccid}</p></div><Button variant="ghost" size="icon" onClick={refresh} aria-label={`eSIM ${esim.iccid} aktualisieren`} title="Details aktualisieren"><RefreshCw /></Button></div>
+    <div className="mb-4 flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">eSIM</h3><p className="mt-1 break-all font-mono text-sm">{esim.iccid}</p></div><Button variant="ghost" size="icon" onClick={refresh} aria-label={`eSIM ${esim.iccid} aktualisieren`} title="Details aktualisieren"><RefreshCw /></Button></div>
     <dl className="grid gap-4 text-sm sm:grid-cols-2">
       <Field label="Kunden-ID" value={esim.user_id ?? "Nicht gemeldet"} />
       <Field label="Status" value={esimStatus(esim.status_qr)} />

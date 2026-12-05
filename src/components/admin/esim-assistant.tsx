@@ -46,12 +46,12 @@ export function EsimAssistant() {
     request.mutate(parsed.data);
   };
 
-  return <section className="min-w-0 space-y-4 border-t border-border pt-5" aria-labelledby="esim-assistant-heading">
+  return <section className="min-w-0 space-y-4" aria-labelledby="esim-assistant-heading">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="esim-assistant-heading" className="flex items-center gap-2 text-xl font-semibold"><Sparkles className="size-5 shrink-0 text-primary" aria-hidden /> Fragen-Assistent</h2>
+      <h1 id="esim-assistant-heading" className="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><Sparkles className="size-6 shrink-0 text-primary" aria-hidden /> Fragen-Assistent</h1>
       {turns.length > 0 && <Button variant="outline" size="sm" disabled={request.isPending} onClick={() => { setTurns([]); setProblem(null); }}>Verlauf leeren</Button>}
     </div>
-    <p className="text-sm leading-relaxed text-muted-foreground">Stelle eine Frage zu Kunden, eSIM-Status oder Datenverbrauch. Die Antwort erstellt eine KI aus den Daten deines Partnerkontos; sie kann nur lesen, nichts kaufen oder ändern. Prüfe wichtige Angaben unten in „Kunden & eSIMs“.</p>
+    <p className="text-sm leading-relaxed text-muted-foreground">Stelle eine Frage zu Kunden, eSIM-Status oder Datenverbrauch. Die Antwort erstellt eine KI aus den Daten deines Partnerkontos; sie kann nur lesen, nichts kaufen oder ändern. Prüfe wichtige Angaben im Bereich „Kunden & eSIMs“.</p>
     {demo && <p className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm">Die Antworten beruhen auf Beispieldaten – keine echten Kunden oder eSIMs.</p>}
 
     {(turns.length > 0 || pending) && <ol className="space-y-4" aria-label="Fragen und Antworten">

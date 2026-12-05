@@ -14,8 +14,6 @@ import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, volumeLabel, type
 import { formatMoney, offerMargin, parsePriceToCents } from "@/lib/sms-rules";
 
 import { useAdminAction } from "./use-admin-action";
-import { EsimAccounts } from "./esim-accounts";
-import { EsimAssistant } from "./esim-assistant";
 
 /** The owner's eSIM area: connection state, every tariff with cost, sale price, margin and shop visibility. */
 export function EsimTab() {
@@ -39,7 +37,7 @@ export function EsimTab() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold sm:text-3xl">eSIM</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">eSIM-Tarife</h1>
 
       {query.isLoading && (
         <div className="flex justify-center py-16">
@@ -132,8 +130,6 @@ export function EsimTab() {
 
         </>
       )}
-      <EsimAssistant />
-      <EsimAccounts />
     </div>
   );
 }

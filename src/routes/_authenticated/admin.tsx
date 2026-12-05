@@ -16,13 +16,17 @@ import {
   ShieldCheck,
   ShoppingCart,
   Smartphone,
+  Sparkles,
   Tag,
+  Users,
   Wallet,
 } from "lucide-react";
 import { useState } from "react";
 
 import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
+import { EsimAccounts } from "@/components/admin/esim-accounts";
+import { EsimAssistant } from "@/components/admin/esim-assistant";
 import { EsimTab } from "@/components/admin/esim-tab";
 import { EmailTab } from "@/components/admin/email-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
@@ -52,7 +56,9 @@ const SECTIONS = [
   { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
-  { key: "esim", label: "eSIM", group: "Shop", icon: Smartphone },
+  { key: "esim", label: "Tarife & Preise", group: "eSIM", icon: Smartphone },
+  { key: "esim-kunden", label: "Kunden & eSIMs", group: "eSIM", icon: Users },
+  { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM", icon: Sparkles },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
@@ -288,7 +294,7 @@ function AdminPage() {
               {account}
             </SheetContent>
           </Sheet>
-          <p className="min-w-0 flex-1 truncate font-semibold">{current?.label ?? "Dashboard"}</p>
+          <p className="min-w-0 flex-1 truncate font-semibold">{current ? (current.group === "eSIM" ? `eSIM · ${current.label}` : current.label) : "Dashboard"}</p>
           <div className="flex shrink-0 items-center gap-2">
             {data?.balance && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-1.5 text-sm font-semibold sm:gap-2 sm:px-3">
@@ -349,6 +355,8 @@ function AdminPage() {
             </div>
           )}
           {data && section === "esim" && <EsimTab />}
+          {data && section === "esim-kunden" && <EsimAccounts />}
+          {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "angebote" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Angebote</h1>
