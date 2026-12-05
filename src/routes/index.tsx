@@ -7,6 +7,7 @@ import {
   Globe2,
   Inbox,
   Link2,
+  LockKeyhole,
   MailCheck,
   MessageSquareText,
   QrCode,
@@ -16,17 +17,18 @@ import {
 } from "lucide-react";
 
 import { AliasExample } from "@/components/alias-example";
+import { Button } from "@/components/ui/button";
 import { ESIM_REGION_NAMES, featuredEsimPlan, volumeLabel } from "@/lib/esim-rules";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
 import { formatMoney } from "@/lib/sms-rules";
 
-const title = "smsFUX – SMS Nummer, eSIM und Alias E-Mail";
+const title = "smsFUX – SMS Nummer, eSIM, Alias E-Mail & Secrets";
 const description =
-  "SMS Nummern für den privaten SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und E-Mail-Adressen auf Zeit – übersichtlich bei smsFUX.";
+  "SMS Nummern, eSIM-Datenpakete, E-Mail-Adressen auf Zeit und smsFUX Secrets: Einmal-Geheimnisse mit Whitelabel-Abo und eigener Domain.";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { produkt?: "esim" | "alias" } =>
-    search["produkt"] === "esim" || search["produkt"] === "alias" ? { produkt: search["produkt"] } : {},
+  validateSearch: (search: Record<string, unknown>): { produkt?: "esim" | "alias" | "secrets" } =>
+    search["produkt"] === "esim" || search["produkt"] === "alias" || search["produkt"] === "secrets" ? { produkt: search["produkt"] } : {},
   head: () => ({
     meta: [
       { title },
@@ -59,7 +61,7 @@ const esimBenefits = [
   "Digitale Einrichtung per QR-Code",
 ];
 
-type HeroProduct = "sms" | "esim" | "alias";
+type HeroProduct = "sms" | "esim" | "alias" | "secrets";
 
 const HERO: Record<
   HeroProduct,
@@ -92,6 +94,15 @@ const HERO: Record<
     cta: "Alias E-Mail buchen",
     points: ["1 Stunde bis 30 Tage", "Nur Empfang", "Privater Posteingang"],
   },
+  secrets: {
+    tab: "Secrets",
+    badge: "smsFUX Secrets · One-Time-Secret",
+    lead: "Geheimnisse teilen.",
+    accent: "Einmal statt dauerhaft.",
+    text: "Teile vertrauliche Informationen über einen Link, der nach dem Lesen erlischt. Für deinen eigenen Auftritt gibt es die Whitelabel-Lösung im Abo – mit deiner Domain.",
+    cta: "smsFUX Secrets entdecken",
+    points: ["Einmaliger Abruf", "Eigene Domain", "Whitelabel im Abo"],
+  },
 };
 
 function LandingPage() {
@@ -123,7 +134,7 @@ function LandingPage() {
             {/* The choice lives in the URL, so the switch works as plain links and can be shared. */}
             <nav
               aria-label="Produkt wählen"
-              className="grid w-full max-w-lg grid-cols-3 gap-1 rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 p-1"
+              className="grid w-full max-w-lg grid-cols-2 gap-1 rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 p-1 sm:grid-cols-4"
             >
               <Link
                 to="/"
@@ -155,6 +166,11 @@ function LandingPage() {
               >
                 <MailCheck className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.alias.tab}
               </Link>
+              <Button asChild variant="ghost" className={tabClass(product === "secrets")}>
+                <Link to="/" search={{ produkt: "secrets" }} replace resetScroll={false} aria-current={product === "secrets" ? "true" : undefined}>
+                  <LockKeyhole className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.secrets.tab}
+                </Link>
+              </Button>
             </nav>
             <div key={product} className="stagger mt-7">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
@@ -166,6 +182,11 @@ function LandingPage() {
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/85">{hero.text}</p>
             <div className="mt-8">
+              {product === "secrets" ? (
+                <Button asChild size="lg" variant="secondary" className="h-auto whitespace-normal bg-background px-5 py-3 text-primary hover:bg-background/90">
+                  <Link to="/secrets">{hero.cta} <ArrowRight aria-hidden="true" /></Link>
+                </Button>
+              ) : (
               <Link
                 to={product === "sms" ? "/angebote" : product === "alias" ? "/alias-email" : "/esim"}
                 hash={product === "alias" ? "buchen" : ""}
@@ -179,6 +200,7 @@ function LandingPage() {
               >
                 {hero.cta} <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
+              )}
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/80">
               {hero.points.map((point) => (
@@ -232,6 +254,20 @@ function LandingPage() {
                   <Link to="/alias-email" hash="buchen" className="mt-5 flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
                     Laufzeit auswählen <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
+                </div>
+              ) : product === "secrets" ? (
+                <div key="secrets" className="swap-in mt-5 rounded-lg bg-background p-4 text-foreground shadow-card">
+                  <p className="flex items-center gap-2 text-sm font-semibold"><LockKeyhole className="size-4 text-primary" aria-hidden="true" /> smsFUX Secrets</p>
+                  <div className="mt-5 rounded-lg border border-border bg-secondary p-4">
+                    <p className="text-xs text-muted-foreground">Vertrauliche Nachricht</p>
+                    <p className="mt-3 font-mono text-lg tracking-widest" aria-label="Verborgener Inhalt">•••• •••• ••••</p>
+                    <p className="mt-3 flex items-center gap-2 text-xs text-primary"><ShieldCheck className="size-4 shrink-0" aria-hidden="true" /> Nach dem Lesen nicht mehr abrufbar</p>
+                  </div>
+                  <div className="mt-4 flex items-start gap-3">
+                    <Globe2 className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                    <div><p className="text-sm font-semibold">Deine Marke. Deine Domain.</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Whitelabel-Lösung im Abonnement</p></div>
+                  </div>
+                  <Button asChild className="mt-5 w-full"><Link to="/secrets">Secrets ansehen <ArrowRight aria-hidden="true" /></Link></Button>
                 </div>
               ) : (
                 <div key="esim" className="swap-in mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
@@ -292,11 +328,11 @@ function LandingPage() {
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Unsere Produkte</p>
           <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">Was brauchst du heute?</h2>
           <p className="mt-3 text-lg leading-relaxed text-ink-soft">
-            SMS Nummer, eSIM oder Alias E-Mail – wähle das Produkt, das zu deinem Vorhaben passt.
+            SMS Nummer, eSIM, Alias E-Mail oder smsFUX Secrets – wähle das Produkt, das zu deinem Vorhaben passt.
           </p>
         </div>
 
-        <div className="mt-9 grid gap-6 lg:grid-cols-3">
+        <div className="mt-9 grid gap-6 md:grid-cols-2">
           <article className="reveal lift flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
@@ -401,6 +437,20 @@ function LandingPage() {
               Alias E-Mail buchen <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </article>
+          <article className="reveal lift flex flex-col rounded-lg border border-border bg-card p-6 shadow-card sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <span className="flex size-12 items-center justify-center rounded-lg bg-accent text-primary"><LockKeyhole className="size-6" aria-hidden="true" /></span>
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">Whitelabel · Abo</span>
+            </div>
+            <h3 className="mt-6 text-2xl font-extrabold">smsFUX Secrets</h3>
+            <p className="mt-3 leading-relaxed text-ink-soft">Vertrauliche Informationen per Einmal-Link teilen statt dauerhaft in Chats oder E-Mails hinterlegen. Auch als Whitelabel-Lösung mit deiner eigenen Domain abonnierbar.</p>
+            <ul className="mt-6 mb-8 space-y-3 text-sm">
+              {["One-Time-Secret: nach dem Lesen nicht mehr abrufbar", "Eigene Domain für deinen Auftritt", "Whitelabel-Lösung im Abonnement"].map((benefit) => (
+                <li key={benefit} className="flex items-start gap-3"><Check className="mt-0.5 size-4 shrink-0 text-signal-strong" aria-hidden="true" />{benefit}</li>
+              ))}
+            </ul>
+            <Button asChild size="lg" className="mt-auto h-auto whitespace-normal py-3"><Link to="/secrets">smsFUX Secrets entdecken <ArrowRight aria-hidden="true" /></Link></Button>
+          </article>
         </div>
       </section>
 
@@ -453,17 +503,17 @@ function LandingPage() {
               {
                 icon: Globe2,
                 title: "Passendes Angebot wählen",
-                text: "Wähle SMS Nummer, eSIM oder Alias E-Mail und stelle deinen Tarif oder deine Laufzeit zusammen.",
+                text: "Wähle SMS Nummer, eSIM, Alias E-Mail oder entdecke smsFUX Secrets mit eigener Domain.",
               },
               {
                 icon: ShieldCheck,
                 title: "Klare Angaben erhalten",
-                text: "Du siehst Auswahl und Preis, bevor du bezahlst. Ein Kundenkonto brauchst du nicht.",
+                text: "Für SMS Nummer, eSIM und Alias E-Mail siehst du den Preis vor der Zahlung. Auf der Secrets-Seite kannst du ein Abo mit eigener Domain anfragen.",
               },
               {
                 icon: Link2,
                 title: "Digital zugreifen",
-                text: "Über deinen privaten Link öffnest du dein SMS- oder E-Mail-Postfach oder erhältst den QR-Code deiner eSIM.",
+                text: "Nutze dein privates Postfach, richte deine eSIM ein oder teile vertrauliche Informationen über smsFUX Secrets.",
               },
             ].map(({ icon: Icon, title: heading, text }, index) => (
               <li key={heading} className="reveal lift rounded-2xl border border-border bg-card p-6 shadow-card">
@@ -484,9 +534,9 @@ function LandingPage() {
       <section className="mx-auto max-w-6xl space-y-8 px-4 py-16 sm:px-6">
         <div className="reveal">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gut zu wissen</p>
-          <h2 className="mt-3 text-3xl font-extrabold">Drei Produkte, drei klare Zwecke.</h2>
+          <h2 className="mt-3 text-3xl font-extrabold">Vier Produkte, vier klare Zwecke.</h2>
         </div>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="reveal lift rounded-xl border border-border bg-card p-5">
             <Inbox className="size-6 text-primary" aria-hidden="true" />
             <h3 className="mt-4 font-bold">SMS Nummer</h3>
@@ -507,6 +557,11 @@ function LandingPage() {
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               Eine E-Mail-Adresse für eine feste Laufzeit. Nur zum Empfangen von E-Mails, ohne Versand oder Weiterleitung an deine echte Adresse.
             </p>
+          </div>
+          <div className="reveal lift rounded-lg border border-border bg-card p-5">
+            <LockKeyhole className="size-6 text-primary" aria-hidden="true" />
+            <h3 className="mt-4 font-bold">smsFUX Secrets</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">Vertrauliche Inhalte einmalig teilen. Mit eigener Domain als Whitelabel-Lösung im Abo – kein SMS- oder E-Mail-Postfach.</p>
           </div>
         </div>
       </section>

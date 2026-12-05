@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AtSign, Compass, Mail, Menu, MessageSquareText, Smartphone } from "lucide-react";
+import { AtSign, Compass, LockKeyhole, Mail, Menu, MessageSquareText, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -11,6 +11,7 @@ const HEADER_ITEMS = [
   { to: "/esim", label: "eSIM", icon: Smartphone, product: "esim" },
   { to: "/angebote", label: "SMS Nummer", icon: MessageSquareText, product: "sms_number" },
   { to: "/alias-email", label: "Alias E-Mail", icon: AtSign },
+  { to: "/secrets", label: "Secrets", icon: LockKeyhole },
   { to: "/berater", label: "Berater", icon: Compass },
 ] as const;
 
@@ -70,7 +71,7 @@ export function SiteFooter() {
             <BrandLogo className="h-7 w-auto text-primary-foreground" />
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
-            SMS Nummer für eingehende SMS, eSIM für mobiles Internet und Alias E-Mail für E-Mails auf Zeit. SMS Nummer und Alias E-Mail sind nur zum Empfangen gedacht.
+            SMS Nummer für eingehende SMS, eSIM für mobiles Internet, Alias E-Mail für E-Mails auf Zeit und Secrets für vertrauliche Einmal-Links – auch als Whitelabel-Abo mit eigener Domain.
           </p>
         </div>
 
@@ -80,6 +81,7 @@ export function SiteFooter() {
             <li><Link to="/angebote" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "sms_number", placement: "footer" })} className={FOOTER_LINK}>SMS Nummer</Link></li>
             <li><Link to="/esim" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "esim", placement: "footer" })} className={FOOTER_LINK}>eSIM</Link></li>
             <li><Link to="/alias-email" className={FOOTER_LINK}>Alias E-Mail</Link></li>
+            <li><Link to="/secrets" className={FOOTER_LINK}>smsFUX Secrets</Link></li>
             <li><Link to="/berater" className={FOOTER_LINK}>Berater für SMS & eSIM</Link></li>
           </ul>
         </nav>

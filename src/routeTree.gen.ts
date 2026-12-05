@@ -20,6 +20,7 @@ import { Route as EsimRouteImport } from './routes/esim'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as RegelnRouteImport } from './routes/regeln'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SecretsRouteImport } from './routes/secrets'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ATokenRouteImport } from './routes/a.$token'
 import { Route as BeraterSmsNummerRouteImport } from './routes/berater_.sms-nummer'
@@ -85,6 +86,11 @@ const RegelnRoute = RegelnRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecretsRoute = SecretsRouteImport.update({
+  id: '/secrets',
+  path: '/secrets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/impressum': typeof ImpressumRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/secrets': typeof SecretsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/a/$token': typeof ATokenRoute
   '/berater/sms-nummer': typeof BeraterSmsNummerRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/impressum': typeof ImpressumRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/secrets': typeof SecretsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/a/$token': typeof ATokenRoute
   '/berater/sms-nummer': typeof BeraterSmsNummerRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/impressum': typeof ImpressumRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/secrets': typeof SecretsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/a/$token': typeof ATokenRoute
   '/berater_/sms-nummer': typeof BeraterSmsNummerRoute
@@ -238,6 +247,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/regeln'
     | '/reset-password'
+    | '/secrets'
     | '/admin'
     | '/a/$token'
     | '/berater/sms-nummer'
@@ -262,6 +272,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/regeln'
     | '/reset-password'
+    | '/secrets'
     | '/admin'
     | '/a/$token'
     | '/berater/sms-nummer'
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/regeln'
     | '/reset-password'
+    | '/secrets'
     | '/_authenticated/admin'
     | '/a/$token'
     | '/berater_/sms-nummer'
@@ -313,6 +325,7 @@ export interface RootRouteChildren {
   ImpressumRoute: typeof ImpressumRoute
   RegelnRoute: typeof RegelnRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SecretsRoute: typeof SecretsRoute
   ATokenRoute: typeof ATokenRoute
   BeraterSmsNummerRoute: typeof BeraterSmsNummerRoute
   ETokenRoute: typeof ETokenRoute
@@ -403,6 +416,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/secrets': {
+      id: '/secrets'
+      path: '/secrets'
+      fullPath: '/secrets'
+      preLoaderRoute: typeof SecretsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -515,6 +535,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImpressumRoute: ImpressumRoute,
   RegelnRoute: RegelnRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SecretsRoute: SecretsRoute,
   ATokenRoute: ATokenRoute,
   BeraterSmsNummerRoute: BeraterSmsNummerRoute,
   ETokenRoute: ETokenRoute,

@@ -1,5 +1,10 @@
 # Aktuelle Aufgaben
 
+## smsFUX Secrets
+- [x] Viertes Produkt auf der Startseite mit Whitelabel-Abo und eigener Domain
+- [x] Eigene Secrets-Unterseite und Verlinkung im Menü und in der Fußzeile
+- [x] Startseite und Secrets-Seite auf Handy und Desktop prüfen
+
 ## Kundendetails
 - [x] Guthaben beim Erledigen von Verlängerung/Kündigung abziehen, Abbuchungen anzeigen
 - [x] Guthaben je Kunde manuell in Euro speichern und ändern
