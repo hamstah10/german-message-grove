@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { MessageSquareText, ScrollText, Smartphone } from "lucide-react";
+import { Mail, MessageSquareText, Smartphone } from "lucide-react";
+import { OPERATOR } from "@/lib/legal";
 
 import { BrandMark, BrandName } from "@/components/brand-mark";
 
@@ -28,47 +29,66 @@ export function SiteHeader() {
             <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
             Angebote
           </Link>
-          <Link
-            to="/regeln"
-            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
-            activeProps={{ className: "bg-secondary text-foreground" }}
-          >
-            <ScrollText className="size-4 shrink-0" aria-hidden="true" />
-            Regeln
-          </Link>
         </nav>
       </div>
     </header>
   );
 }
 
+const FOOTER_LINK = "text-primary-foreground/80 underline-offset-4 hover:text-primary-foreground hover:underline";
+const FOOTER_HEADING = "text-xs font-semibold uppercase tracking-wide text-highlight";
+
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-border">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>smsFUX – virtuelle Nummern zum Empfangen von SMS. Kein SMS-Versand.</p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          <Link to="/esim" className="underline-offset-4 hover:text-foreground hover:underline">
-            eSIM
+    <footer className="mt-16 bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+        <div>
+          <Link to="/" className="flex items-center gap-2.5">
+            <BrandMark className="size-9 shrink-0" />
+            <span className="font-display text-xl font-extrabold tracking-tight" aria-label="smsFUX">
+              sms<span className="text-highlight">FUX</span>
+            </span>
           </Link>
-          <Link to="/regeln" className="underline-offset-4 hover:text-foreground hover:underline">
-            Nutzungsregeln
-          </Link>
-          <Link
-            to="/impressum"
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Impressum
-          </Link>
-          <Link
-            to="/datenschutz"
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Datenschutz
-          </Link>
-          <Link to="/admin" className="underline-offset-4 hover:text-foreground hover:underline">
-            Betreiber-Login
-          </Link>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
+            Virtuelle Nummern zum Empfangen von SMS und eSIMs für mobiles Internet. Kein SMS-Versand.
+          </p>
+        </div>
+
+        <nav aria-label="Angebot">
+          <h2 className={FOOTER_HEADING}>Angebot</h2>
+          <ul className="mt-4 space-y-2.5 text-sm">
+            <li><Link to="/" hash="angebote" className={FOOTER_LINK}>SMS-Nummern</Link></li>
+            <li><Link to="/esim" className={FOOTER_LINK}>eSIM</Link></li>
+          </ul>
+        </nav>
+
+        <nav aria-label="Rechtliches">
+          <h2 className={FOOTER_HEADING}>Rechtliches</h2>
+          <ul className="mt-4 space-y-2.5 text-sm">
+            <li><Link to="/regeln" className={FOOTER_LINK}>Nutzungsregeln</Link></li>
+            <li><Link to="/impressum" className={FOOTER_LINK}>Impressum</Link></li>
+            <li><Link to="/datenschutz" className={FOOTER_LINK}>Datenschutz</Link></li>
+          </ul>
+        </nav>
+
+        <div>
+          <h2 className={FOOTER_HEADING}>Kontakt</h2>
+          <address className="mt-4 space-y-2.5 text-sm not-italic text-primary-foreground/80">
+            <p>{OPERATOR.name}</p>
+            {OPERATOR.email && (
+              <a href={`mailto:${OPERATOR.email}`} className={`${FOOTER_LINK} flex min-w-0 items-center gap-2`}>
+                <Mail className="size-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-all">{OPERATOR.email}</span>
+              </a>
+            )}
+          </address>
+        </div>
+      </div>
+
+      <div className="border-t border-primary-foreground/15">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>© {OPERATOR.name} · smsFUX</p>
+          <Link to="/admin" className="underline-offset-4 hover:text-primary-foreground hover:underline">Betreiber-Login</Link>
         </div>
       </div>
     </footer>
