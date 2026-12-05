@@ -16,6 +16,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/copy-button";
 import { Input } from "@/components/ui/input";
+import { CustomerDataTable } from "@/components/admin/customer-data-table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { formatMoney } from "@/lib/sms-rules";
 import { Label } from "@/components/ui/label";
 import { EsimDetails } from "@/components/admin/esim-accounts";
@@ -37,6 +39,8 @@ export function CustomersTab() {
   const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => load(), refetchOnWindowFocus: false });
   const form = useRef<HTMLFormElement>(null);
   const [removal, setRemoval] = useState<Removal | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedCustomer = customers.data?.find((customer) => customer.id === selectedId);
   const create = useAdminAction((input: OwnCustomerInput) => createFn({ data: input }), { success: "Kunde angelegt.", onDone: () => form.current?.reset() });
   const remove = useAdminAction(
     (target: Removal) => (target.kind === "customer" ? deleteFn : target.kind === "number" ? removeNumberFn : removeFn)({ data: { id: target.id } }),
@@ -68,12 +72,13 @@ export function CustomersTab() {
     {openWishes > 0 && <p role="status" className="rounded-lg border border-highlight/40 bg-highlight/10 p-4 text-sm font-medium">{openWishes === 1 ? "1 offener Kundenwunsch" : `${openWishes} offene Kundenwünsche`} – siehe unten beim jeweiligen Kunden.</p>}
     {customers.isPending && <p role="status" className="text-sm text-muted-foreground">Kunden werden geladen …</p>}
     {customers.isError && <p role="alert" className="text-sm text-destructive">Die Kunden konnten nicht geladen werden.</p>}
-    {customers.data?.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Kunden angelegt.</p>}
-    <ul className="grid gap-4 xl:grid-cols-2" aria-label="Kunden">
-      {customers.data?.map((customer) => <li key={customer.id} className="min-w-0">
-        <CustomerCard customer={customer} onRemove={setRemoval} />
-      </li>)}
-    </ul>
+    {customers.data && <CustomerDataTable customers={customers.data} onOpen={setSelectedId} onRemove={(customer) => setRemoval({ kind: "customer", id: customer.id, label: customer.name })} />}
+    <Dialog open={!!selectedCustomer} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-lg">
+        <DialogHeader><DialogTitle>Kundendetails</DialogTitle><DialogDescription>eSIMs, SMS Nummern, Aufträge und Profilzugang</DialogDescription></DialogHeader>
+        {selectedCustomer && <CustomerCard customer={selectedCustomer} onRemove={setRemoval} />}
+      </DialogContent>
+    </Dialog>
 
     <AlertDialog open={removal !== null} onOpenChange={(open) => { if (!open) setRemoval(null); }}>
       <AlertDialogContent>
@@ -133,7 +138,7 @@ function CustomerCard({ customer, onRemove }: { customer: OwnCustomer; onRemove:
     add.mutate(parsed.data);
   };
 
-  return <article className="min-w-0 rounded-xl border border-border bg-card p-4">
+  return <article className="min-w-0">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
       <div className="min-w-0">
         <h3 className="break-words font-semibold">{customer.name}</h3>
