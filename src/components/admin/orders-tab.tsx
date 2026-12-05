@@ -1,4 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { CopyButton } from "@/components/copy-button";
@@ -14,10 +15,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -29,18 +33,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { reissueLinkFn, retryOrderFn, revokeLinkFn } from "@/lib/admin.functions";
+import { deleteOrderFn, reissueLinkFn, retryOrderFn, revokeLinkFn, setOrderEmailFn } from "@/lib/admin.functions";
 import type { AdminOrder } from "@/lib/admin.server";
 import { formatDateTime, formatProviderEur } from "@/lib/format";
-import { durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
+import { checkOrderDelete, durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
 import { useAdminAction } from "./use-admin-action";
 
 export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number | null }) {
   const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
   const [newLink, setNewLink] = useState<string | null>(null);
+  const [editOrder, setEditOrder] = useState<AdminOrder | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminOrder | null>(null);
+  const [emailProblem, setEmailProblem] = useState<string | null>(null);
+  const deleteCheck = deleteTarget
+    ? checkOrderDelete({ paymentStatus: deleteTarget.paymentStatus, fulfillmentStatus: deleteTarget.fulfillmentStatus, hasNumber: deleteTarget.providerNumberId != null })
+    : null;
 
   const retry = useAdminAction(useServerFn(retryOrderFn), { success: "Nummer bereitgestellt" });
   const revoke = useAdminAction(useServerFn(revokeLinkFn), { success: "Link gesperrt" });
+  const saveEmail = useAdminAction(useServerFn(setOrderEmailFn), {
+    success: "E-Mail-Adresse gespeichert",
+    onDone: () => setEditOrder(null),
+  });
+  const remove = useAdminAction(useServerFn(deleteOrderFn), { success: "Bestellung gelöscht" });
   const reissue = useAdminAction(useServerFn(reissueLinkFn), {
     success: "Neuer Link erstellt",
     onDone: (result) => setNewLink(`${window.location.origin}/n/${result.token}`),
@@ -148,6 +163,24 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
                           Link sperren
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Bestellung von ${order.buyerEmail} bearbeiten`}
+                        onClick={() => { setEmailProblem(null); setEditOrder(order); }}
+                      >
+                        <Pencil /> Bearbeiten
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        aria-label={`Bestellung von ${order.buyerEmail} löschen`}
+                        disabled={remove.isPending}
+                        onClick={() => setDeleteTarget(order)}
+                      >
+                        <Trash2 /> Löschen
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -183,6 +216,70 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
             >
               Nummer kaufen
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={editOrder !== null} onOpenChange={(open) => !open && setEditOrder(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Bestellung bearbeiten</DialogTitle>
+            <DialogDescription>
+              {editOrder && `${editOrder.countryName} · ${numberTypeLabel(editOrder.numberType)} · ${durationLabel(editOrder.duration)} · ${formatMoney(editOrder.priceCents, editOrder.currency)}`}
+              . Du kannst die E-Mail-Adresse des Käufers berichtigen; Preis, Zahlung und Nummer bleiben, wie sie bestellt wurden.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!editOrder) return;
+              const input = event.currentTarget.elements.namedItem("email");
+              const email = input instanceof HTMLInputElement ? input.value.trim() : "";
+              if (!input || !(input instanceof HTMLInputElement) || !input.checkValidity() || !email) {
+                setEmailProblem("Bitte eine gültige E-Mail-Adresse eingeben.");
+                return;
+              }
+              setEmailProblem(null);
+              saveEmail.mutate({ data: { orderId: editOrder.id, email } });
+            }}
+            noValidate
+          >
+            <div className="space-y-2">
+              <Label htmlFor="order-email">E-Mail-Adresse des Käufers</Label>
+              <Input id="order-email" name="email" type="email" maxLength={255} required defaultValue={editOrder?.buyerEmail ?? ""} key={editOrder?.id ?? "none"} />
+              {emailProblem && <p role="alert" className="text-sm text-destructive">{emailProblem}</p>}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditOrder(null)}>Abbrechen</Button>
+              <Button type="submit" disabled={saveEmail.isPending}>Speichern</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{deleteCheck?.allowed === false ? "Löschen gerade nicht möglich" : "Bestellung endgültig löschen?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && `Bestellung von ${deleteTarget.buyerEmail} vom ${formatDateTime(deleteTarget.createdAt)}. `}
+              {deleteCheck?.allowed === false ? deleteCheck.reason : `${deleteCheck?.warning ?? ""} Das lässt sich nicht rückgängig machen.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{deleteCheck?.allowed === false ? "Schließen" : "Abbrechen"}</AlertDialogCancel>
+            {deleteCheck?.allowed && (
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (deleteTarget) remove.mutate({ data: { orderId: deleteTarget.id } });
+                  setDeleteTarget(null);
+                }}
+              >
+                Endgültig löschen
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

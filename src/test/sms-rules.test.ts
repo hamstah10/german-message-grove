@@ -268,3 +268,18 @@ describe("dollar amounts in euros", () => {
     expect(offerMargin(usdToEur(4.99, 0.9), 1000)).toEqual({ marginCents: 551, percent: 55 });
   });
 });
+
+describe("deleting an order", () => {
+  it("is refused while its number is being bought", async () => {
+    const { checkOrderDelete } = await import("@/lib/sms-rules");
+    expect(checkOrderDelete({ paymentStatus: "paid", fulfillmentStatus: "provisioning", hasNumber: false }).allowed).toBe(false);
+  });
+  it("is allowed otherwise and says what is lost", async () => {
+    const { checkOrderDelete } = await import("@/lib/sms-rules");
+    const withNumber = checkOrderDelete({ paymentStatus: "paid", fulfillmentStatus: "ready", hasNumber: true });
+    expect(withNumber).toMatchObject({ allowed: true, warning: expect.stringContaining("private Link") });
+    const open = checkOrderDelete({ paymentStatus: "pending", fulfillmentStatus: "none", hasNumber: false });
+    expect(open).toMatchObject({ allowed: true, warning: expect.stringContaining("Zahlung ist noch offen") });
+    expect(checkOrderDelete({ paymentStatus: "expired", fulfillmentStatus: "none", hasNumber: false }).allowed).toBe(true);
+  });
+});

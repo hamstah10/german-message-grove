@@ -465,6 +465,35 @@ export async function revokeLink(orderId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+/** Corrects the buyer's e-mail address on an order; nothing else about a placed order is editable. */
+export async function setOrderEmail(orderId: string, email: string): Promise<ActionResult> {
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .update({ buyer_email: email, updated_at: new Date().toISOString() })
+    .eq("id", orderId)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: "Die E-Mail-Adresse konnte nicht gespeichert werden." };
+  return { ok: true };
+}
+
+/** Removes an order for good. The condition keeps an order whose number is being bought right now. */
+export async function deleteOrder(orderId: string): Promise<ActionResult> {
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .delete()
+    .eq("id", orderId)
+    .neq("fulfillment_status", "provisioning")
+    .select("id");
+  if (error) {
+    console.error("[admin] could not delete order", orderId, error);
+    return { ok: false, error: "Die Bestellung konnte nicht gelöscht werden." };
+  }
+  if (!data?.length) {
+    return { ok: false, error: "Die Bestellung wird gerade bereitgestellt oder existiert nicht mehr." };
+  }
+  return { ok: true };
+}
+
 export interface AdminSms {
   id: number;
   from: string;

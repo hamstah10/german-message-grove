@@ -9,6 +9,7 @@ import {
   claimMailbox,
   deleteMail,
   deleteOffer,
+  deleteOrder,
   importAllOffers,
   loadDashboard,
   loadMailBody,
@@ -23,6 +24,7 @@ import {
   saveOffer,
   setOfferActive,
   setOfferPrice,
+  setOrderEmail,
   setServiceVerifyLink,
 } from "./admin.server";
 import {
@@ -159,6 +161,24 @@ export const revokeLinkFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return revokeLink(data.orderId);
+  });
+
+export const setOrderEmailFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ orderId: z.string().uuid(), email: z.string().trim().toLowerCase().email().max(255) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return setOrderEmail(data.orderId, data.email);
+  });
+
+export const deleteOrderFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ orderId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return deleteOrder(data.orderId);
   });
 
 export const getNumberInboxFn = createServerFn({ method: "GET" })

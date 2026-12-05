@@ -257,3 +257,26 @@ export function parseExternalLink(input: string): ExternalLinkResult {
   }
   return { ok: true, url: parsed.toString() };
 }
+
+export type OrderDeleteCheck = { allowed: true; warning: string } | { allowed: false; reason: string };
+
+/** Whether the owner may delete an order, and what is lost with it. The number itself is never touched. */
+export function checkOrderDelete(order: {
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  hasNumber: boolean;
+}): OrderDeleteCheck {
+  if (order.fulfillmentStatus === "provisioning") {
+    return { allowed: false, reason: "Für diese Bestellung wird gerade eine Nummer gekauft. Bitte warte, bis das abgeschlossen ist." };
+  }
+  if (order.hasNumber) {
+    return { allowed: true, warning: "Der private Link des Käufers funktioniert danach nicht mehr. Die Nummer selbst bleibt bestehen und steht weiter unter „Meine Nummern“, dort ohne Käufer." };
+  }
+  if (order.paymentStatus === "paid") {
+    return { allowed: true, warning: "Diese Bestellung ist bezahlt, aber es wurde noch keine Nummer bereitgestellt. Nach dem Löschen kannst du sie nicht mehr bereitstellen." };
+  }
+  if (order.paymentStatus === "pending") {
+    return { allowed: true, warning: "Die Zahlung ist noch offen. Bezahlt der Käufer danach doch noch, gibt es keine Bestellung mehr dazu und er erhält keine Nummer." };
+  }
+  return { allowed: true, warning: "Die Bestellung wird endgültig entfernt." };
+}
