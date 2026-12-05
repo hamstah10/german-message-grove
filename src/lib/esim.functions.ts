@@ -4,7 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
 import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
-import { listProviderPlans } from "@/lib/esim-provider.server";
+import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
+import { esimLookupSchema, type EsimLookupResult } from "@/lib/esim-account";
 import { parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
 import { createPublicClient } from "@/lib/shop.server";
 import { MIN_PRICE_CENTS } from "@/lib/sms-rules";
@@ -62,4 +63,31 @@ export const setEsimPlanHiddenFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return setEsimPlanHidden(context.supabase, data.planId, data.hidden);
+  });
+
+export const getAdminEsimOrders = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    try {
+      return { ok: true as const, ...await listEsimOrders() };
+    } catch {
+      return { ok: false as const, error: "Die eSIM-Bestellübersicht konnte nicht abgerufen werden. Bitte erneut versuchen." };
+    }
+  });
+
+export const lookupAdminEsim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => esimLookupSchema.parse(data))
+  .handler(async ({ data, context }): Promise<EsimLookupResult> => {
+    await assertAdmin(context.supabase, context.userId);
+    try {
+      return data.kind === "customer"
+        ? { ok: true, kind: "customer", ...await readEsimCustomer(data.value) }
+        : { ok: true, kind: "esim", ...await readEsimDetails(data.value) };
+    } catch (error) {
+      return { ok: false, error: error instanceof EsimProviderError && error.status === 404
+        ? "Nicht gefunden. Bitte die Kennung prüfen; ohne Zugangsschlüssel ist nur das angezeigte Beispiel abrufbar."
+        : "Die Angaben konnten nicht abgerufen werden. Bitte die Kennung prüfen oder erneut versuchen." };
+    }
   });

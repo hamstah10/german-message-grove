@@ -1,6 +1,8 @@
 // eSIM partner API (reseller account) through the Lovable connector gateway. Server only.
 // Until the owner's access token is connected, the price list comes from built-in example data.
 import type { ProviderPlan } from "@/lib/esim-rules";
+import { z } from "zod";
+import { esimCustomerSchema, esimInfoSchema, esimOrderSchema, type EsimCustomer, type EsimInfo, type EsimOrder } from "@/lib/esim-account";
 
 // Slug of the custom connector that will hold the partner token (sent as the `token` query parameter).
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_esim_partner";
@@ -102,4 +104,42 @@ export function issueEsim(planId: string, paymentId: string): Promise<ProviderEs
 
 export function getEsimInfo(iccid: string): Promise<ProviderEsim> {
   return call<ProviderEsim>("/sim_info", { iccid });
+}
+
+// Synthetic support examples: never purchased, never used to call live endpoints.
+const EXAMPLE_ICCID = "8900000000000000001";
+function exampleEsim(): EsimInfo {
+  return esimInfoSchema.parse({
+    iccid: EXAMPLE_ICCID, user_id: "1001", msisdn: null, status_qr: "Enabled",
+    active_plan_id: "mock-de-30d-5", created_at: "2026-12-01 08:00:00",
+    plan_activated_at: "2026-12-01 09:00:00", plan_expired_at: "2026-12-31 09:00:00",
+    data_package_mb: 5120, data_used_mb: 1024, data_left_mb: 4096,
+  });
+}
+
+/** Read-only account history. The API has no documented pagination; cap the admin response explicitly. */
+export async function listEsimOrders(): Promise<{ orders: EsimOrder[]; demo: boolean; truncated: boolean }> {
+  if (!esimProviderConfigured()) return {
+    orders: [esimOrderSchema.parse({ id: "example-1", user_id: "1001", iccid: EXAMPLE_ICCID, plan_id: "mock-de-30d-5", cost_eur: "3.65", created_at: "2026-12-01 08:00:00", payment_id: "Beispiel – keine Zahlung" })],
+    demo: true, truncated: false,
+  };
+  const orders = z.array(esimOrderSchema).parse(await call<unknown>("/orders"));
+  orders.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return { orders: orders.slice(0, 200), demo: false, truncated: orders.length > 200 };
+}
+
+export async function readEsimCustomer(userId: string): Promise<{ customer: EsimCustomer; demo: boolean }> {
+  if (!esimProviderConfigured()) {
+    if (userId !== "1001") throw new EsimProviderError(404, "Example customer not found");
+    return { customer: esimCustomerSchema.parse({ id: "1001", email: "beispiel@example.com", created_at: "2026-12-01 08:00:00", esim_change_count: 0, esims: [exampleEsim()] }), demo: true };
+  }
+  return { customer: esimCustomerSchema.parse(await call<unknown>("/user", { user_id: userId })), demo: false };
+}
+
+export async function readEsimDetails(iccid: string): Promise<{ esim: EsimInfo; demo: boolean }> {
+  if (!esimProviderConfigured()) {
+    if (iccid !== EXAMPLE_ICCID) throw new EsimProviderError(404, "Example eSIM not found");
+    return { esim: exampleEsim(), demo: true };
+  }
+  return { esim: esimInfoSchema.parse(await call<unknown>("/sim_info", { iccid })), demo: false };
 }

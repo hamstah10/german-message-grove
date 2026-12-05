@@ -14,6 +14,7 @@ import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, volumeLabel, type
 import { formatMoney, offerMargin, parsePriceToCents } from "@/lib/sms-rules";
 
 import { useAdminAction } from "./use-admin-action";
+import { EsimAccounts } from "./esim-accounts";
 
 /** The owner's eSIM area: connection state, every tariff with cost, sale price, margin and shop visibility. */
 export function EsimTab() {
@@ -128,15 +129,9 @@ export function EsimTab() {
             )}
           </section>
 
-          <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
-            <h2 className="text-xl font-semibold">Verkaufte eSIMs</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Noch keine. Sobald eSIMs im Shop buchbar sind, erscheinen hier die Bestellungen mit QR-Code und
-              Datenverbrauch.
-            </p>
-          </section>
         </>
       )}
+      <EsimAccounts />
     </div>
   );
 }

@@ -14,6 +14,8 @@
 - [x] Schnittstelle mit Beispieldaten anbinden
 - [ ] Zugangsschlüssel verbinden und echte Tarife prüfen (wartet auf den Schlüssel des Betreibers)
 - [ ] eSIM-Buchung mit Bezahlung und QR-Code-Ausgabe (nach dem Schlüssel)
+- [x] Kunden- und eSIM-Abfragen im Admin mit gekennzeichneten Beispielen anzeigen und mobil prüfen
+- [ ] Kunden- und eSIM-Abfragen mit echten Daten prüfen (wartet auf den Zugangsschlüssel)
 
 ## Startseite und Verwaltung (5. Dez.)
 - [x] Wechsler SMS Nummer / eSIM oben auf der Startseite
