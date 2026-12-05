@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddTopup, creditAfterDeduction, customerCreditSchema, MAX_OPEN_TOPUPS, parseCustomerCredit, parsePaysafeCode, parseTopupAmount, bookTopupSchema, topupIncomeTotals } from "@/lib/customer-credit";
+import { canAddTopup, creditAfterDeduction, customerCreditSchema, MAX_OPEN_TOPUPS, parseCustomerCredit, parsePaysafeCode, parseTopupAmount, bookTopupSchema, topupIncomeTotals, topupRedemptionState } from "@/lib/customer-credit";
 
 describe("manually recorded customer credit in EUR", () => {
   it("stores the entered euros exactly in cents", () => {
@@ -54,6 +54,13 @@ describe("top-up by paysafe code", () => {
 });
 
 describe("top-ups booked as income", () => {
+  it("does not treat a booked code as redeemed", () => {
+    expect(topupRedemptionState({ code: "1234567890123456", redeemedAt: null })).toBe("pending");
+  });
+  it("requires explicit redemption confirmation, not a missing code", () => {
+    expect(topupRedemptionState({ code: null, redeemedAt: "2026-12-05T10:36:00Z" })).toBe("redeemed");
+    expect(topupRedemptionState({ code: null, redeemedAt: null })).toBe("unknown");
+  });
   const id = "3f2b1c9e-8a47-4d1e-9b6a-5c2d7e8f9a01";
   it("books only an amount between 1 and 1.000 euros", () => {
     expect(bookTopupSchema.safeParse({ id, amountCents: 2500 }).success).toBe(true);

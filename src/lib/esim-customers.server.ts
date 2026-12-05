@@ -27,15 +27,15 @@ const toOrders = (rows: OrderRow[]): CustomerOrder[] => rows.flatMap((row) => (i
   ? [{ id: row.id, kind: row.kind, itemLabel: row.item_label, priceCents: row.price_cents, note: row.note, createdAt: row.created_at }]
   : []));
 
-type IncomeRow = { id: string; customer_id: string | null; customer_name: string; amount_cents: number; stated_cents: number; code_end: string; created_at: string };
-const toIncome = (row: IncomeRow): TopupIncome => ({ id: row.id, customerId: row.customer_id, customerName: row.customer_name, amountCents: row.amount_cents, statedCents: row.stated_cents, codeEnd: row.code_end, bookedAt: row.created_at });
+type IncomeRow = { id: string; customer_id: string | null; customer_name: string; amount_cents: number; stated_cents: number; code_end: string; code: string | null; redeemed_at: string | null; created_at: string };
+const toIncome = (row: IncomeRow): TopupIncome => ({ id: row.id, customerId: row.customer_id, customerName: row.customer_name, amountCents: row.amount_cents, statedCents: row.stated_cents, codeEnd: row.code_end, code: row.code, redeemedAt: row.redeemed_at, bookedAt: row.created_at });
 
 export const TOPUP_INCOME_LIMIT = 1000;
 /** Booked top-ups of all customers, deleted ones included, newest first. */
 export async function loadTopupIncome(supabase: Client): Promise<{ entries: TopupIncome[]; truncated: boolean }> {
   const { data, error } = await supabase
     .from("customer_topup_income")
-    .select("id, customer_id, customer_name, amount_cents, stated_cents, code_end, created_at")
+    .select("id, customer_id, customer_name, amount_cents, stated_cents, code_end, code, redeemed_at, created_at")
     .order("created_at", { ascending: false })
     .limit(TOPUP_INCOME_LIMIT + 1);
   if (error) throw new Error(`Could not load topup income: ${error.message}`);
@@ -43,7 +43,7 @@ export async function loadTopupIncome(supabase: Client): Promise<{ entries: Topu
   return { entries: rows.slice(0, TOPUP_INCOME_LIMIT).map(toIncome), truncated: rows.length > TOPUP_INCOME_LIMIT };
 }
 
-/** The owner redeemed the code: it becomes income with the amount he names, and the stored code is removed in the same transaction. */
+/** Books income and transfers the full code into the booking, without redeeming it. */
 export async function bookCustomerTopup(supabase: Client, input: BookTopupInput): Promise<Result> {
   const { data, error } = await supabase.rpc("book_customer_topup", { _id: input.id, _amount_cents: input.amountCents });
   if (error) return failed("could not book topup", error);
@@ -52,7 +52,14 @@ export async function bookCustomerTopup(supabase: Client, input: BookTopupInput)
   return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
 }
 
-/** Removes a booking made by mistake. The code is already gone; credit is not changed. */
+/** Explicit owner confirmation after external redemption; no amount or credit changes. */
+export async function markCustomerTopupRedeemed(supabase: Client, id: string): Promise<Result> {
+  const { data, error } = await supabase.rpc("mark_customer_topup_redeemed", { _id: id });
+  if (error) return failed("could not mark topup redeemed", error);
+  return data === "ok" ? { ok: true } : { ok: false, error: "Dieser Code ist nicht mehr zum Einlösen verfügbar." };
+}
+
+/** Removes a booking made by mistake, including any retained code; credit is not changed. */
 export async function deleteTopupIncome(supabase: Client, id: string): Promise<Result> {
   const { error } = await supabase.from("customer_topup_income").delete().eq("id", id);
   return error ? failed("could not delete topup income", error) : { ok: true };
@@ -61,7 +68,7 @@ export async function deleteTopupIncome(supabase: Client, id: string): Promise<R
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, credit_cents, installfux_id, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, created_at)")
+    .select("id, name, email, note, credit_cents, installfux_id, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, code, redeemed_at, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })

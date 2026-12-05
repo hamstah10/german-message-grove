@@ -139,33 +139,39 @@ export type Database = {
       customer_topup_income: {
         Row: {
           amount_cents: number
+          code: string | null
           code_end: string
           created_at: string
           customer_id: string | null
           customer_name: string
           handed_in_at: string
           id: string
+          redeemed_at: string | null
           stated_cents: number
         }
         ComputedFields: never
         Insert: {
           amount_cents: number
+          code?: string | null
           code_end: string
           created_at?: string
           customer_id?: string | null
           customer_name: string
           handed_in_at: string
           id?: string
+          redeemed_at?: string | null
           stated_cents: number
         }
         Update: {
           amount_cents?: number
+          code?: string | null
           code_end?: string
           created_at?: string
           customer_id?: string | null
           customer_name?: string
           handed_in_at?: string
           id?: string
+          redeemed_at?: string | null
           stated_cents?: number
         }
         Relationships: [
@@ -657,6 +663,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      mark_customer_topup_redeemed: { Args: { _id: string }; Returns: string }
       settle_customer_wish: {
         Args: { _amount_cents: number; _id: string; _target: string }
         Returns: string

@@ -63,3 +63,5 @@ use the editor.
 - **Wizard and hero state.** `esim-wizard.tsx` keeps its choices in the URL search of `/esim` (`ziel`, `art`, `tarif`), the home hero its product in `produkt`. Why: same as the number picker.
 - **Advisor.** `/berater` uses public catalogues and `advisor-rules.ts`, then links to the picker, never purchases. Service choices describe OTP use, not verified compatibility. Why: no duplicate checkout or guarantees.
 - **Service logos.** Static SVGs in `public/services/` via `src/components/service-logo.tsx`; no file means the SMS icon. Why: no broken images.
+
+- Paysafe: see src/components/admin/AGENTS.md.

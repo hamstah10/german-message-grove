@@ -56,12 +56,18 @@ export const topupSchema = z.object({
 });
 export type TopupInput = z.infer<typeof topupSchema>;
 
-/** The owner confirms a redeemed code with the amount it was really worth; only then it counts as income. */
+/** The owner books income independently of redeeming the code. */
 export const bookTopupSchema = z.object({
   id: z.string().uuid(),
   amountCents: z.number().int().min(TOPUP_MIN_CENTS).max(TOPUP_MAX_CENTS),
 });
 export type BookTopupInput = z.infer<typeof bookTopupSchema>;
+
+/** A missing legacy code is not proof of redemption. */
+export function topupRedemptionState(entry: { code: string | null; redeemedAt: string | null }): "pending" | "redeemed" | "unknown" {
+  if (entry.redeemedAt !== null) return "redeemed";
+  return entry.code !== null ? "pending" : "unknown";
+}
 
 /** Income from booked top-ups: everything, and what was booked since the start of the given month. */
 export function topupIncomeTotals(entries: { amountCents: number; bookedAt: string }[], now: Date): { totalCents: number; monthCents: number; monthCount: number } {

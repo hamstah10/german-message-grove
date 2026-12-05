@@ -131,9 +131,9 @@ export function DashboardOverview() {
         {income.isError && <p role="alert" className="px-5 py-4 text-sm text-destructive">Die Aufladungen konnten nicht geladen werden.</p>}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-4">
           {[
-            { label: "Eingenommen diesen Monat", value: figure(income.isSuccess, formatMoney(incomeTotals.monthCents, "eur")) },
+            { label: "Gebucht diesen Monat", value: figure(income.isSuccess, formatMoney(incomeTotals.monthCents, "eur")) },
             { label: "Buchungen diesen Monat", value: figure(income.isSuccess, incomeTotals.monthCount) },
-            { label: "Eingenommen insgesamt", value: figure(income.isSuccess, formatMoney(incomeTotals.totalCents, "eur")) },
+            { label: "Gebucht insgesamt", value: figure(income.isSuccess, formatMoney(incomeTotals.totalCents, "eur")) },
             { label: "Noch nicht gebucht", value: figure(customers.isSuccess, openTopups) },
           ].map((item) => (
             <div key={item.label} className="min-w-0">
@@ -158,18 +158,19 @@ export function DashboardOverview() {
         {incomeEntries.length > 0 && (
           <ul className="divide-y divide-border border-t border-border" aria-label="Neueste gebuchte Aufladungen">
             {incomeEntries.slice(0, MAX_INCOME).map((entry) => (
-              <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-sm">
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{entry.customerName}</span>
-                  <span className="block truncate text-xs text-muted-foreground">Code endet auf {entry.codeEnd} · gebucht {formatEsimDate(entry.bookedAt)}</span>
+                  <span className="block break-words font-mono">{entry.code ? formatPaysafeCode(entry.code) : `Code endet auf ${entry.codeEnd}`}</span>
+                  <span className="block text-xs text-muted-foreground">Gebucht {formatEsimDate(entry.bookedAt)} · {entry.redeemedAt ? "Als eingelöst markiert" : entry.code ? "Einlösung noch offen" : "Einlösestatus unbekannt"}</span>
                 </span>
-                <span className="font-semibold tabular-nums text-signal-strong">+{formatMoney(entry.amountCents, "eur")}</span>
+                <span className="flex items-center gap-3">{entry.code && <CopyButton value={entry.code} label="Paysafe-Code kopieren" />}<span className="font-semibold tabular-nums text-signal-strong">+{formatMoney(entry.amountCents, "eur")}</span></span>
               </li>
             ))}
           </ul>
         )}
         <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-          Gezählt wird nur, was du nach dem Einlösen gebucht hast – eingereichte, noch offene Codes nicht. Die Aufladungen stehen getrennt von den Shop-Einnahmen, weil mit Guthaben bezahlte Käufe sonst doppelt zählen würden.{income.data?.truncated ? " Berücksichtigt sind die 1.000 neuesten Buchungen." : ""}
+          Gezählt werden deine Buchungen – unabhängig davon, ob du die Codes bereits eingelöst hast. Eingereichte, noch nicht gebuchte Codes zählen nicht. Die Aufladungen stehen getrennt von den Shop-Einnahmen, weil mit Guthaben bezahlte Käufe sonst doppelt zählen würden.{income.data?.truncated ? " Berücksichtigt sind die 1.000 neuesten Buchungen." : ""}
         </p>
       </section>
     </div>
