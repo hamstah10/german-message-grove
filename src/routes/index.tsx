@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -11,6 +12,10 @@ import {
   Smartphone,
   Wifi,
 } from "lucide-react";
+
+import { ESIM_REGION_NAMES, featuredEsimPlan, volumeLabel } from "@/lib/esim-rules";
+import { esimCatalogueQuery } from "@/lib/shop-queries";
+import { formatMoney } from "@/lib/sms-rules";
 
 const title = "smsFUX – SMS Nummer und eSIM online";
 const description =
@@ -74,6 +79,10 @@ const HERO: Record<
 function LandingPage() {
   const search = Route.useSearch();
   const product: HeroProduct = search.produkt === "esim" ? "esim" : "sms";
+  // The sales card fills in once the tariffs arrive; the page itself never waits for them.
+  const esim = useQuery({ ...esimCatalogueQuery, enabled: product === "esim" });
+  const featured = esim.data ? featuredEsimPlan(esim.data.plans) : null;
+  const bookable = esim.data?.bookable === true;
   const hero = HERO[product];
   const tabClass = (active: boolean) =>
     active
@@ -184,23 +193,46 @@ function LandingPage() {
                 <div key="esim" className="swap-in mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
                   <div className="flex items-center justify-between gap-4">
                     <span className="flex items-center gap-2 text-sm font-semibold">
-                      <Smartphone className="size-4 text-primary" aria-hidden="true" /> eSIM Europa
+                      <Smartphone className="size-4 text-primary" aria-hidden="true" /> eSIM {featured ? ESIM_REGION_NAMES[featured.region] : "Europa"}
                     </span>
                     <Wifi className="size-4 text-primary" aria-hidden="true" />
                   </div>
                   <div className="mt-5 flex items-end justify-between gap-4">
-                    <div>
-                      <p className="font-display text-4xl font-extrabold">10 GB</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Beispielpaket · 30 Tage</p>
+                    <div className="min-w-0">
+                      <p className="font-display text-4xl font-extrabold">{featured ? volumeLabel(featured.gb) : "Datenpakete"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {featured
+                          ? `${featured.days} ${featured.days === 1 ? "Tag" : "Tage"} gültig${esim.data?.demo ? " · Beispielpreis" : ""}`
+                          : "für Deutschland und Europa"}
+                      </p>
                     </div>
-                    <span className="flex size-16 items-center justify-center rounded-lg bg-secondary text-primary">
-                      <QrCode className="size-10" aria-hidden="true" />
-                    </span>
+                    {featured ? (
+                      <p className="shrink-0 font-display text-3xl font-extrabold tabular-nums text-primary">{formatMoney(featured.priceCents, "eur")}</p>
+                    ) : (
+                      <span className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                        <QrCode className="size-10" aria-hidden="true" />
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-5 h-2 rounded-full bg-secondary" aria-hidden="true">
-                    <div className="h-2 w-2/3 rounded-full bg-primary" />
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">6,7 GB von 10 GB übrig</p>
+                  {featured && bookable ? (
+                    <Link
+                      to="/esim/kaufen"
+                      search={{ tarif: featured.id }}
+                      className="mt-5 flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                    >
+                      Jetzt buchen <ArrowRight className="size-4" aria-hidden="true" />
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/esim"
+                      className="mt-5 flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-primary transition-colors hover:bg-secondary"
+                    >
+                      Alle Tarife ansehen <ArrowRight className="size-4" aria-hidden="true" />
+                    </Link>
+                  )}
+                  <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <QrCode className="size-4 shrink-0 text-primary" aria-hidden="true" /> QR-Code direkt nach der Zahlung, ohne Kundenkonto
+                  </p>
                 </div>
               )}
             </div>
@@ -312,12 +344,12 @@ function LandingPage() {
               {
                 icon: ShieldCheck,
                 title: "Klare Angaben erhalten",
-                text: "Du siehst Auswahl und Preis vor dem nächsten Schritt. Die eSIM-Buchung ist noch nicht freigeschaltet.",
+                text: "Du siehst Auswahl und Preis, bevor du bezahlst. Ein Kundenkonto brauchst du nicht.",
               },
               {
                 icon: Link2,
                 title: "Digital zugreifen",
-                text: "Bei der SMS Nummer führt dich dein privater Link direkt zur Nummer und zum Posteingang.",
+                text: "Dein privater Link führt dich zur Nummer mit Posteingang oder zu deiner eSIM mit QR-Code.",
               },
             ].map(({ icon: Icon, title: heading, text }, index) => (
               <li key={heading} className="reveal lift rounded-2xl border border-border bg-card p-6 shadow-card">

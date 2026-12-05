@@ -33,6 +33,79 @@ export type Database = {
         }
         Relationships: []
       }
+      esim_orders: {
+        Row: {
+          access_revoked_at: string | null
+          access_token_hash: string
+          buyer_email: string
+          claimed_at: string | null
+          cost_cents: number
+          created_at: string
+          currency: string
+          days: number
+          error_message: string | null
+          fulfillment_status: string
+          gb: number | null
+          iccid: string | null
+          id: string
+          payment_provider: string
+          payment_status: string
+          plan_id: string
+          price_cents: number
+          rampex_link_id: string | null
+          region: string
+          terms_accepted_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_revoked_at?: string | null
+          access_token_hash: string
+          buyer_email: string
+          claimed_at?: string | null
+          cost_cents: number
+          created_at?: string
+          currency?: string
+          days: number
+          error_message?: string | null
+          fulfillment_status?: string
+          gb?: number | null
+          iccid?: string | null
+          id?: string
+          payment_provider?: string
+          payment_status?: string
+          plan_id: string
+          price_cents: number
+          rampex_link_id?: string | null
+          region: string
+          terms_accepted_at: string
+          updated_at?: string
+        }
+        Update: {
+          access_revoked_at?: string | null
+          access_token_hash?: string
+          buyer_email?: string
+          claimed_at?: string | null
+          cost_cents?: number
+          created_at?: string
+          currency?: string
+          days?: number
+          error_message?: string | null
+          fulfillment_status?: string
+          gb?: number | null
+          iccid?: string | null
+          id?: string
+          payment_provider?: string
+          payment_status?: string
+          plan_id?: string
+          price_cents?: number
+          rampex_link_id?: string | null
+          region?: string
+          terms_accepted_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       esim_plan_settings: {
         Row: {
           hidden: boolean

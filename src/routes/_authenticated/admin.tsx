@@ -27,6 +27,7 @@ import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
 import { EsimAccounts } from "@/components/admin/esim-accounts";
 import { EsimAssistant } from "@/components/admin/esim-assistant";
+import { EsimSales } from "@/components/admin/esim-sales";
 import { EsimTab } from "@/components/admin/esim-tab";
 import { EmailTab } from "@/components/admin/email-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
@@ -57,6 +58,7 @@ const SECTIONS = [
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
   { key: "esim", label: "Tarife & Preise", group: "eSIM", icon: Smartphone },
+  { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM", icon: Receipt },
   { key: "esim-kunden", label: "Kunden & eSIMs", group: "eSIM", icon: Users },
   { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM", icon: Sparkles },
 ] as const;
@@ -355,6 +357,7 @@ function AdminPage() {
             </div>
           )}
           {data && section === "esim" && <EsimTab />}
+          {data && section === "esim-bestellungen" && <EsimSales />}
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "angebote" && (

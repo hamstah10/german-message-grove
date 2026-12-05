@@ -20,6 +20,8 @@ import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as RegelnRouteImport } from './routes/regeln'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as ETokenRouteImport } from './routes/e.$token'
+import { Route as EsimKaufenRouteImport } from './routes/esim_.kaufen'
 import { Route as KaufenOfferIdRouteImport } from './routes/kaufen.$offerId'
 import { Route as NTokenRouteImport } from './routes/n.$token'
 import { Route as ApiPublicPaymentsRampexRouteImport } from './routes/api/public/payments/rampex'
@@ -79,6 +81,16 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ETokenRoute = ETokenRouteImport.update({
+  id: '/e/$token',
+  path: '/e/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EsimKaufenRoute = EsimKaufenRouteImport.update({
+  id: '/esim_/kaufen',
+  path: '/esim/kaufen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KaufenOfferIdRoute = KaufenOfferIdRouteImport.update({
   id: '/kaufen/$offerId',
   path: '/kaufen/$offerId',
@@ -112,6 +124,8 @@ export interface FileRoutesByFullPath {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/e/$token': typeof ETokenRoute
+  '/esim/kaufen': typeof EsimKaufenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
@@ -128,6 +142,8 @@ export interface FileRoutesByTo {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/e/$token': typeof ETokenRoute
+  '/esim/kaufen': typeof EsimKaufenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
@@ -146,6 +162,8 @@ export interface FileRoutesById {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/e/$token': typeof ETokenRoute
+  '/esim_/kaufen': typeof EsimKaufenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
@@ -164,6 +182,8 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/admin'
+    | '/e/$token'
+    | '/esim/kaufen'
     | '/kaufen/$offerId'
     | '/n/$token'
     | '/api/public/payments/rampex'
@@ -180,6 +200,8 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/admin'
+    | '/e/$token'
+    | '/esim/kaufen'
     | '/kaufen/$offerId'
     | '/n/$token'
     | '/api/public/payments/rampex'
@@ -197,6 +219,8 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/_authenticated/admin'
+    | '/e/$token'
+    | '/esim_/kaufen'
     | '/kaufen/$offerId'
     | '/n/$token'
     | '/api/public/payments/rampex'
@@ -214,6 +238,8 @@ export interface RootRouteChildren {
   ImpressumRoute: typeof ImpressumRoute
   RegelnRoute: typeof RegelnRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ETokenRoute: typeof ETokenRoute
+  EsimKaufenRoute: typeof EsimKaufenRoute
   KaufenOfferIdRoute: typeof KaufenOfferIdRoute
   NTokenRoute: typeof NTokenRoute
   ApiPublicPaymentsRampexRoute: typeof ApiPublicPaymentsRampexRoute
@@ -299,6 +325,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/e/$token': {
+      id: '/e/$token'
+      path: '/e/$token'
+      fullPath: '/e/$token'
+      preLoaderRoute: typeof ETokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/esim_/kaufen': {
+      id: '/esim_/kaufen'
+      path: '/esim/kaufen'
+      fullPath: '/esim/kaufen'
+      preLoaderRoute: typeof EsimKaufenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/kaufen/$offerId': {
       id: '/kaufen/$offerId'
       path: '/kaufen/$offerId'
@@ -352,6 +392,8 @@ const rootRouteChildren: RootRouteChildren = {
   ImpressumRoute: ImpressumRoute,
   RegelnRoute: RegelnRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ETokenRoute: ETokenRoute,
+  EsimKaufenRoute: EsimKaufenRoute,
   KaufenOfferIdRoute: KaufenOfferIdRoute,
   NTokenRoute: NTokenRoute,
   ApiPublicPaymentsRampexRoute: ApiPublicPaymentsRampexRoute,

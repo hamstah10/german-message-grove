@@ -47,7 +47,7 @@ function Step({ number, title, done, locked, hint, children }: { number: number;
   );
 }
 
-export function EsimWizard({ plans, demo, search }: { plans: EsimPlan[]; demo: boolean; search: EsimSearch }) {
+export function EsimWizard({ plans, demo, bookable, search }: { plans: EsimPlan[]; demo: boolean; bookable: boolean; search: EsimSearch }) {
   const regions = ESIM_REGIONS.filter((entry) => plans.some((plan) => plan.region === entry));
   const region: EsimRegion | undefined = regions.find((entry) => entry === search.ziel);
   const regionPlans = region ? filterEsimPlans(plans, { region, volume: "all", days: "all" }) : [];
@@ -188,9 +188,15 @@ export function EsimWizard({ plans, demo, search }: { plans: EsimPlan[]; demo: b
               <span className="font-semibold">Preis</span>
               <span className="font-display text-3xl font-extrabold tabular-nums">{selected ? price(selected.priceCents) : "–"}</span>
             </div>
-            <Button className="mt-5 h-11 w-full" disabled>Bald buchbar</Button>
+            {bookable && selected ? (
+              <Button asChild className="mt-5 h-11 w-full">
+                <Link to="/esim/kaufen" search={{ tarif: selected.id }}>Jetzt buchen</Link>
+              </Button>
+            ) : (
+              <Button className="mt-5 h-11 w-full" disabled>{bookable ? "Jetzt buchen" : "Bald buchbar"}</Button>
+            )}
             <p className="mt-2 text-center text-xs text-muted-foreground">
-              {selected ? "Die Buchung startet in Kürze." : "Wähle links dein Paket aus."}
+              {!selected ? "Wähle links dein Paket aus." : bookable ? "Weiter zur Kasse. Ohne Kundenkonto." : "Die Buchung startet in Kürze."}
             </p>
             {region && (
               <Link to="/esim" search={{}} resetScroll={false} replace className="mt-4 flex items-center justify-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline">

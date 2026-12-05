@@ -43,6 +43,13 @@
       "when": 1796451599386,
       "tag": "0005_add_order_admin_note",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796451874453,
+      "tag": "0006_create_esim_orders",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowDown, Globe2, QrCode, Signal, Smartphone, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EsimWizard, type EsimSearch } from "@/components/esim-wizard";
+import { isEsimPlanId } from "@/lib/esim-rules";
 import { formatMoney } from "@/lib/sms-rules";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
 
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/esim")({
   validateSearch: (search: Record<string, unknown>): EsimSearch => {
     const ziel = readParam(search, "ziel");
     const art = readParam(search, "art");
-    const tarif = readParam(search, "tarif");
+    const tarif = isEsimPlanId(search["tarif"]) ? search["tarif"] : undefined;
     return { ...(ziel ? { ziel } : {}), ...(art ? { art } : {}), ...(tarif ? { tarif } : {}) };
   },
   head: () => ({
@@ -98,7 +99,7 @@ function EsimPage() {
         </div>
       </section>
 
-      <EsimWizard plans={data.plans} demo={data.demo} search={search} />
+      <EsimWizard plans={data.plans} demo={data.demo} bookable={data.bookable} search={search} />
 
       <section className="mx-auto grid max-w-6xl gap-8 border-y border-border px-4 py-10 sm:px-6 md:grid-cols-3">
         {[

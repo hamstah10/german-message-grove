@@ -13,7 +13,8 @@
 - [x] eSIM-Seite auf smsFUX umstellen, Anbietername entfernen
 - [x] Schnittstelle mit Beispieldaten anbinden
 - [ ] Zugangsschlüssel verbinden und echte Tarife prüfen (wartet auf den Schlüssel des Betreibers)
-- [ ] eSIM-Buchung mit Bezahlung und QR-Code-Ausgabe (nach dem Schlüssel)
+- [x] eSIM-Buchung gebaut: Kasse, Rampex-Zahlung, Ausgabe mit QR-Code, Verkäufe im Admin, Verkaufskarte auf der Startseite
+- [ ] Erste echte eSIM-Buchung mit Live-Tarifen prüfen (wartet auf den Zugangsschlüssel)
 - [x] Kunden- und eSIM-Abfragen im Admin mit gekennzeichneten Beispielen anzeigen und mobil prüfen
 - [ ] Kunden- und eSIM-Abfragen mit echten Daten prüfen (wartet auf den Zugangsschlüssel)
 

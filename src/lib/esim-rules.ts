@@ -47,9 +47,20 @@ function planRegion(plan: ProviderPlan): EsimRegion | null {
   return null;
 }
 
+/** The one shape a tariff ID may have: the price list, the URL (`tarif`) and the checkout all use it. */
+export const ESIM_PLAN_ID_PATTERN = /^[\w.:-]{1,100}$/;
+export function isEsimPlanId(value: unknown): value is string {
+  return typeof value === "string" && ESIM_PLAN_ID_PATTERN.test(value);
+}
+
 /** Reads one provider plan; returns null for plans outside the shop's regions or with unusable values. */
 export function parseProviderPlan(plan: ProviderPlan): EsimPlanCost | null {
   const id = text(plan["id"]);
+  if (!isEsimPlanId(id)) return null;
+  // Prices are sold as euros and volumes shown as GB: a plan that names another unit is not offered.
+  const currency = text(plan["currency"]);
+  const unit = text(plan["data_unit"]);
+  if ((currency && currency.toUpperCase() !== "EUR") || (unit && unit.toUpperCase() !== "GB")) return null;
   const region = planRegion(plan);
   const days = Number(text(plan["days"]));
   const price = Number(text(plan["price"]));
@@ -99,4 +110,69 @@ export function filterEsimPlans(plans: EsimPlan[], filters: EsimFilters): EsimPl
     .filter((plan) => filters.days === "all" || plan.days === Number(filters.days))
     .sort((a, b) => ESIM_REGIONS.indexOf(a.region) - ESIM_REGIONS.indexOf(b.region)
       || a.days - b.days || (a.gb ?? Infinity) - (b.gb ?? Infinity));
+}
+
+/** A real eSIM can be sold only with live tariffs and a working payment method; example tariffs are never sold. */
+export function esimBookable(state: { demo: boolean; paymentAvailable: boolean }): boolean {
+  return !state.demo && state.paymentAvailable;
+}
+
+/** How long a purchase may stay "in progress" before the owner may start it again. */
+export const ESIM_RETRY_AFTER_MS = 2 * 60_000;
+
+/** Whether the owner may (re)start the issue of a paid eSIM. The server checks the same thing atomically. */
+export function esimRetryAllowed(
+  order: { paymentStatus: string; fulfillmentStatus: string; claimedAt: string | null },
+  now: Date,
+): boolean {
+  if (order.paymentStatus !== "paid") return false;
+  if (order.fulfillmentStatus === "needs_review") return true;
+  if (order.fulfillmentStatus !== "provisioning") return false;
+  const claimed = order.claimedAt ? new Date(order.claimedAt).getTime() : Number.NaN;
+  return Number.isFinite(claimed) && now.getTime() - claimed >= ESIM_RETRY_AFTER_MS;
+}
+
+/** The ICCID from the partner's answer to an issue request, or null when no eSIM was issued (e.g. out of stock). */
+export function issuedIccid(response: unknown): string | null {
+  if (!response || typeof response !== "object" || Array.isArray(response)) return null;
+  const iccid = text((response as Record<string, unknown>)["iccid"]);
+  return /^\d{18,22}$/.test(iccid) ? iccid : null;
+}
+
+export type EsimLinkState =
+  | "not_found"
+  | "revoked"
+  | "awaiting_payment"
+  | "payment_failed"
+  | "provisioning"
+  | "needs_review"
+  | "ready";
+
+/** What the buyer's private eSIM link shows. Activation data is released only for a paid, issued eSIM. */
+export function resolveEsimLinkState(order: {
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  revoked: boolean;
+  iccid: string | null;
+}): Exclude<EsimLinkState, "not_found"> {
+  if (order.revoked) return "revoked";
+  if (order.paymentStatus === "pending") return "awaiting_payment";
+  if (order.paymentStatus !== "paid") return "payment_failed";
+  if (order.fulfillmentStatus === "ready" && order.iccid) return "ready";
+  if (order.fulfillmentStatus === "needs_review") return "needs_review";
+  return "provisioning";
+}
+
+export function esimPlanLabel(plan: { region: string; days: number; gb: number | null }): string {
+  const region = plan.region === "de" || plan.region === "eu" ? ESIM_REGION_NAMES[plan.region] : plan.region;
+  return `eSIM ${region} · ${volumeLabel(plan.gb)} · ${plan.days} ${plan.days === 1 ? "Tag" : "Tage"}`;
+}
+
+/** The plan the home page advertises: 10 GB for Europe when there is one, else the cheapest data package. */
+export function featuredEsimPlan(plans: EsimPlan[]): EsimPlan | null {
+  const packages = plans.filter((plan) => plan.gb !== null);
+  const pool = packages.length > 0 ? packages : plans;
+  const preferred = pool.filter((plan) => plan.region === "eu" && plan.gb === 10);
+  const candidates = preferred.length > 0 ? preferred : pool;
+  return candidates.reduce<EsimPlan | null>((best, plan) => (best === null || plan.priceCents < best.priceCents ? plan : best), null);
 }

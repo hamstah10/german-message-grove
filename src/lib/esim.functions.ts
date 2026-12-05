@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -7,7 +8,9 @@ import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } 
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 import { esimLookupSchema, esimQuestionSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
-import { parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
+import { fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
+import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
+import { isRampexConfigured } from "@/lib/rampex.server";
 import { createPublicClient } from "@/lib/shop.server";
 import { MIN_PRICE_CENTS } from "@/lib/sms-rules";
 
@@ -16,6 +19,8 @@ export interface EsimCatalogue {
   /** True while the list is example data because no provider access is connected yet. */
   demo: boolean;
   unavailable: boolean;
+  /** True when a visitor can really buy: live tariffs and a working payment method. */
+  bookable: boolean;
 }
 
 /** Public eSIM catalogue: sale prices only, the purchase cost never leaves the server. */
@@ -31,10 +36,11 @@ export const getEsimCatalogue = createServerFn({ method: "GET" }).handler(async 
       }),
       demo,
       unavailable: false,
+      bookable: esimBookable({ demo, paymentAvailable: isRampexConfigured() }),
     };
   } catch (error) {
     console.error("[esim] catalogue unavailable", error);
-    return { plans: [], demo: false, unavailable: true };
+    return { plans: [], demo: false, unavailable: true, bookable: false };
   }
 });
 
@@ -100,4 +106,39 @@ export const askAdminEsim = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<EsimAnswer> => {
     await assertAdmin(context.supabase, context.userId);
     return answerEsimQuestion(data);
+  });
+
+/** Public: starts an eSIM purchase. The price is taken from the live list on the server. */
+export const createEsimCheckout = createServerFn({ method: "POST" })
+  .inputValidator((data) =>
+    z.object({
+      planId: z.string().regex(ESIM_PLAN_ID_PATTERN),
+      email: z.string().trim().toLowerCase().email().max(255),
+      // No payment without accepted terms.
+      acceptedRules: z.literal(true),
+    }).parse(data),
+  )
+  .handler(async ({ data }) => startEsimCheckout({ planId: data.planId, email: data.email }));
+
+/** Public by token: the buyer's private eSIM page. */
+export const getPrivateEsim = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ token: z.string().min(1).max(100) }).parse(data))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    return fetchPrivateEsim(data.token);
+  });
+
+export const getAdminEsimSales = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadEsimSales(context.supabase);
+  });
+
+export const retryEsimOrderFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ orderId: z.string().uuid(), confirmRealPurchase: z.literal(true) }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return retryEsimOrder(data.orderId);
   });

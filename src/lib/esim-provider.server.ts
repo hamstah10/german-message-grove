@@ -97,13 +97,21 @@ export async function listProviderPlans(): Promise<{ plans: ProviderPlan[]; demo
   return { plans: plans as ProviderPlan[], demo: false };
 }
 
-/** Issues a new eSIM with the plan. Charges the partner balance: call only for a confirmed, paid order. */
-export function issueEsim(planId: string, paymentId: string): Promise<ProviderEsim> {
-  return call<ProviderEsim>("/new_esim", { plan_id: planId, payment_id: paymentId });
+/** Issues a new eSIM with the plan. Charges the partner balance: call only for a confirmed, paid order.
+ *  The answer is unchecked: "out of stock" arrives as a successful answer without an eSIM. */
+export function issueEsim(planId: string, paymentId: string): Promise<unknown> {
+  return call<unknown>("/new_esim", { plan_id: planId, payment_id: paymentId });
 }
 
 export function getEsimInfo(iccid: string): Promise<ProviderEsim> {
   return call<ProviderEsim>("/sim_info", { iccid });
+}
+
+/** The ICCID the partner already issued for this payment reference, or null. The partner does not
+ *  deduplicate issue requests, so this is checked before an issue is started a second time. */
+export async function findIssuedEsim(paymentId: string): Promise<string | null> {
+  const orders = z.array(esimOrderSchema).parse(await call<unknown>("/orders"));
+  return orders.find((order) => order.payment_id === paymentId)?.iccid ?? null;
 }
 
 // Synthetic support examples: never purchased, never used to call live endpoints.

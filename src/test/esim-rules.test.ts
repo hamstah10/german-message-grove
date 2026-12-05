@@ -54,3 +54,50 @@ describe("eSIM catalogue rules", () => {
     expect(shopEsimPlan(cost, { hidden: true, priceCents: 1290 })).toBeNull();
   });
 });
+
+describe("eSIM booking rules", () => {
+  it("never sells example tariffs and needs a payment method", async () => {
+    const { esimBookable } = await import("@/lib/esim-rules");
+    expect(esimBookable({ demo: true, paymentAvailable: true })).toBe(false);
+    expect(esimBookable({ demo: false, paymentAvailable: false })).toBe(false);
+    expect(esimBookable({ demo: false, paymentAvailable: true })).toBe(true);
+  });
+
+  it("offers only plans priced in euros, measured in GB and with a usable ID", async () => {
+    const { parseProviderPlan } = await import("@/lib/esim-rules");
+    const plan = { id: "867924fdaf913e7fe11434972587449d", name: "Germany 5GB", days: "30", data: "5", countryIso2: "DE", plan_type: "country", price: "3.65", currency: "EUR", data_unit: "GB" };
+    expect(parseProviderPlan(plan)).toMatchObject({ id: plan.id, gb: 5, costCents: 365 });
+    expect(parseProviderPlan({ ...plan, currency: "USD" })).toBeNull();
+    expect(parseProviderPlan({ ...plan, data_unit: "MB" })).toBeNull();
+    expect(parseProviderPlan({ ...plan, id: "a b&token=x" })).toBeNull();
+  });
+
+  it("lets the owner start an issue again only for a paid order that is stuck", async () => {
+    const { esimRetryAllowed } = await import("@/lib/esim-rules");
+    const now = new Date("2026-12-05T10:00:00Z");
+    const order = (paymentStatus: string, fulfillmentStatus: string, claimedAt: string | null = null) => ({ paymentStatus, fulfillmentStatus, claimedAt });
+    expect(esimRetryAllowed(order("paid", "needs_review"), now)).toBe(true);
+    expect(esimRetryAllowed(order("pending", "needs_review"), now)).toBe(false);
+    expect(esimRetryAllowed(order("paid", "ready"), now)).toBe(false);
+    expect(esimRetryAllowed(order("paid", "provisioning", "2026-12-05T09:59:00Z"), now)).toBe(false);
+    expect(esimRetryAllowed(order("paid", "provisioning", "2026-12-05T09:57:00Z"), now)).toBe(true);
+  });
+
+  it("counts an answer as an issued eSIM only when it carries an ICCID", async () => {
+    const { issuedIccid } = await import("@/lib/esim-rules");
+    expect(issuedIccid({ iccid: "8948650000034848920" })).toBe("8948650000034848920");
+    expect(issuedIccid(["eSIMs out of stock"])).toBeNull();
+    expect(issuedIccid({ status: "success" })).toBeNull();
+  });
+
+  it("releases the eSIM on the private link only after payment and issue", async () => {
+    const { resolveEsimLinkState } = await import("@/lib/esim-rules");
+    const base = { paymentStatus: "paid", fulfillmentStatus: "ready", revoked: false, iccid: "8948650000034848920" };
+    expect(resolveEsimLinkState(base)).toBe("ready");
+    expect(resolveEsimLinkState({ ...base, revoked: true })).toBe("revoked");
+    expect(resolveEsimLinkState({ ...base, paymentStatus: "pending" })).toBe("awaiting_payment");
+    expect(resolveEsimLinkState({ ...base, paymentStatus: "expired" })).toBe("payment_failed");
+    expect(resolveEsimLinkState({ ...base, fulfillmentStatus: "needs_review" })).toBe("needs_review");
+    expect(resolveEsimLinkState({ ...base, iccid: null })).toBe("provisioning");
+  });
+});
