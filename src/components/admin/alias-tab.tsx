@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Info, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronsUpDown, Inbox, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -12,197 +12,243 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  aliasDaysLeft, aliasSchema, aliasState, aliasValiditySchema, berlinDay, dayAfter, formatDay,
-  type AliasInput, type AliasValidityInput, type EmailAlias,
-} from "@/lib/alias-email";
-import { addAliasFn, getAliasesFn, removeAliasFn, setAliasValidityFn } from "@/lib/alias-email.functions";
+import { Textarea } from "@/components/ui/textarea";
+import { ALIAS_DURATIONS, createAliasSchema, type AdminAlias, type CreateAliasInput } from "@/lib/alias-email";
+import { createAliasFn, deleteAliasFn, getAliasesFn } from "@/lib/alias-email.functions";
 import { getOwnEsimCustomers } from "@/lib/esim.functions";
+import { formatDateTime } from "@/lib/format";
 
-import { useAdminAction } from "./use-admin-action";
+import { AliasInbox } from "./alias-inbox";
 
 const SELECT_CLASS =
   "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const FAILED = "Die Aktion ist fehlgeschlagen. Bitte versuche es erneut.";
 
-function remainingLabel(alias: EmailAlias, today: string): string {
-  const days = aliasDaysLeft(alias.validUntil, today);
-  if (days < 0) return `seit ${-days} ${days === -1 ? "Tag" : "Tagen"} abgelaufen`;
-  if (days === 0) return "läuft heute ab";
-  return `noch ${days} ${days === 1 ? "Tag" : "Tage"}`;
-}
-
-/** The owner's list of time-limited receive-only addresses, with customer and end date. */
-export function AliasTab() {
+/** The owner's time-limited receive-only addresses: create, open the inbox, delete. */
+export function AliasTab({ aliasId }: { aliasId: string | null }) {
+  const queryClient = useQueryClient();
   const load = useServerFn(getAliasesFn);
-  const loadCustomers = useServerFn(getOwnEsimCustomers);
-  const add = useServerFn(addAliasFn);
-  const setValidity = useServerFn(setAliasValidityFn);
-  const removeFn = useServerFn(removeAliasFn);
-  const [formKey, setFormKey] = useState(0);
-  const [removal, setRemoval] = useState<EmailAlias | null>(null);
+  const removeFn = useServerFn(deleteAliasFn);
+  const [filter, setFilter] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [removal, setRemoval] = useState<AdminAlias | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
-  const aliases = useQuery({ queryKey: ["admin", "alias-emails"], queryFn: () => load() });
-  const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => loadCustomers(), refetchOnWindowFocus: false });
-  const create = useAdminAction((input: AliasInput) => add({ data: input }), {
-    success: "Adresse eingetragen.",
-    onDone: () => setFormKey((value) => value + 1),
-  });
-  const change = useAdminAction((input: AliasValidityInput) => setValidity({ data: input }), { success: "Laufzeit geändert." });
-  const remove = useAdminAction((id: string) => removeFn({ data: { id } }), {
-    success: "Adresse gelöscht.",
-    onDone: () => setRemoval(null),
+  const aliases = useQuery({ queryKey: ["admin", "alias-emails"], queryFn: () => load({ data: {} }) });
+  const remove = useMutation({
+    mutationFn: (id: string) => removeFn({ data: { aliasId: id } }),
+    onSuccess: (result) => {
+      if (!result.ok) { toast.error(result.error); return; }
+      setRemoval(null);
+      setWarning(result.warning);
+      if (result.warning) toast.warning("Alias nur aus der Liste gelöscht – siehe Hinweis.");
+      else toast.success("Alias gelöscht.");
+    },
+    onError: () => toast.error(FAILED),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "alias-emails"] }),
   });
 
-  const today = berlinDay(new Date());
+  if (aliasId) return <AliasInbox aliasId={aliasId} />;
+
   const rows = aliases.data ?? [];
-  const activeCount = rows.filter((alias) => aliasState(alias.validUntil, today) === "active").length;
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const parsed = aliasSchema.safeParse({
-      address: fields.get("address"), customerId: fields.get("customerId"), validUntil: fields.get("validUntil"), note: fields.get("note"),
-    });
-    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen."); return; }
-    create.mutate(parsed.data);
-  }
-
-  function submitValidity(event: FormEvent<HTMLFormElement>, id: string) {
-    event.preventDefault();
-    const parsed = aliasValiditySchema.safeParse({ id, validUntil: new FormData(event.currentTarget).get("validUntil") });
-    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte ein gültiges Datum wählen."); return; }
-    change.mutate(parsed.data);
-  }
+  const needle = filter.trim().toLowerCase();
+  const shown = needle
+    ? rows.filter((alias) => alias.address.includes(needle) || (alias.customerName ?? "").toLowerCase().includes(needle))
+    : rows;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold sm:text-3xl">Alias E-Mail</h1>
-        <p className="mt-1 text-sm text-ink-soft">Zeitlich begrenzte Adressen, die nur empfangen – je Kunde und mit Ablaufdatum.</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold sm:text-3xl">E-Mail-Aliases</h1>
+          <p className="mt-1 text-sm text-ink-soft">Zeitlich begrenzte Adressen, die nur empfangen. E-Mails werden live gelesen und nicht gespeichert.</p>
+        </div>
+        <Button className="shrink-0" onClick={() => setCreating(true)}><Plus /> Neuer Alias</Button>
       </div>
 
-      <div className="flex gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-        <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-        <p className="text-ink-soft">
-          <span className="font-semibold text-foreground">Dein Alias-Server ist noch nicht verbunden.</span>{" "}
-          Bis dahin trägst du Adressen von Hand ein. Der Shop legt keine Adresse an und schaltet nach
-          dem Ablaufdatum auch keine ab – er zeigt dir, welche abgelaufen sind.
-        </p>
-      </div>
-
-      <dl className="grid gap-4 sm:grid-cols-3">
-        {[
-          { label: "Aktive Adressen", value: activeCount },
-          { label: "Abgelaufen", value: rows.length - activeCount },
-          { label: "Gesamt", value: rows.length },
-        ].map((entry) => (
-          <div key={entry.label} className="rounded-lg border border-border bg-card p-4">
-            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{entry.label}</dt>
-            <dd className="mt-1 text-2xl font-bold">{aliases.data ? entry.value : "–"}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <form key={formKey} onSubmit={submit} className="grid gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-2 sm:p-5" aria-label="Alias-Adresse eintragen">
-        <h2 className="text-lg font-bold sm:col-span-2">Adresse eintragen</h2>
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="alias-address">Alias-Adresse</Label>
-          <Input id="alias-address" name="address" type="email" required maxLength={254} autoComplete="off" placeholder="z. B. name-7k2m@deine-domain.de" />
+      {warning && (
+        <div role="alert" className="flex gap-3 rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1 break-words">{warning}</p>
+          <button type="button" aria-label="Hinweis schließen" className="shrink-0" onClick={() => setWarning(null)}><X className="size-4" /></button>
         </div>
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="alias-customer">Kunde (optional)</Label>
-          <select id="alias-customer" name="customerId" defaultValue="" className={SELECT_CLASS}>
-            <option value="">Kein Kunde</option>
-            {(customers.data ?? []).map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-          </select>
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="alias-until">Gültig bis</Label>
-          <Input id="alias-until" name="validUntil" type="date" required defaultValue={dayAfter(today, 7)} />
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor="alias-note">Notiz (optional)</Label>
-          <Input id="alias-note" name="note" maxLength={2000} autoComplete="off" />
-        </div>
-        <div className="sm:col-span-2">
-          <Button type="submit" disabled={create.isPending}>
-            {create.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Adresse eintragen
-          </Button>
-        </div>
-      </form>
-
-      {aliases.isLoading && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-ink-soft" /></div>}
-      {aliases.isError && <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">Die Adressen konnten nicht geladen werden. Bitte aktualisiere die Seite.</p>}
-      {aliases.data && rows.length === 0 && (
-        <p role="status" className="rounded-lg border border-border bg-card p-8 text-center text-sm text-muted-foreground">Noch keine Alias-Adresse eingetragen.</p>
       )}
-      {rows.length > 0 && (
-        <div className="rounded-lg border border-border bg-card p-3 sm:p-5">
-          <div className="stack-table-wrap overflow-x-auto">
-            <Table className="stack-table" aria-label="Alias-Adressen">
+
+      <div className="rounded-lg border border-border bg-card p-3 sm:p-5">
+        <div className="relative max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Adresse oder Kunde suchen" aria-label="Aliases durchsuchen" className="pl-9" />
+        </div>
+
+        {aliases.isLoading && <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-ink-soft" /></div>}
+        {aliases.isError && <p role="alert" className="mt-4 rounded-md bg-destructive/10 p-4 text-sm text-destructive">Die Aliases konnten nicht geladen werden. Bitte aktualisiere die Seite.</p>}
+        {aliases.data && shown.length === 0 && (
+          <p role="status" className="py-10 text-center text-sm text-muted-foreground">
+            {rows.length === 0 ? "Noch kein Alias angelegt." : "Kein Alias passt zur Suche."}
+          </p>
+        )}
+        {shown.length > 0 && (
+          <div className="stack-table-wrap mt-4 overflow-x-auto">
+            <Table className="stack-table" aria-label="E-Mail-Aliases">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Adresse</TableHead><TableHead>Kunde</TableHead><TableHead>Status</TableHead>
-                  <TableHead>Gültig bis</TableHead><TableHead className="text-right">Aktionen</TableHead>
+                  <TableHead>Kunde</TableHead><TableHead>Adresse</TableHead><TableHead>Gültig bis</TableHead>
+                  <TableHead>Status</TableHead><TableHead>Erstellt</TableHead><TableHead className="text-right">Aktionen</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((alias) => {
-                  const active = aliasState(alias.validUntil, today) === "active";
-                  return (
-                    <TableRow key={alias.id}>
-                      <TableCell data-label="Adresse" className="max-w-64">
-                        <p className="break-all font-mono text-sm">{alias.address}</p>
-                        {alias.note && <p className="mt-1 text-xs text-muted-foreground">{alias.note}</p>}
-                      </TableCell>
-                      <TableCell data-label="Kunde">
-                        {alias.customerId && alias.customerName ? (
+                {shown.map((alias) => (
+                  <TableRow key={alias.id}>
+                    <TableCell data-label="Kunde">
+                      {alias.customerId && alias.customerName ? (
+                        <>
                           <Link to="/admin" search={{ bereich: "kunden", kunde: alias.customerId }} className="font-medium text-primary underline-offset-4 hover:underline">{alias.customerName}</Link>
-                        ) : <span className="text-muted-foreground">–</span>}
-                      </TableCell>
-                      <TableCell data-label="Status">
-                        <StatusBadge tone={active ? "good" : "neutral"}>{active ? "Aktiv" : "Abgelaufen"}</StatusBadge>
-                        <p className="mt-1 text-xs text-muted-foreground">{remainingLabel(alias, today)}</p>
-                      </TableCell>
-                      <TableCell data-label="Gültig bis">
-                        <form key={alias.validUntil} onSubmit={(event) => submitValidity(event, alias.id)} className="flex flex-wrap items-center gap-2">
-                          <Input name="validUntil" type="date" required defaultValue={alias.validUntil} aria-label={`Gültig bis für ${alias.address}`} className="h-9 w-40" />
-                          <Button type="submit" size="sm" variant="outline" disabled={change.isPending}>Ändern</Button>
-                        </form>
-                        <p className="mt-1 text-xs text-muted-foreground">bis einschließlich {formatDay(alias.validUntil)}</p>
-                      </TableCell>
-                      <TableCell className="stack-actions">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <CopyButton value={alias.address} label="Kopieren" />
-                          <Button size="sm" variant="ghost" aria-label={`${alias.address} löschen`} onClick={() => setRemoval(alias)}><Trash2 /> Löschen</Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
+                          {alias.customerEmail && <p className="break-all text-xs text-muted-foreground">{alias.customerEmail}</p>}
+                        </>
+                      ) : <span className="text-muted-foreground">–</span>}
+                    </TableCell>
+                    <TableCell data-label="Adresse" className="max-w-64">
+                      <p className="break-all font-mono text-sm">{alias.address}</p>
+                      {alias.note && <p className="mt-1 break-words text-xs text-muted-foreground">{alias.note}</p>}
+                    </TableCell>
+                    <TableCell data-label="Gültig bis" className="whitespace-nowrap">{formatDateTime(alias.validUntil)}</TableCell>
+                    <TableCell data-label="Status">
+                      <StatusBadge tone={alias.isExpired ? "neutral" : "good"}>{alias.isExpired ? "Abgelaufen" : "Aktiv"}</StatusBadge>
+                    </TableCell>
+                    <TableCell data-label="Erstellt" className="whitespace-nowrap">{formatDateTime(alias.createdAt)}</TableCell>
+                    <TableCell className="stack-actions">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <CopyButton value={alias.address} label="Kopieren" />
+                        <Button asChild size="sm" variant="outline">
+                          <Link to="/admin" search={{ bereich: "email-aliases", alias: alias.id }}><Inbox /> Inbox</Link>
+                        </Button>
+                        <Button size="sm" variant="ghost" aria-label={`${alias.address} löschen`} onClick={() => setRemoval(alias)}><Trash2 /> Löschen</Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
+
+      <Dialog open={creating} onOpenChange={setCreating}>
+        {creating && <NewAliasDialog onDone={() => setCreating(false)} />}
+      </Dialog>
 
       <AlertDialog open={removal !== null} onOpenChange={(open) => !open && setRemoval(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Adresse löschen?</AlertDialogTitle>
+            <AlertDialogTitle>Alias löschen?</AlertDialogTitle>
             <AlertDialogDescription>
-              {removal?.address} wird nur aus dieser Liste entfernt. Auf deinem Alias-Server ändert sich dadurch nichts.
+              <span className="break-all">{removal?.address}</span> wird auf dem Alias-Server gelöscht und empfängt danach nichts mehr. Das lässt sich nicht rückgängig machen.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction disabled={remove.isPending} onClick={(event) => { event.preventDefault(); if (removal) remove.mutate(removal.id); }}>Löschen</AlertDialogAction>
+            <AlertDialogAction disabled={remove.isPending} onClick={(event) => { event.preventDefault(); if (removal) remove.mutate(removal.id); }}>
+              {remove.isPending && <Loader2 className="animate-spin" />} Löschen
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+function NewAliasDialog({ onDone }: { onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const loadCustomers = useServerFn(getOwnEsimCustomers);
+  const createFn = useServerFn(createAliasFn);
+  const [customerId, setCustomerId] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => loadCustomers(), refetchOnWindowFocus: false });
+  const selected = (customers.data ?? []).find((customer) => customer.id === customerId);
+
+  const create = useMutation({
+    mutationFn: (input: CreateAliasInput) => createFn({ data: input }),
+    onSuccess: (result) => {
+      if (!result.ok) { toast.error(result.error); return; }
+      const address = result.address;
+      toast.success("Alias angelegt", {
+        description: address,
+        duration: 20_000,
+        action: { label: "Kopieren", onClick: () => { void navigator.clipboard.writeText(address); } },
+      });
+      onDone();
+    },
+    onError: () => toast.error(FAILED),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin", "alias-emails"] }),
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const parsed = createAliasSchema.safeParse({ customerId, durationHours: fields.get("durationHours"), note: fields.get("note") });
+    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen."); return; }
+    create.mutate(parsed.data);
+  }
+
+  return (
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>Neuer Alias</DialogTitle>
+        <DialogDescription>Der Alias-Server erzeugt eine zufällige Adresse, die bis zum Ablauf E-Mails empfängt.</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="alias-customer">Kunde</Label>
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button id="alias-customer" type="button" variant="outline" role="combobox" aria-expanded={pickerOpen} className="w-full justify-between font-normal">
+                <span className="min-w-0 truncate">{selected ? selected.name : customers.isLoading ? "Kunden werden geladen …" : "Kunde wählen"}</span>
+                <ChevronsUpDown className="shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+              <Command>
+                <CommandInput placeholder="Kunde suchen" />
+                <CommandList>
+                  <CommandEmpty>Kein Kunde gefunden.</CommandEmpty>
+                  <CommandGroup>
+                    {(customers.data ?? []).map((customer) => (
+                      <CommandItem key={customer.id} value={`${customer.name} ${customer.email ?? ""} ${customer.id}`} onSelect={() => { setCustomerId(customer.id); setPickerOpen(false); }}>
+                        <Check className={customer.id === customerId ? "opacity-100" : "opacity-0"} />
+                        <span className="min-w-0">
+                          <span className="block truncate">{customer.name}</span>
+                          {customer.email && <span className="block truncate text-xs text-muted-foreground">{customer.email}</span>}
+                        </span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="alias-duration">Dauer</Label>
+          <select id="alias-duration" name="durationHours" defaultValue="24" className={SELECT_CLASS}>
+            {ALIAS_DURATIONS.map((entry) => <option key={entry.hours} value={entry.hours}>{entry.label}</option>)}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="alias-note">Notiz (optional)</Label>
+          <Textarea id="alias-note" name="note" maxLength={2000} rows={3} />
+        </div>
+        <DialogFooter>
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Anlegen
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
   );
 }

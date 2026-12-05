@@ -43,7 +43,7 @@ import { inboxNumbers } from "./use-inboxes";
 const MAIL_DOMAIN = "privnum.com";
 
 /** Blocks scripts and anything loaded from elsewhere, so opening a mail tells its sender nothing. */
-const MAIL_FRAME_POLICY =
+export const MAIL_FRAME_POLICY =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">";
 
 export function EmailTab({

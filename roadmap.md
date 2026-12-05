@@ -62,3 +62,7 @@
 - [x] Alias E-Mail als eigener Hauptmenüpunkt mit eigener Seite
 - [ ] Alias-Server verbinden: Adressen anlegen und nach Ablauf abschalten (wartet auf Adresse und Schlüssel des Betreibers)
 - [ ] Klären, wie der Kunde seine E-Mails liest (wartet auf den Betreiber; der Alias-Server leitet nur weiter)
+
+## Alias E-Mail an den Alias-Server anbinden (5. Dez.)
+- [x] Anbindung, Verwaltung mit Posteingang, tägliches Aufräumen
+- [ ] Erste echte Adresse anlegen und Posteingang prüfen (wartet auf SAFEALIAS_API_KEY vom Betreiber)

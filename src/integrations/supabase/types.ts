@@ -222,8 +222,10 @@ export type Database = {
           address: string
           created_at: string
           customer_id: string | null
+          expires_at: string | null
           id: string
           note: string | null
+          sl_alias_id: number | null
           valid_until: string
         }
         ComputedFields: never
@@ -231,16 +233,20 @@ export type Database = {
           address: string
           created_at?: string
           customer_id?: string | null
+          expires_at?: string | null
           id?: string
           note?: string | null
+          sl_alias_id?: number | null
           valid_until: string
         }
         Update: {
           address?: string
           created_at?: string
           customer_id?: string | null
+          expires_at?: string | null
           id?: string
           note?: string | null
+          sl_alias_id?: number | null
           valid_until?: string
         }
         Relationships: [

@@ -1,35 +1,48 @@
 import { describe, expect, it } from "vitest";
 
-import { aliasDaysLeft, aliasSchema, aliasState, berlinDay, dayAfter } from "@/lib/alias-email";
+import { aliasExpiry, aliasMailSchema, createAliasSchema, isAliasExpired, mailAddressedTo } from "@/lib/alias-email";
+
+const CUSTOMER = "3f2b8c1e-7a4d-4e5f-9b6a-1c2d3e4f5a6b";
 
 describe("Alias E-Mail is time-limited", () => {
-  it("is valid through its last day and expired from the day after", () => {
-    expect(aliasState("2026-12-12", "2026-12-05")).toBe("active");
-    expect(aliasState("2026-12-12", "2026-12-12")).toBe("active");
-    expect(aliasState("2026-12-12", "2026-12-13")).toBe("expired");
+  it("runs for the chosen number of hours", () => {
+    const now = new Date("2026-12-05T10:00:00Z");
+    expect(aliasExpiry(now, 1).toISOString()).toBe("2026-12-05T11:00:00.000Z");
+    expect(aliasExpiry(now, 720).toISOString()).toBe("2027-01-04T10:00:00.000Z");
   });
-  it("counts the days left, also across a month end", () => {
-    expect(aliasDaysLeft("2026-12-12", "2026-12-05")).toBe(7);
-    expect(aliasDaysLeft("2027-01-02", "2026-12-30")).toBe(3);
-    expect(aliasDaysLeft("2026-12-12", "2026-12-12")).toBe(0);
-    expect(aliasDaysLeft("2026-12-12", "2026-12-14")).toBe(-2);
-    expect(dayAfter("2026-12-30", 7)).toBe("2027-01-06");
-  });
-  it("uses the German calendar day, not UTC", () => {
-    expect(berlinDay(new Date("2026-12-05T23:30:00Z"))).toBe("2026-12-06");
-    expect(berlinDay(new Date("2026-12-05T12:00:00Z"))).toBe("2026-12-05");
+  it("is active before its end time and expired from that moment", () => {
+    const end = "2026-12-05T11:00:00.000Z";
+    expect(isAliasExpired(end, new Date("2026-12-05T10:59:59Z"))).toBe(false);
+    expect(isAliasExpired(end, new Date("2026-12-05T11:00:00Z"))).toBe(true);
   });
 });
 
-describe("recording an alias address", () => {
-  const base = { customerId: "", validUntil: "2026-12-12", note: "" };
-  it("stores the address in lower case and an empty customer as none", () => {
-    const parsed = aliasSchema.parse({ ...base, address: "  Kino-7F3K@Example.org " });
-    expect(parsed).toEqual({ address: "kino-7f3k@example.org", customerId: null, validUntil: "2026-12-12", note: null });
+describe("creating an alias", () => {
+  it("accepts only the offered run times", () => {
+    for (const hours of [1, 6, 24, 72, 168, 720]) {
+      expect(createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours: hours, note: "" }).success).toBe(true);
+    }
+    expect(createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours: 2, note: "" }).success).toBe(false);
   });
-  it("refuses something that is no e-mail address or has no end date", () => {
-    expect(aliasSchema.safeParse({ ...base, address: "kein alias" }).success).toBe(false);
-    expect(aliasSchema.safeParse({ ...base, address: "a@b.de", validUntil: "" }).success).toBe(false);
-    expect(aliasSchema.safeParse({ ...base, address: "a@b.de", validUntil: "2026-13-40" }).success).toBe(false);
+  it("needs a customer and keeps the note to 2,000 characters", () => {
+    expect(createAliasSchema.safeParse({ customerId: "", durationHours: 24, note: "" }).success).toBe(false);
+    expect(createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours: 24, note: "x".repeat(2001) }).success).toBe(false);
+    expect(createAliasSchema.parse({ customerId: CUSTOMER, durationHours: "24", note: "  " })).toEqual({ customerId: CUSTOMER, durationHours: 24, note: null });
+  });
+});
+
+describe("mail is only shown for its own alias", () => {
+  it("matches the exact address, whatever its case", () => {
+    expect(mailAddressedTo(["Kino.7f3k@safealias.xyz"], "kino.7f3k@safealias.xyz")).toBe(true);
+    expect(mailAddressedTo(["other@safealias.xyz", "kino.7f3k@safealias.xyz"], "kino.7f3k@safealias.xyz")).toBe(true);
+  });
+  it("refuses another address, a partial match and a mail without recipients", () => {
+    expect(mailAddressedTo(["akino.7f3k@safealias.xyz"], "kino.7f3k@safealias.xyz")).toBe(false);
+    expect(mailAddressedTo(["other@safealias.xyz"], "kino.7f3k@safealias.xyz")).toBe(false);
+    expect(mailAddressedTo([], "kino.7f3k@safealias.xyz")).toBe(false);
+  });
+  it("refuses a mail ID that could change the request path", () => {
+    expect(aliasMailSchema.safeParse({ aliasId: CUSTOMER, messageId: "4oRBnPtCXgAqZniRhzLNmS" }).success).toBe(true);
+    expect(aliasMailSchema.safeParse({ aliasId: CUSTOMER, messageId: "../messages" }).success).toBe(false);
   });
 });

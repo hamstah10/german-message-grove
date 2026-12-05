@@ -27,6 +27,7 @@ import { Route as EsimKaufenRouteImport } from './routes/esim_.kaufen'
 import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as KaufenOfferIdRouteImport } from './routes/kaufen.$offerId'
 import { Route as NTokenRouteImport } from './routes/n.$token'
+import { Route as ApiPublicJobsCleanupExpiredAliasesRouteImport } from './routes/api/public/jobs/cleanup-expired-aliases'
 import { Route as ApiPublicPaymentsRampexRouteImport } from './routes/api/public/payments/rampex'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 
@@ -119,6 +120,12 @@ const NTokenRoute = NTokenRouteImport.update({
   path: '/n/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsCleanupExpiredAliasesRoute =
+  ApiPublicJobsCleanupExpiredAliasesRouteImport.update({
+    id: '/api/public/jobs/cleanup-expired-aliases',
+    path: '/api/public/jobs/cleanup-expired-aliases',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaymentsRampexRoute = ApiPublicPaymentsRampexRouteImport.update({
   id: '/api/public/payments/rampex',
   path: '/api/public/payments/rampex',
@@ -149,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
@@ -170,6 +178,7 @@ export interface FileRoutesByTo {
   '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
@@ -193,6 +202,7 @@ export interface FileRoutesById {
   '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
 }
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
   id:
@@ -259,6 +271,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
   fileRoutesById: FileRoutesById
@@ -281,6 +294,7 @@ export interface RootRouteChildren {
   KTokenRoute: typeof KTokenRoute
   KaufenOfferIdRoute: typeof KaufenOfferIdRoute
   NTokenRoute: typeof NTokenRoute
+  ApiPublicJobsCleanupExpiredAliasesRoute: typeof ApiPublicJobsCleanupExpiredAliasesRoute
   ApiPublicPaymentsRampexRoute: typeof ApiPublicPaymentsRampexRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
 }
@@ -413,6 +427,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/cleanup-expired-aliases': {
+      id: '/api/public/jobs/cleanup-expired-aliases'
+      path: '/api/public/jobs/cleanup-expired-aliases'
+      fullPath: '/api/public/jobs/cleanup-expired-aliases'
+      preLoaderRoute: typeof ApiPublicJobsCleanupExpiredAliasesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/rampex': {
       id: '/api/public/payments/rampex'
       path: '/api/public/payments/rampex'
@@ -459,6 +480,8 @@ const rootRouteChildren: RootRouteChildren = {
   KTokenRoute: KTokenRoute,
   KaufenOfferIdRoute: KaufenOfferIdRoute,
   NTokenRoute: NTokenRoute,
+  ApiPublicJobsCleanupExpiredAliasesRoute:
+    ApiPublicJobsCleanupExpiredAliasesRoute,
   ApiPublicPaymentsRampexRoute: ApiPublicPaymentsRampexRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
 }

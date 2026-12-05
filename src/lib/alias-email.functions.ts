@@ -2,37 +2,39 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertAdmin } from "@/lib/admin.server";
-import { aliasSchema, aliasValiditySchema } from "@/lib/alias-email";
-import { addAlias, loadAliases, removeAlias, setAliasValidity } from "@/lib/alias-email.server";
+import { aliasMailSchema, createAliasSchema } from "@/lib/alias-email";
+import {
+  createCustomerAlias, deleteAliasMail, deleteCustomerAlias, loadAliasInbox, loadAliasMailBody, loadCustomerAliases,
+} from "@/lib/alias-email.server";
+
+const aliasRef = z.object({ aliasId: z.string().uuid() });
 
 export const getAliasesFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    return loadAliases(context.supabase);
-  });
+  .inputValidator((data) => z.object({ customerId: z.string().uuid().nullish() }).parse(data ?? {}))
+  .handler(({ data, context }) => loadCustomerAliases(context.supabase, context.userId, data.customerId ?? null));
 
-export const addAliasFn = createServerFn({ method: "POST" })
+export const createAliasFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => aliasSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    return addAlias(context.supabase, data);
-  });
+  .inputValidator((data) => createAliasSchema.parse(data))
+  .handler(({ data, context }) => createCustomerAlias(context.supabase, context.userId, data));
 
-export const setAliasValidityFn = createServerFn({ method: "POST" })
+export const deleteAliasFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => aliasValiditySchema.parse(data))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    return setAliasValidity(context.supabase, data);
-  });
+  .inputValidator((data) => aliasRef.parse(data))
+  .handler(({ data, context }) => deleteCustomerAlias(context.supabase, context.userId, data.aliasId));
 
-export const removeAliasFn = createServerFn({ method: "POST" })
+export const getAliasInboxFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
-    return removeAlias(context.supabase, data.id);
-  });
+  .inputValidator((data) => aliasRef.parse(data))
+  .handler(({ data, context }) => loadAliasInbox(context.supabase, context.userId, data.aliasId));
+
+export const getAliasMailBodyFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => aliasMailSchema.parse(data))
+  .handler(({ data, context }) => loadAliasMailBody(context.supabase, context.userId, data));
+
+export const deleteAliasMailFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => aliasMailSchema.parse(data))
+  .handler(({ data, context }) => deleteAliasMail(context.supabase, context.userId, data));
