@@ -1,6 +1,6 @@
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { QueryErrorResetBoundary, useSuspenseQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, MessageSquareText, RotateCcw, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Flag } from "@/components/flag";
@@ -83,7 +83,7 @@ function EsimAdvice({ restart }: { restart: () => void }) {
 
 const OTP_SERVICES = ["WhatsApp", "Telegram", "Google / Gmail", "Instagram", "Facebook", "Discord", "TikTok", "Amazon", "Signal", "Anderer Dienst"];
 
-function SmsAdvice({ restart }: { restart: () => void }) {
+function SmsAdvice({ restart, exit }: { restart: () => void; exit: () => void }) {
   const { data: offers } = useSuspenseQuery(catalogQuery);
   const [step, setStep] = useState(1);
   const [service, setService] = useState("");
@@ -95,7 +95,7 @@ function SmsAdvice({ restart }: { restart: () => void }) {
   const durations = DURATIONS.filter((d) => offers.some((o) => o.countryCode === country && o.numberType === type && o.duration === d));
   const offer = adviseSms(offers, country, type, duration);
   const titles = ["", "Für welchen Dienst brauchst du einen SMS-Code?", "Aus welchem Land soll deine Nummer sein?", "Welchen Nummerntyp brauchst du?", "Wie lange brauchst du deine Nummer?", "Deine passende SMS Nummer"];
-  return <Frame step={step} total={5} title={titles[step] ?? "Deine SMS Nummer"} back={() => step === 1 ? restart() : setStep(step - 1)} restart={restart}>
+  return <Frame step={step} total={5} title={titles[step] ?? "Deine SMS Nummer"} back={() => step === 1 ? exit() : setStep(step - 1)} restart={restart}>
     {step === 1 && <>
       <p className="text-sm leading-relaxed text-muted-foreground">OTP sind einmalige Bestätigungscodes per SMS, etwa für eine Anmeldung oder Verifizierung. Mit einer privaten Mietnummer kannst du solche Codes während deiner Laufzeit empfangen.</p>
       <div className="grid gap-2 sm:grid-cols-2">{OTP_SERVICES.map((name) => <Choice key={name} selected={service === name} onClick={() => { setService(name); setStep(2); }}><ServiceLogo name={name} /><span>{name}</span></Choice>)}</div>
@@ -117,13 +117,17 @@ function SmsAdvice({ restart }: { restart: () => void }) {
   </Frame>;
 }
 
-export function ProductAdvisor() {
-  const [product, setProduct] = useState<Product | null>(null);
-  const restart = () => setProduct(null);
+/** `only` pins the advisor to one product (its own page): restart begins that product again, and going back from the first step returns to the advisor's start page. */
+export function ProductAdvisor({ only }: { only?: Product } = {}) {
+  const navigate = useNavigate();
+  const [product, setProduct] = useState<Product | null>(only ?? null);
+  const [run, setRun] = useState(0);
+  const exit = only ? () => void navigate({ to: "/berater" }) : () => setProduct(null);
+  const restart = only ? () => setRun((n) => n + 1) : exit;
   return <section aria-label="Produktberatung" className="min-w-0 space-y-5">
     {!product ? <div className="swap-in"><p className="text-xs font-semibold uppercase text-primary">Dein Vorhaben</p><h2 className="mt-2 text-2xl font-bold">Was möchtest du machen?</h2><div className="mt-6 grid gap-3">
       <Choice onClick={() => setProduct("sms")}><MessageSquareText className="size-6 text-primary" /><span><span className="block font-semibold">SMS-Codes / OTP empfangen</span><span className="mt-1 block text-sm text-muted-foreground">Zum Beispiel für WhatsApp, Telegram oder Google – mit privater SMS Nummer.</span></span></Choice>
       <Choice onClick={() => setProduct("esim")}><Smartphone className="size-6 text-primary" /><span><span className="block font-semibold">Mobiles Internet nutzen</span><span className="mt-1 block text-sm text-muted-foreground">eSIM für Deutschland oder Europa</span></span></Choice>
-    </div></div> : <QueryErrorResetBoundary>{({ reset }) => <AdvisorError key={product} onRetry={reset}><Suspense fallback={<div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />Angebote werden geladen …</div>}>{product === "sms" ? <SmsAdvice restart={restart} /> : <EsimAdvice restart={restart} />}</Suspense></AdvisorError>}</QueryErrorResetBoundary>}
+    </div></div> : <QueryErrorResetBoundary>{({ reset }) => <AdvisorError key={`${product}-${run}`} onRetry={reset}><Suspense fallback={<div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />Angebote werden geladen …</div>}>{product === "sms" ? <SmsAdvice restart={restart} exit={exit} /> : <EsimAdvice restart={restart} />}</Suspense></AdvisorError>}</QueryErrorResetBoundary>}
   </section>;
 }

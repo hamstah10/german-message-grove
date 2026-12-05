@@ -20,6 +20,7 @@ import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as RegelnRouteImport } from './routes/regeln'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as BeraterSmsNummerRouteImport } from './routes/berater_.sms-nummer'
 import { Route as ETokenRouteImport } from './routes/e.$token'
 import { Route as EsimKaufenRouteImport } from './routes/esim_.kaufen'
 import { Route as KaufenOfferIdRouteImport } from './routes/kaufen.$offerId'
@@ -81,6 +82,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const BeraterSmsNummerRoute = BeraterSmsNummerRouteImport.update({
+  id: '/berater_/sms-nummer',
+  path: '/berater/sms-nummer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ETokenRoute = ETokenRouteImport.update({
   id: '/e/$token',
   path: '/e/$token',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/berater/sms-nummer': typeof BeraterSmsNummerRoute
   '/e/$token': typeof ETokenRoute
   '/esim/kaufen': typeof EsimKaufenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/berater/sms-nummer': typeof BeraterSmsNummerRoute
   '/e/$token': typeof ETokenRoute
   '/esim/kaufen': typeof EsimKaufenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/berater_/sms-nummer': typeof BeraterSmsNummerRoute
   '/e/$token': typeof ETokenRoute
   '/esim_/kaufen': typeof EsimKaufenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
@@ -182,6 +191,7 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/admin'
+    | '/berater/sms-nummer'
     | '/e/$token'
     | '/esim/kaufen'
     | '/kaufen/$offerId'
@@ -200,6 +210,7 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/admin'
+    | '/berater/sms-nummer'
     | '/e/$token'
     | '/esim/kaufen'
     | '/kaufen/$offerId'
@@ -219,6 +230,7 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/_authenticated/admin'
+    | '/berater_/sms-nummer'
     | '/e/$token'
     | '/esim_/kaufen'
     | '/kaufen/$offerId'
@@ -238,6 +250,7 @@ export interface RootRouteChildren {
   ImpressumRoute: typeof ImpressumRoute
   RegelnRoute: typeof RegelnRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  BeraterSmsNummerRoute: typeof BeraterSmsNummerRoute
   ETokenRoute: typeof ETokenRoute
   EsimKaufenRoute: typeof EsimKaufenRoute
   KaufenOfferIdRoute: typeof KaufenOfferIdRoute
@@ -325,6 +338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/berater_/sms-nummer': {
+      id: '/berater_/sms-nummer'
+      path: '/berater/sms-nummer'
+      fullPath: '/berater/sms-nummer'
+      preLoaderRoute: typeof BeraterSmsNummerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/e/$token': {
       id: '/e/$token'
       path: '/e/$token'
@@ -392,6 +412,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImpressumRoute: ImpressumRoute,
   RegelnRoute: RegelnRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  BeraterSmsNummerRoute: BeraterSmsNummerRoute,
   ETokenRoute: ETokenRoute,
   EsimKaufenRoute: EsimKaufenRoute,
   KaufenOfferIdRoute: KaufenOfferIdRoute,

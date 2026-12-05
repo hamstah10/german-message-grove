@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Compass, Inbox, ShieldCheck } from "lucide-react";
+import { ArrowRight, Compass, ShieldCheck } from "lucide-react";
 import { ProductAdvisor } from "@/components/product-advisor";
-import { BrandMark } from "@/components/brand-mark";
+import { SmsCodeExample } from "@/components/sms-code-example";
 
 const title = "SMS-OTP und eSIM Berater – smsFUX";
 const description = "Finde deine private SMS Nummer für OTP und SMS-Bestätigungscodes, zum Beispiel für WhatsApp, Telegram und Google, oder dein passendes eSIM-Datenpaket.";
@@ -47,16 +47,11 @@ function AdvisorPage() {
             <h2 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="size-5 text-primary" aria-hidden="true" /> Deine Nummer. Dein Posteingang.</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">SMS-Codes für WhatsApp, Telegram, Google, Instagram und weitere Dienste können auf einer privaten Mietnummer empfangen werden. Ob ein Dienst eine bestimmte Nummer akzeptiert, entscheidet der Dienst selbst.</p>
           </div>
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-card" aria-label="Beispiel eines SMS-Codes">
-            <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 font-bold"><BrandMark className="size-7" /> smsFUX</span><span className="text-xs text-muted-foreground">Beispiel</span></div>
-            <p className="mt-5 flex items-center gap-2 text-sm font-semibold"><Inbox className="size-4 text-primary" aria-hidden="true" /> Privater SMS-Posteingang</p>
-            <p className="mt-4 text-xs text-muted-foreground">SMS-Bestätigung</p>
-            <p className="mt-1 text-sm">Dein einmaliger Code lautet</p>
-            <p className="mt-3 font-mono text-3xl font-bold text-primary">482 913</p>
-            <Link to="/angebote" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
-              SMS Nummer auswählen <ArrowRight className="size-4" aria-hidden="true" />
+          <SmsCodeExample>
+            <Link to="/berater/sms-nummer" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+              Nummer selbst auswählen <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
-          </div>
+          </SmsCodeExample>
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h2 className="font-bold">Gut zu wissen</h2>
             <ul className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">
