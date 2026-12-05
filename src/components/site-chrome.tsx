@@ -22,12 +22,12 @@ export function SiteHeader() {
             eSIM
           </Link>
           <Link
-            to="/"
-            hash="angebote"
+            to="/angebote"
             className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
+            activeProps={{ className: "bg-secondary text-foreground" }}
           >
             <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
-            Angebote
+            SMS Nummer
           </Link>
         </nav>
       </div>
@@ -57,7 +57,7 @@ export function SiteFooter() {
         <nav aria-label="Angebot">
           <h2 className={FOOTER_HEADING}>Angebot</h2>
           <ul className="mt-4 space-y-2.5 text-sm">
-            <li><Link to="/" hash="angebote" className={FOOTER_LINK}>SMS-Nummern</Link></li>
+            <li><Link to="/angebote" className={FOOTER_LINK}>SMS Nummer</Link></li>
             <li><Link to="/esim" className={FOOTER_LINK}>eSIM</Link></li>
           </ul>
         </nav>

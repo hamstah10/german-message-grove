@@ -55,11 +55,10 @@ function OfferGone() {
       <h1 className="text-2xl font-semibold">Dieses Angebot gibt es nicht mehr</h1>
       <p className="mt-2 text-muted-foreground">Vielleicht passt ein anderes Angebot für dich.</p>
       <Link
-        to="/"
-        hash="angebote"
+        to="/angebote"
         className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
       >
-        Zu den Angeboten
+        SMS Nummern ansehen
       </Link>
     </div>
   );
@@ -149,11 +148,10 @@ function CheckoutPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Link
-        to="/"
-        hash="angebote"
+        to="/angebote"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Alle Angebote
+        <ArrowLeft className="size-4" /> Alle SMS Nummern
       </Link>
 
       <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">

@@ -1,640 +1,279 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
-  ClipboardList,
-  CreditCard,
-  Globe,
+  Globe2,
   Inbox,
+  Link2,
   MessageSquareText,
+  QrCode,
+  ShieldCheck,
   Smartphone,
-  Zap,
+  Wifi,
 } from "lucide-react";
 
-import { Flag } from "@/components/flag";
-import { countryLabel } from "@/lib/format";
-
-import { DURATIONS, durationLabel, formatMoney } from "@/lib/sms-rules";
-import { catalogQuery } from "@/lib/shop-queries";
-import type { PublicOffer } from "@/lib/shop.server";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-interface PickerSearch {
-  land?: string;
-  schritt?: string;
-  typ?: string;
-  tarif?: string;
-}
-
-function readParam(search: Record<string, unknown>, key: string): string | undefined {
-  const value = search[key];
-  return typeof value === "string" && /^[A-Za-z_]{2,12}$/.test(value) ? value : undefined;
-}
+const title = "smsFUX – SMS Nummer und eSIM online";
+const description =
+  "SMS Nummern für den privaten SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa – übersichtlich bei smsFUX.";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): PickerSearch => {
-    const land = readParam(search, "land");
-    const typ = readParam(search, "typ");
-    const schritt = readParam(search, "schritt");
-    const tarif = readParam(search, "tarif");
-    return {
-      ...(land ? { land } : {}),
-      ...(schritt ? { schritt } : {}),
-      ...(typ ? { typ } : {}),
-      ...(tarif ? { tarif } : {}),
-    };
-  },
-  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   head: () => ({
     meta: [
-      { title: "smsFUX – virtuelle Nummer kaufen und SMS online empfangen" },
-      {
-        name: "description",
-        content:
-          "Virtuelle Telefonnummer für eine feste Laufzeit kaufen, online bezahlen und eingehende SMS über einen privaten Link im Browser lesen.",
-      },
-      {
-        property: "og:title",
-        content: "smsFUX – virtuelle Nummer kaufen und SMS online empfangen",
-      },
-      {
-        property: "og:description",
-        content: "Nummer wählen, online bezahlen, SMS über deinen privaten Link lesen.",
-      },
+      { title },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Index,
-  errorComponent: CatalogError,
+  component: LandingPage,
   notFoundComponent: () => <p className="p-8 text-center">Seite nicht gefunden.</p>,
 });
 
-function CatalogError({ reset }: ErrorComponentProps) {
-  return (
-    <div className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="text-2xl font-semibold">Die Angebote konnten nicht geladen werden</h1>
-      <p className="mt-2 text-muted-foreground">Bitte versuche es in einem Moment noch einmal.</p>
-      <button
-        onClick={() => reset()}
-        className="mt-6 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-      >
-        Erneut versuchen
-      </button>
-    </div>
-  );
-}
-
-const STEPS = [
-  {
-    icon: MessageSquareText,
-    title: "Nummer wählen",
-    text: "Land, Nummerntyp und Laufzeit aussuchen. Der Preis steht direkt dabei.",
-  },
-  {
-    icon: CreditCard,
-    title: "Online bezahlen",
-    text: "Sicher über eine geschützte Zahlungsseite. Deine Nummer wird erst nach bestätigter Zahlung für dich gekauft.",
-  },
-  {
-    icon: Inbox,
-    title: "SMS lesen",
-    text: "Du bekommst einen privaten Link. Dort stehen deine Nummer und alle eingehenden SMS.",
-  },
+const smsBenefits = [
+  "Nummer für eine feste Laufzeit",
+  "Eingehende SMS im privaten Posteingang",
+  "Ohne Kundenkonto, direkt per privatem Link",
 ];
 
-const TYPE_INFO: Record<string, { title: string; kind: string; text: string; icon: typeof Zap }> = {
-  voip: {
-    title: "Schnelle Verifizierung",
-    kind: "VoIP",
-    text: "Die günstige Wahl für die meisten Dienste.",
-    icon: Zap,
-  },
-  non_voip: {
-    title: "Dedizierte Nummer",
-    kind: "Mobilfunk (Non-VoIP)",
-    text: "Echte Mobilfunknummer für Dienste, die VoIP-Nummern nicht annehmen.",
-    icon: Smartphone,
-  },
-};
-
-const PROMISES = [
-  "Bereit nach bestätigter Zahlung",
-  "Privater Posteingang – nur du siehst deine SMS",
-  "Sichere Online-Zahlung",
+const esimBenefits = [
+  "Datenpakete für Deutschland und Europa",
+  "Festes Datenvolumen oder unbegrenzt",
+  "Digitale Einrichtung per QR-Code",
 ];
 
-const WIZARD_STEPS = ["Land", "Tarif", "Zur Kasse"];
-
-function minPrice(offers: PublicOffer[]): PublicOffer | undefined {
-  return offers.reduce<PublicOffer | undefined>(
-    (best, offer) => (!best || offer.priceCents < best.priceCents ? offer : best),
-    undefined,
-  );
-}
-
-function RadioDot({ active }: { active: boolean }) {
+function LandingPage() {
   return (
-    <span
-      aria-hidden="true"
-      className={
-        active
-          ? "flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-          : "size-5 shrink-0 rounded-full border-2 border-input"
-      }
-    >
-      {active && <Check className="size-3" strokeWidth={3} />}
-    </span>
-  );
-}
-
-function NumberPicker({ offers }: { offers: PublicOffer[] }) {
-  const search = Route.useSearch();
-
-  const byCountry = new Map<string, PublicOffer[]>();
-  for (const offer of offers) {
-    byCountry.set(offer.countryCode, [...(byCountry.get(offer.countryCode) ?? []), offer]);
-  }
-  const countries = [...byCountry.entries()]
-    .map(([code, list]) => ({
-      code,
-      name: countryLabel(code, list[0]?.countryName ?? code),
-      offers: list,
-      cheapest: minPrice(list),
-    }))
-    .sort((a, b) => b.offers.length - a.offers.length || a.name.localeCompare(b.name, "de"));
-
-  const country =
-    countries.find((entry) => entry.code.toLowerCase() === search.land?.toLowerCase()) ??
-    countries[0];
-  if (!country) return null;
-  const land = country.code.toLowerCase();
-  const onTariffStep = search.schritt === "tarif";
-
-  const types = ["voip", "non_voip"].filter((type) =>
-    country.offers.some((offer) => offer.numberType === type),
-  );
-  const type = types.find((entry) => entry === search.typ) ?? types[0] ?? "voip";
-  const order: readonly string[] = DURATIONS;
-  const tariffs = country.offers
-    .filter((offer) => offer.numberType === type)
-    .sort((a, b) => order.indexOf(a.duration) - order.indexOf(b.duration));
-  const selected = onTariffStep
-    ? (tariffs.find((offer) => offer.duration === search.tarif) ?? tariffs[0])
-    : undefined;
-
-  const featured = countries.slice(0, 3);
-  const others = countries.slice(3);
-  const activeStep = onTariffStep ? 1 : 0;
-
-  return (
-    <div className="mt-8">
-      <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-linear-to-br from-hero-from to-hero-to px-6 py-6 text-primary-foreground shadow-lift">
-        <div className="min-w-0">
-          <h3 className="text-2xl font-extrabold">Private Nummer holen</h3>
-          <p className="mt-1 text-sm text-primary-foreground/85">
-            Deine eigene Nummer mit privatem Posteingang.
-          </p>
-        </div>
-        <ol className="flex w-full items-center justify-between gap-2 rounded-full bg-primary-foreground/10 px-3 py-2 text-xs font-semibold sm:w-fit sm:justify-start sm:gap-3 sm:px-4">
-          {WIZARD_STEPS.map((label, index) => (
-            <li key={label} className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
-              {index > 0 && (
-                <span
-                  className="hidden h-px w-10 bg-primary-foreground/30 sm:block"
-                  aria-hidden="true"
-                />
-              )}
-              <span
-                className={
-                  index <= activeStep
-                    ? "flex size-6 shrink-0 items-center justify-center rounded-full bg-background text-primary"
-                    : "flex size-6 shrink-0 items-center justify-center rounded-full border border-primary-foreground/50"
-                }
-              >
-                {index + 1}
-              </span>
-              <span className={index <= activeStep ? "" : "text-primary-foreground/70"}>
-                {label}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
-          {!onTariffStep ? (
-            <>
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
-                  <Globe className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold">Wo brauchst du eine Nummer?</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Wähle das Land, aus dem deine Nummer kommen soll.{" "}
-                    {countries.length === 1 ? "1 Land" : `${countries.length} Länder`} verfügbar.
-                  </p>
-                </div>
-              </div>
-
-              <ul className="mt-5 grid gap-3 sm:grid-cols-3" aria-label="Land wählen">
-                {featured.map((entry) => {
-                  const active = entry.code === country.code;
-                  return (
-                    <li key={entry.code}>
-                      <Link
-                        to="/"
-                        search={{ land: entry.code.toLowerCase() }}
-                        resetScroll={false}
-                        replace
-                        aria-current={active ? "true" : undefined}
-                        className={
-                          active
-                            ? "flex h-full flex-col rounded-xl border-2 border-primary bg-accent p-4"
-                            : "flex h-full flex-col rounded-xl border-2 border-border bg-card p-4 transition-colors hover:border-primary/40"
-                        }
-                      >
-                        <span className="flex items-start justify-between">
-                          <Flag code={entry.code} className="h-7 w-[2.35rem]" />
-                          <RadioDot active={active} />
-                        </span>
-                        <span className="mt-3 block font-semibold">{entry.name}</span>
-                        <span className="mt-2 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                          <span>{entry.code}</span>
-                          {entry.cheapest && (
-                            <span>
-                              ab{" "}
-                              <span className="text-base font-bold text-foreground">
-                                {formatMoney(entry.cheapest.priceCents, entry.cheapest.currency)}
-                              </span>
-                            </span>
-                          )}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {others.length > 0 && (
-                <>
-                  <p className="mt-6 text-sm font-semibold">Weitere Länder</p>
-                  <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-                    {others.map((entry) => {
-                      const active = entry.code === country.code;
-                      return (
-                        <li key={entry.code}>
-                          <Link
-                            to="/"
-                            search={{ land: entry.code.toLowerCase() }}
-                            resetScroll={false}
-                            replace
-                            aria-current={active ? "true" : undefined}
-                            className={
-                              active
-                                ? "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border-2 border-primary bg-accent px-4 py-3"
-                                : "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border-2 border-border bg-card px-4 py-3 transition-colors hover:border-primary/40"
-                            }
-                          >
-                            <Flag code={entry.code} className="h-6 w-8" />
-                            <span className="min-w-0">
-                              <span className="block truncate font-semibold">{entry.name}</span>
-                              <span className="block text-xs text-muted-foreground">
-                                {entry.code}
-                              </span>
-                            </span>
-                            {entry.cheapest && (
-                              <span className="text-xs text-muted-foreground">
-                                ab{" "}
-                                <span className="text-base font-bold text-foreground">
-                                  {formatMoney(entry.cheapest.priceCents, entry.cheapest.currency)}
-                                </span>
-                              </span>
-                            )}
-                            <RadioDot active={active} />
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <Link
-                to="/"
-                search={{ land }}
-                resetScroll={false}
-                replace
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-foreground"
-              >
-                <ArrowLeft className="size-4" /> Land ändern
-              </Link>
-              <h3 className="mt-3 flex min-w-0 items-center gap-2.5 text-lg font-bold">
-                <Flag code={country.code} className="h-6 w-8 shrink-0" />
-                <span className="min-w-0">Welcher Tarif für {country.name}?</span>
-              </h3>
-
-              <p className="mt-5 text-sm font-semibold">Nummerntyp</p>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Nummerntyp wählen">
-                {types.map((entry) => {
-                  const info = TYPE_INFO[entry];
-                  if (!info) return null;
-                  const active = entry === type;
-                  const cheapest = minPrice(
-                    country.offers.filter((offer) => offer.numberType === entry),
-                  );
-                  return (
-                    <li key={entry}>
-                      <Link
-                        to="/"
-                        search={{ land, schritt: "tarif", typ: entry }}
-                        resetScroll={false}
-                        replace
-                        aria-current={active ? "true" : undefined}
-                        className={
-                          active
-                            ? "flex h-full items-start gap-3 rounded-xl border-2 border-primary bg-accent p-4"
-                            : "flex h-full items-start gap-3 rounded-xl border-2 border-border bg-card p-4 transition-colors hover:border-primary/40"
-                        }
-                      >
-                        <span
-                          className={
-                            active
-                              ? "flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"
-                              : "flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary"
-                          }
-                        >
-                          <info.icon className="size-5" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block font-semibold">{info.title}</span>
-                          <span className="block text-sm text-ink-soft">
-                            {info.kind}
-                            {cheapest
-                              ? ` · ab ${formatMoney(cheapest.priceCents, cheapest.currency)}`
-                              : ""}
-                          </span>
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            {info.text}
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              <p className="mt-6 text-sm font-semibold">Laufzeit</p>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Laufzeit wählen">
-                {tariffs.map((offer) => {
-                  const active = offer.id === selected?.id;
-                  return (
-                    <li key={offer.id}>
-                      <Link
-                        to="/"
-                        search={{ land, schritt: "tarif", typ: type, tarif: offer.duration }}
-                        resetScroll={false}
-                        replace
-                        aria-current={active ? "true" : undefined}
-                        className={
-                          active
-                            ? "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border-2 border-primary bg-accent px-4 py-3"
-                            : "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border-2 border-border bg-card px-4 py-3 transition-colors hover:border-primary/40"
-                        }
-                      >
-                        <RadioDot active={active} />
-                        <span className="min-w-0">
-                          <span className="block font-semibold">
-                            {durationLabel(offer.duration)}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            einmalig · kein Abo
-                          </span>
-                        </span>
-                        <span className="font-display text-lg font-bold">
-                          {formatMoney(offer.priceCents, offer.currency)}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </div>
-
-        <aside className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
-          <h3 className="flex items-center gap-2.5 text-base font-bold">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
-              <ClipboardList className="size-4" />
-            </span>
-            Deine Bestellung
-          </h3>
-          <dl className="mt-4 divide-y divide-border text-sm">
-            <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted-foreground">Land</dt>
-              <dd className="flex min-w-0 items-center gap-2 font-semibold">
-                <Flag code={country.code} />
-                <span className="truncate">{country.name}</span>
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted-foreground">Nummerntyp</dt>
-              <dd className={onTariffStep ? "font-semibold" : "text-muted-foreground"}>
-                {onTariffStep ? (TYPE_INFO[type]?.kind ?? type) : "Nächster Schritt"}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-muted-foreground">Laufzeit</dt>
-              <dd className={selected ? "font-semibold" : "text-muted-foreground"}>
-                {selected ? durationLabel(selected.duration) : "Nächster Schritt"}
-              </dd>
-            </div>
-          </dl>
-          <div className="mt-3 flex items-baseline justify-between gap-4">
-            <span className="text-sm font-semibold">{selected ? "Preis" : "Tarife ab"}</span>
-            <span className="font-display text-3xl font-extrabold">
-              {selected
-                ? formatMoney(selected.priceCents, selected.currency)
-                : country.cheapest
-                  ? formatMoney(country.cheapest.priceCents, country.cheapest.currency)
-                  : "–"}
-            </span>
-          </div>
-          {selected ? (
-            <Link
-              to="/kaufen/$offerId"
-              params={{ offerId: selected.id }}
-              className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
-            >
-              Zur Kasse <ArrowRight className="size-4" />
-            </Link>
-          ) : (
-            <Link
-              to="/"
-              search={{ land, schritt: "tarif" }}
-              resetScroll={false}
-              replace
-              className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
-            >
-              Weiter zu den Tarifen <ArrowRight className="size-4" />
-            </Link>
-          )}
-          <ul className="mt-5 space-y-2 text-sm text-ink-soft">
-            {PROMISES.map((promise) => (
-              <li key={promise} className="flex items-start gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-signal-strong" />
-                {promise}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Preise in Euro inklusive Steuern. Die Verfügbarkeit wird vor der Zahlung live geprüft.
-          </p>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
-function Index() {
-  const { data: offers } = useSuspenseQuery(catalogQuery);
-  const cheapest = minPrice(offers);
-
-  return (
-    <div>
-      <section className="bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:items-center md:py-20">
+    <>
+      <section className="relative overflow-hidden bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+        <div
+          className="pointer-events-none absolute -right-28 -top-36 size-[28rem] rounded-full bg-highlight/20 blur-3xl"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-48 -left-28 size-[26rem] rounded-full bg-primary-foreground/10 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-24">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
               <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" />
-              Nur SMS-Empfang · kein Konto nötig
+              SMS Nummer & eSIM · direkt bei smsFUX
             </p>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] sm:text-5xl md:text-6xl">
-              Eine Nummer auf Zeit. <span className="text-highlight">Deine SMS im Browser.</span>
+            <h1 className="mt-6 max-w-2xl text-4xl font-extrabold leading-[1.06] sm:text-5xl md:text-6xl">
+              SMS empfangen. Mobil surfen. <span className="text-highlight">Einfach online.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-primary-foreground/85">
-              Kaufe eine virtuelle Telefonnummer für genau die Laufzeit, die du brauchst, und lies
-              eingehende SMS über deinen privaten Link.
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/85">
+              Zwei digitale Produkte für mehr Flexibilität: eine private SMS Nummer auf Zeit oder
+              mobiles Internet per eSIM – klar auswählen und ohne unnötige Umwege nutzen.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href="#angebote"
+              <Link
+                to="/angebote"
                 className="inline-flex items-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-lift transition-colors hover:bg-background/90"
               >
-                Nummer auswählen <ArrowRight className="size-4" />
-              </a>
+                SMS Nummer wählen <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
               <Link
-                to="/regeln"
-                className="inline-flex items-center rounded-xl border border-primary-foreground/30 px-5 py-3 text-sm font-semibold hover:bg-primary-foreground/10"
+                to="/esim"
+                className="inline-flex items-center gap-2 rounded-xl border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:bg-primary-foreground/10"
               >
-                Nutzungsregeln
+                eSIM entdecken <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
+            <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/80">
+              <li className="flex items-center gap-2">
+                <Check className="size-4 text-signal" aria-hidden="true" /> Ohne Kundenkonto
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="size-4 text-signal" aria-hidden="true" /> Digitaler Zugang
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="size-4 text-signal" aria-hidden="true" /> Transparente Auswahl
+              </li>
+            </ul>
           </div>
 
-          <div
-            className="self-center rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-lift"
-            aria-hidden="true"
-          >
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <span className="font-mono text-sm text-ink-soft">+44 7700 900123</span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-strong">
-                <span className="size-1.5 rounded-full bg-signal" /> aktiv
-              </span>
-            </div>
-            <div className="space-y-3 pt-4">
-              <div className="rounded-xl bg-secondary p-3">
-                <p className="text-xs text-muted-foreground">Beispiel-Absender · gerade eben</p>
-                <p className="mt-1 font-mono text-sm">Dein Bestätigungscode lautet 482 913</p>
+          <div className="relative mx-auto w-full max-w-md" aria-label="Beispielansicht der smsFUX-Produkte">
+            <div className="rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-5 shadow-lift backdrop-blur-sm sm:p-6">
+              <div className="flex items-center justify-between border-b border-primary-foreground/20 pb-4">
+                <span className="font-display text-lg font-bold">smsFUX</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-foreground/85">
+                  <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" /> digital verbunden
+                </span>
               </div>
-              <div className="rounded-xl bg-secondary p-3">
-                <p className="text-xs text-muted-foreground">Beispiel-Absender · vor 4 Min.</p>
-                <p className="mt-1 font-mono text-sm">Willkommen! Deine Anmeldung ist bestätigt.</p>
+              <div className="mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <MessageSquareText className="size-4 text-primary" aria-hidden="true" /> SMS Nummer
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">+44 7700 900123</span>
+                </div>
+                <div className="mt-4 rounded-lg bg-secondary p-3">
+                  <p className="text-xs text-muted-foreground">Beispiel-Absender · gerade eben</p>
+                  <p className="mt-1 font-mono text-sm">Dein Bestätigungscode lautet 482 913</p>
+                </div>
+              </div>
+              <div className="mt-4 rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <Smartphone className="size-4 text-highlight" aria-hidden="true" /> eSIM Europa
+                  </span>
+                  <Wifi className="size-4 text-highlight" aria-hidden="true" />
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-4">
+                  <div>
+                    <p className="font-display text-3xl font-extrabold">10 GB</p>
+                    <p className="mt-1 text-xs text-primary-foreground/70">Beispielpaket · 30 Tage</p>
+                  </div>
+                  <span className="flex size-11 items-center justify-center rounded-lg bg-background text-primary">
+                    <QrCode className="size-6" aria-hidden="true" />
+                  </span>
+                </div>
               </div>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Beispielansicht deines Posteingangs
-            </p>
           </div>
         </div>
       </section>
 
-      <section id="angebote" className="mx-auto max-w-6xl scroll-mt-6 px-4 pt-14 sm:px-6">
-        <div className="text-center">
-          {cheapest && (
-            <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-accent px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary">
-              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-              Nummern ab {formatMoney(cheapest.priceCents, cheapest.currency)}
-            </p>
-          )}
-          <h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">Deine private Nummer wählen</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-ink-soft">
-            Land aussuchen, Tarif festlegen, bezahlen – fertig.
+      <section id="produkte" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
+        <div className="max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Unsere Produkte</p>
+          <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">Was brauchst du heute?</h2>
+          <p className="mt-3 text-lg leading-relaxed text-ink-soft">
+            Wähle das Produkt, das zu deinem Vorhaben passt. Beide Angebote sind getrennt und
+            jeweils in wenigen Schritten erklärt.
           </p>
         </div>
 
-        {offers.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-dashed border-input bg-card p-10 text-center">
-            <h3 className="text-lg font-semibold">Noch keine Angebote</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Im Moment ist keine Nummer im Verkauf. Schau bald wieder vorbei.
+        <div className="mt-9 grid gap-6 lg:grid-cols-2">
+          <article className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+                <MessageSquareText className="size-6" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-signal-soft px-3 py-1 text-xs font-semibold text-signal-strong">
+                Jetzt verfügbar
+              </span>
+            </div>
+            <h3 className="mt-6 text-2xl font-extrabold">SMS Nummer</h3>
+            <p className="mt-3 leading-relaxed text-ink-soft">
+              Eine virtuelle Telefonnummer für genau die Zeit, die du brauchst. Nach bestätigter
+              Zahlung erhältst du deinen privaten Link zum SMS-Posteingang.
             </p>
-          </div>
-        ) : (
-          <NumberPicker offers={offers} />
-        )}
-      </section>
-
-      <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
-        <h2 className="text-center text-2xl font-bold sm:text-3xl">So funktioniert es</h2>
-        <ol className="mt-6 grid gap-4 md:grid-cols-3">
-          {STEPS.map((step, index) => (
-            <li
-              key={step.title}
-              className="rounded-2xl border border-border bg-card p-6 shadow-card"
+            <ul className="mt-6 space-y-3 text-sm">
+              {smsBenefits.map((benefit) => (
+                <li key={benefit} className="flex items-start gap-3">
+                  <Check className="mt-0.5 size-4 shrink-0 text-signal-strong" aria-hidden="true" />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+            <Link
+              to="/angebote"
+              className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
             >
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
-                  <step.icon className="size-5" />
-                </span>
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Schritt {index + 1}
-                </span>
-              </div>
-              <h3 className="mt-4 text-lg font-bold">{step.title}</h3>
-              <p className="mt-1 text-sm text-ink-soft">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+              SMS Nummer auswählen <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </article>
 
-      <section className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
-        <div className="rounded-2xl border border-border bg-secondary p-6">
-          <h2 className="text-xl font-bold">Wichtig vor dem Kauf</h2>
-          <ul className="mt-3 grid gap-2 text-sm text-ink-soft md:grid-cols-2">
-            <li>
-              • Die Nummer gilt nur für die gekaufte Laufzeit und empfängt danach keine SMS mehr.
-            </li>
-            <li>• Es können nur SMS empfangen werden – Versand und Anrufe sind nicht möglich.</li>
-            <li>• Nicht für Banken, Zahlungsdienste, Krypto, Behörden oder Identitätsprüfungen.</li>
-            <li>• Kein Betrug, kein Spam, keine Täuschung – sonst wird der Zugang gesperrt.</li>
-          </ul>
-          <Link
-            to="/regeln"
-            className="mt-4 inline-block text-sm font-semibold text-primary underline underline-offset-4"
-          >
-            Alle Nutzungsregeln lesen
-          </Link>
+          <article className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
+                <Smartphone className="size-6" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
+                Tarifvorschau
+              </span>
+            </div>
+            <h3 className="mt-6 text-2xl font-extrabold">eSIM</h3>
+            <p className="mt-3 leading-relaxed text-ink-soft">
+              Mobiles Internet ohne physische SIM-Karte. Vergleiche Datenpakete und Laufzeiten für
+              Deutschland und Europa direkt bei smsFUX.
+            </p>
+            <ul className="mt-6 space-y-3 text-sm">
+              {esimBenefits.map((benefit) => (
+                <li key={benefit} className="flex items-start gap-3">
+                  <Check className="mt-0.5 size-4 shrink-0 text-signal-strong" aria-hidden="true" />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-5 text-xs text-muted-foreground">
+              Aktuell mit Beispieltarifen. Die Buchung startet in Kürze.
+            </p>
+            <Link
+              to="/esim"
+              className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent"
+            >
+              eSIM-Tarife ansehen <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </article>
         </div>
       </section>
-    </div>
+
+      <section className="border-y border-border bg-secondary/50">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
+          <div className="text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Einfach digital</p>
+            <h2 className="mt-3 text-3xl font-extrabold">So kommst du zu deinem Produkt</h2>
+          </div>
+          <ol className="mt-9 grid gap-6 md:grid-cols-3">
+            {[
+              {
+                icon: Globe2,
+                title: "Passendes Angebot wählen",
+                text: "Entscheide dich für eine SMS Nummer oder eine eSIM und stelle deinen Tarif zusammen.",
+              },
+              {
+                icon: ShieldCheck,
+                title: "Klare Angaben erhalten",
+                text: "Du siehst Auswahl und Preis vor dem nächsten Schritt. Die eSIM-Buchung ist noch nicht freigeschaltet.",
+              },
+              {
+                icon: Link2,
+                title: "Digital zugreifen",
+                text: "Bei der SMS Nummer führt dich dein privater Link direkt zur Nummer und zum Posteingang.",
+              },
+            ].map(({ icon: Icon, title: heading, text }, index) => (
+              <li key={heading} className="rounded-2xl border border-border bg-card p-6 shadow-card">
+                <div className="flex items-center justify-between">
+                  <span className="flex size-11 items-center justify-center rounded-xl bg-accent text-primary">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="font-mono text-sm font-semibold text-muted-foreground">0{index + 1}</span>
+                </div>
+                <h3 className="mt-5 text-lg font-bold">{heading}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:items-center">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gut zu wissen</p>
+          <h2 className="mt-3 text-3xl font-extrabold">Zwei Produkte, zwei klare Zwecke.</h2>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-xl border border-border bg-card p-5">
+            <Inbox className="size-6 text-primary" aria-hidden="true" />
+            <h3 className="mt-4 font-bold">SMS Nummer</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Ausschließlich für eingehende SMS. Kein SMS-Versand und keine Anrufe.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-5">
+            <Wifi className="size-6 text-primary" aria-hidden="true" />
+            <h3 className="mt-4 font-bold">eSIM</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Für mobile Daten auf einem kompatiblen Gerät – nicht für den SMS-Empfang über eine virtuelle Nummer.
+            </p>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

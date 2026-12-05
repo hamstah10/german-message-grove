@@ -85,15 +85,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "smsFUX – virtuelle Nummern für SMS-Empfang" },
+      { title: "smsFUX – SMS Nummer und eSIM" },
       {
         name: "description",
-        content: "Virtuelle Telefonnummer online kaufen und eingehende SMS im Browser lesen.",
+        content: "SMS Nummern für den SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa.",
       },
-      { property: "og:title", content: "smsFUX – virtuelle Nummern für SMS-Empfang" },
+      { property: "og:title", content: "smsFUX – SMS Nummer und eSIM" },
       {
         property: "og:description",
-        content: "Virtuelle Telefonnummer online kaufen und eingehende SMS im Browser lesen.",
+        content: "SMS Nummern für den SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

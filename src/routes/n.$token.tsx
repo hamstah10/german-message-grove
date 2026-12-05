@@ -114,11 +114,10 @@ function PrivateNumberPage() {
           text="Es wurde keine Nummer gekauft. Du kannst es mit einem neuen Kauf noch einmal versuchen."
         >
           <Link
-            to="/"
-            hash="angebote"
+            to="/angebote"
             className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
-            Zu den Angeboten
+            SMS Nummern ansehen
           </Link>
         </InfoPanel>
       );

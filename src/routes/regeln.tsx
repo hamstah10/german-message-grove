@@ -91,11 +91,10 @@ function RulesPage() {
       </section>
 
       <Link
-        to="/"
-        hash="angebote"
+        to="/angebote"
         className="mt-10 inline-flex rounded-md bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
       >
-        Zu den Angeboten
+        SMS Nummern ansehen
       </Link>
     </div>
   );
