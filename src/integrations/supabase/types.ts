@@ -33,6 +33,73 @@ export type Database = {
         }
         Relationships: []
       }
+      esim_customer_sims: {
+        Row: {
+          created_at: string
+          customer_id: string
+          iccid: string
+          id: string
+          note: string | null
+          plan_label: string | null
+          valid_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          iccid: string
+          id?: string
+          note?: string | null
+          plan_label?: string | null
+          valid_until?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          iccid?: string
+          id?: string
+          note?: string | null
+          plan_label?: string | null
+          valid_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "esim_customer_sims_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      esim_customers: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          note: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       esim_orders: {
         Row: {
           access_revoked_at: string | null

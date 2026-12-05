@@ -50,6 +50,13 @@
       "when": 1796451874453,
       "tag": "0006_create_esim_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796453990134,
+      "tag": "0007_esim_own_customers",
+      "breakpoints": true
     }
   ]
 }

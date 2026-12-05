@@ -32,3 +32,5 @@
 - [x] Hochgeladenes Logo (smsfux.svg) freischneiden
 - [x] Neues Logo im Shop (Kopfzeile, Fußzeile, Admin) einsetzen
 - [x] Logo-Farbe an das Bordeaux des Shops anpassen
+- [x] Admin „Kunden & eSIMs“: Kunden selbst anlegen und eSIMs von Hand eintragen
+- [ ] Zugangslink je Kunde erzeugen; Kundenprofil mit Verlängern und Kündigen

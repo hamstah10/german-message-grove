@@ -42,6 +42,35 @@ export const esimLookupSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("esim"), value: z.string().trim().regex(/^\d{18,22}$/, "Bitte eine gültige ICCID mit 18–22 Ziffern eingeben.") }),
 ]);
 
+// Customers and eSIMs the owner records by hand (kept in the shop, never sent to the partner).
+// Optional fields arrive as "" from a form and as null once checked; both mean "not given", so a checked value passes the check again on the server.
+const blankable = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((value) => value ?? "", schema);
+const optionalLine = (max: number, message: string) => blankable(z.string().trim().max(max, message).transform((value) => value || null));
+
+export const ownCustomerSchema = z.object({
+  name: z.string().trim().min(1, "Bitte einen Namen eingeben.").max(120, "Bitte den Namen auf 120 Zeichen kürzen."),
+  email: blankable(z.string().trim().max(254, "Bitte die E-Mail-Adresse prüfen.")
+    .refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Bitte eine gültige E-Mail-Adresse eingeben.")
+    .transform((value) => value || null)),
+  note: optionalLine(2000, "Bitte die Notiz auf 2.000 Zeichen kürzen."),
+});
+
+export const ownEsimSchema = z.object({
+  customerId: z.string().uuid(),
+  // Printed ICCIDs are often grouped; spaces and hyphens are dropped before the check.
+  iccid: z.string().transform((value) => value.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{18,22}$/, "Bitte eine gültige ICCID mit 18–22 Ziffern eingeben.")),
+  planLabel: optionalLine(120, "Bitte den Tarif auf 120 Zeichen kürzen."),
+  validUntil: blankable(z.string().trim()
+    .refine((value) => value === "" || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))), "Bitte ein gültiges Datum wählen.")
+    .transform((value) => value || null)),
+  note: optionalLine(2000, "Bitte die Notiz auf 2.000 Zeichen kürzen."),
+});
+
+export type OwnCustomerInput = z.infer<typeof ownCustomerSchema>;
+export type OwnEsimInput = z.infer<typeof ownEsimSchema>;
+export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string }
+export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; createdAt: string; esims: OwnEsim[] }
+
 export type EsimInfo = z.infer<typeof esimInfoSchema>;
 export type EsimCustomer = z.infer<typeof esimCustomerSchema>;
 export type EsimOrder = z.infer<typeof esimOrderSchema>;

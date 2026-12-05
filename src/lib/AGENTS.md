@@ -10,3 +10,4 @@
 - **eSIM activation code.** The buyer's link (`/e/$token`, hash-checked in `fetchPrivateEsim`) reads the activation code live from the partner; only the ICCID is stored. Why: no stored copy of an activation secret.
 - **Tariff IDs.** `ESIM_PLAN_ID_PATTERN` in `esim-rules.ts` is the one accepted shape for the price list, the `tarif` URL value and the checkout. Why: a plan that is shown must also be selectable and buyable.
 
+- **Owner-recorded eSIM customers.** `esim_customers` and `esim_customer_sims` (admin-only RLS) hold customers and ICCIDs the owner types in; `esim-customers.server.ts` only reads and writes these tables and never calls the partner, and `ownCustomerSchema` / `ownEsimSchema` in `esim-account.ts` are the one input check. Why: a manual entry is a note for the owner and must never issue, change or bill an eSIM.

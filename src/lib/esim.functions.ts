@@ -6,7 +6,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
 import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
-import { esimLookupSchema, esimQuestionSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
+import { esimLookupSchema, esimQuestionSchema, ownCustomerSchema, ownEsimSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
+import { addOwnEsim, createOwnCustomer, deleteOwnCustomer, loadOwnCustomers, removeOwnEsim } from "@/lib/esim-customers.server";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
@@ -70,6 +71,47 @@ export const setEsimPlanHiddenFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return setEsimPlanHidden(context.supabase, data.planId, data.hidden);
+  });
+
+const rowId = (data: unknown) => z.object({ id: z.string().uuid() }).parse(data);
+
+export const getOwnEsimCustomers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadOwnCustomers(context.supabase);
+  });
+
+export const createOwnEsimCustomerFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => ownCustomerSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return createOwnCustomer(context.supabase, data);
+  });
+
+export const deleteOwnEsimCustomerFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return deleteOwnCustomer(context.supabase, data.id);
+  });
+
+export const addOwnEsimFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => ownEsimSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return addOwnEsim(context.supabase, data);
+  });
+
+export const removeOwnEsimFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return removeOwnEsim(context.supabase, data.id);
   });
 
 export const getAdminEsimOrders = createServerFn({ method: "GET" })

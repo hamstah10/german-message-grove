@@ -1,8 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { esimInfoSchema, esimLookupSchema } from "@/lib/esim-account";
+import { esimInfoSchema, esimLookupSchema, ownCustomerSchema, ownEsimSchema } from "@/lib/esim-account";
 import { listEsimOrders, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe("owner-recorded customers and eSIMs", () => {
+  const customerId = "3f0c2a1e-5b7d-4c8e-9a10-1b2c3d4e5f60";
+  it("needs a name; e-mail and note are optional but an e-mail must be valid", () => {
+    expect(ownCustomerSchema.parse({ name: "  Max Muster ", email: "", note: "" })).toEqual({ name: "Max Muster", email: null, note: null });
+    expect(ownCustomerSchema.safeParse({ name: "   ", email: "", note: "" }).success).toBe(false);
+    expect(ownCustomerSchema.safeParse({ name: "Max", email: "max-at-example", note: "" }).success).toBe(false);
+    expect(ownCustomerSchema.parse({ name: "Max", email: " max@example.com ", note: "" }).email).toBe("max@example.com");
+  });
+  it("a checked entry passes the same check again on the server", () => {
+    const customer = ownCustomerSchema.parse({ name: "Max", email: "", note: "" });
+    expect(ownCustomerSchema.parse(customer)).toEqual(customer);
+    const esim = ownEsimSchema.parse({ customerId, iccid: "8949 0000 0000 0000 123", planLabel: "", validUntil: "", note: "" });
+    expect(ownEsimSchema.parse(esim)).toEqual(esim);
+  });
+  it("accepts only an ICCID of 18–22 digits, written with or without spaces", () => {
+    const blank = { customerId, planLabel: "", validUntil: "", note: "" };
+    expect(ownEsimSchema.parse({ ...blank, iccid: "8949 0000 0000 0000 123" }).iccid).toBe("8949000000000000123");
+    expect(ownEsimSchema.safeParse({ ...blank, iccid: "12345678901234567" }).success).toBe(false);
+    expect(ownEsimSchema.safeParse({ ...blank, iccid: "+4915112345678" }).success).toBe(false);
+    expect(ownEsimSchema.safeParse({ ...blank, iccid: "89490000000000001234567" }).success).toBe(false);
+    expect(ownEsimSchema.safeParse({ ...blank, iccid: "8949000000000000123", validUntil: "31.12.2027" }).success).toBe(false);
+    expect(ownEsimSchema.parse({ ...blank, iccid: "8949000000000000123", validUntil: "2027-12-31" }).validUntil).toBe("2027-12-31");
+  });
+});
 
 describe("eSIM support reads", () => {
   it("keeps an unassigned number empty rather than using the ICCID as a phone number", () => {
