@@ -65,3 +65,17 @@ export function formatEsimDate(value: string | null): string {
 export function formatEsimMb(value: number | null): string {
   return value == null ? "Noch nicht gemeldet" : `${value.toLocaleString("de-DE", { maximumFractionDigits: 2 })} MB`;
 }
+
+// Owner's question assistant: what may be asked, and how much it may read per question.
+export const ESIM_ASSISTANT_MAX_LOOKUPS = 12;
+export const ESIM_ASSISTANT_MAX_TURNS = 6;
+
+export const esimQuestionSchema = z.object({
+  question: z.string().trim().min(3, "Bitte eine Frage eingeben.").max(500, "Bitte die Frage auf 500 Zeichen kürzen."),
+  history: z.array(z.object({ question: z.string().max(500), answer: z.string().max(6000) })).max(ESIM_ASSISTANT_MAX_TURNS).default([]),
+});
+
+export type EsimQuestion = z.infer<typeof esimQuestionSchema>;
+export type EsimAnswer =
+  | { ok: true; answer: string; demo: boolean; lookups: number }
+  | { ok: false; error: string };

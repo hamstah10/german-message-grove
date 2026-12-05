@@ -15,6 +15,7 @@ import { formatMoney, offerMargin, parsePriceToCents } from "@/lib/sms-rules";
 
 import { useAdminAction } from "./use-admin-action";
 import { EsimAccounts } from "./esim-accounts";
+import { EsimAssistant } from "./esim-assistant";
 
 /** The owner's eSIM area: connection state, every tariff with cost, sale price, margin and shop visibility. */
 export function EsimTab() {
@@ -131,6 +132,7 @@ export function EsimTab() {
 
         </>
       )}
+      <EsimAssistant />
       <EsimAccounts />
     </div>
   );

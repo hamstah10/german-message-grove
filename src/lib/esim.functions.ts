@@ -5,7 +5,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
 import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
-import { esimLookupSchema, type EsimLookupResult } from "@/lib/esim-account";
+import { esimLookupSchema, esimQuestionSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
+import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
 import { createPublicClient } from "@/lib/shop.server";
 import { MIN_PRICE_CENTS } from "@/lib/sms-rules";
@@ -90,4 +91,13 @@ export const lookupAdminEsim = createServerFn({ method: "POST" })
         ? "Nicht gefunden. Bitte die Kennung prüfen; ohne Zugangsschlüssel ist nur das angezeigte Beispiel abrufbar."
         : "Die Angaben konnten nicht abgerufen werden. Bitte die Kennung prüfen oder erneut versuchen." };
     }
+  });
+
+/** The owner asks a question; a model answers it from the read-only account data. */
+export const askAdminEsim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => esimQuestionSchema.parse(data))
+  .handler(async ({ data, context }): Promise<EsimAnswer> => {
+    await assertAdmin(context.supabase, context.userId);
+    return answerEsimQuestion(data);
   });
