@@ -71,12 +71,24 @@ function LandingPage() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 to="/angebote"
+                onClick={() =>
+                  window.__lovableEvents?.track?.("project.product_clicked", {
+                    product: "sms_number",
+                    placement: "home_hero",
+                  })
+                }
                 className="inline-flex items-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-lift transition-colors hover:bg-background/90"
               >
                 SMS Nummer wählen <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
                 to="/esim"
+                onClick={() =>
+                  window.__lovableEvents?.track?.("project.product_clicked", {
+                    product: "esim",
+                    placement: "home_hero",
+                  })
+                }
                 className="inline-flex items-center gap-2 rounded-xl border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:bg-primary-foreground/10"
               >
                 eSIM entdecken <ArrowRight className="size-4" aria-hidden="true" />
@@ -172,6 +184,12 @@ function LandingPage() {
             </ul>
             <Link
               to="/angebote"
+              onClick={() =>
+                window.__lovableEvents?.track?.("project.product_clicked", {
+                  product: "sms_number",
+                  placement: "home_card",
+                })
+              }
               className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
             >
               SMS Nummer auswählen <ArrowRight className="size-4" aria-hidden="true" />
@@ -205,6 +223,12 @@ function LandingPage() {
             </p>
             <Link
               to="/esim"
+              onClick={() =>
+                window.__lovableEvents?.track?.("project.product_clicked", {
+                  product: "esim",
+                  placement: "home_card",
+                })
+              }
               className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent"
             >
               eSIM-Tarife ansehen <ArrowRight className="size-4" aria-hidden="true" />

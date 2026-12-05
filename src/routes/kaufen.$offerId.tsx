@@ -114,7 +114,13 @@ function CheckoutPage() {
       if ("error" in result) throw new Error(result.error);
       return result;
     },
-    onSuccess: (result) => {
+    onSuccess: (result, input) => {
+      window.__lovableEvents?.track?.("project.sms_number_payment_started", {
+        payment_method: input.method,
+        country_code: data?.offer.countryCode ?? "unknown",
+        number_type: data?.offer.numberType ?? "unknown",
+        duration: data?.offer.duration ?? "unknown",
+      });
       if ("clientSecret" in result) setClientSecret(result.clientSecret);
       else setRampex(result);
     },

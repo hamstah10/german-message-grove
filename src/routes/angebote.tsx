@@ -250,6 +250,12 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
                       <Link
                         to="/angebote"
                         search={{ land: entry.code.toLowerCase() }}
+                        onClick={() =>
+                          window.__lovableEvents?.track?.("project.sms_number_country_selected", {
+                            country_code: entry.code,
+                            placement: "featured",
+                          })
+                        }
                         resetScroll={false}
                         replace
                         aria-current={active ? "true" : undefined}
@@ -292,6 +298,12 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
                           <Link
                             to="/angebote"
                             search={{ land: entry.code.toLowerCase() }}
+                            onClick={() =>
+                              window.__lovableEvents?.track?.("project.sms_number_country_selected", {
+                                country_code: entry.code,
+                                placement: "more",
+                              })
+                            }
                             resetScroll={false}
                             replace
                             aria-current={active ? "true" : undefined}
@@ -400,6 +412,15 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
                       <Link
                         to="/angebote"
                         search={{ land, schritt: "tarif", typ: type, tarif: offer.duration }}
+                        onClick={() =>
+                          window.__lovableEvents?.track?.("project.sms_number_tariff_selected", {
+                            country_code: country.code,
+                            number_type: offer.numberType,
+                            duration: offer.duration,
+                            price_cents: offer.priceCents,
+                            currency: offer.currency,
+                          })
+                        }
                         resetScroll={false}
                         replace
                         aria-current={active ? "true" : undefined}
@@ -472,6 +493,15 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
             <Link
               to="/kaufen/$offerId"
               params={{ offerId: selected.id }}
+              onClick={() =>
+                window.__lovableEvents?.track?.("project.sms_number_checkout_started", {
+                  country_code: selected.countryCode,
+                  number_type: selected.numberType,
+                  duration: selected.duration,
+                  price_cents: selected.priceCents,
+                  currency: selected.currency,
+                })
+              }
               className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"
             >
               Zur Kasse <ArrowRight className="size-4" />
@@ -480,6 +510,11 @@ function NumberPicker({ offers }: { offers: PublicOffer[] }) {
             <Link
               to="/angebote"
               search={{ land, schritt: "tarif" }}
+              onClick={() =>
+                window.__lovableEvents?.track?.("project.sms_number_tariff_step_started", {
+                  country_code: country.code,
+                })
+              }
               resetScroll={false}
               replace
               className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lift transition-colors hover:bg-primary/90"

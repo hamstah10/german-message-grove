@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.product_clicked": {
+      "event_schema_version": 1,
+      "description": "A visitor clicked an entry point to the eSIM or SMS number product.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "placement": {
+            "enum": [
+              "header",
+              "footer",
+              "home_hero",
+              "home_card"
+            ],
+            "type": "string"
+          },
+          "product": {
+            "enum": [
+              "esim",
+              "sms_number"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "placement"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sms_number_checkout_started": {
+      "event_schema_version": 1,
+      "description": "A visitor opened checkout for a selected SMS number tariff.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "country_code": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "number_type": {
+            "enum": [
+              "voip",
+              "non_voip"
+            ],
+            "type": "string"
+          },
+          "price_cents": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "country_code",
+          "number_type",
+          "duration",
+          "price_cents",
+          "currency"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sms_number_country_selected": {
+      "event_schema_version": 1,
+      "description": "A visitor selected a country in the SMS number picker.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "country_code": {
+            "type": "string"
+          },
+          "placement": {
+            "enum": [
+              "featured",
+              "more"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "country_code",
+          "placement"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sms_number_payment_started": {
+      "event_schema_version": 1,
+      "description": "The app successfully created the selected payment checkout for an SMS number order.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "country_code": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "number_type": {
+            "enum": [
+              "voip",
+              "non_voip",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "payment_method": {
+            "enum": [
+              "card",
+              "rampex"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method",
+          "country_code",
+          "number_type",
+          "duration"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sms_number_tariff_selected": {
+      "event_schema_version": 1,
+      "description": "A visitor selected an SMS number tariff.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "country_code": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "number_type": {
+            "enum": [
+              "voip",
+              "non_voip"
+            ],
+            "type": "string"
+          },
+          "price_cents": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "country_code",
+          "number_type",
+          "duration",
+          "price_cents",
+          "currency"
+        ],
+        "type": "object"
+      }
+    },
+    "project.sms_number_tariff_step_started": {
+      "event_schema_version": 1,
+      "description": "A visitor continued from country selection to SMS number tariffs.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "country_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "country_code"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

@@ -15,6 +15,12 @@ export function SiteHeader() {
         <nav className="flex shrink-0 items-center gap-1 text-sm font-medium">
           <Link
             to="/esim"
+            onClick={() =>
+              window.__lovableEvents?.track?.("project.product_clicked", {
+                product: "esim",
+                placement: "header",
+              })
+            }
             className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
             activeProps={{ className: "bg-secondary text-foreground" }}
           >
@@ -23,6 +29,12 @@ export function SiteHeader() {
           </Link>
           <Link
             to="/angebote"
+            onClick={() =>
+              window.__lovableEvents?.track?.("project.product_clicked", {
+                product: "sms_number",
+                placement: "header",
+              })
+            }
             className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
             activeProps={{ className: "bg-secondary text-foreground" }}
           >
@@ -57,8 +69,8 @@ export function SiteFooter() {
         <nav aria-label="Angebot">
           <h2 className={FOOTER_HEADING}>Angebot</h2>
           <ul className="mt-4 space-y-2.5 text-sm">
-            <li><Link to="/angebote" className={FOOTER_LINK}>SMS Nummer</Link></li>
-            <li><Link to="/esim" className={FOOTER_LINK}>eSIM</Link></li>
+            <li><Link to="/angebote" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "sms_number", placement: "footer" })} className={FOOTER_LINK}>SMS Nummer</Link></li>
+            <li><Link to="/esim" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "esim", placement: "footer" })} className={FOOTER_LINK}>eSIM</Link></li>
           </ul>
         </nav>
 
