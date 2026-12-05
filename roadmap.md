@@ -44,3 +44,6 @@
 
 - [x] Admin: eSIM-Verkäufe manuell hinzufügen (Bereich „eSIM-Bestellungen“)
 - [x] Admin: Kunden als eigene Kundendatenbank (nicht nur eSIM), auch mit SMS-Nummern
+
+- [x] Admin-Dashboard: offene Kundenwünsche (inkl. Aufladungen) und eSIM-Infos anzeigen
+- [x] Kundenprofil: Guthaben anzeigen und per Paysafe-Code aufladen (nur speichern, im Admin anzeigen)

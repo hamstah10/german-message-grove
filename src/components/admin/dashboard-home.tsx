@@ -26,6 +26,7 @@ import {
 } from "@/lib/format";
 import { extractCode, formatMoney } from "@/lib/sms-rules";
 import { CodeChip } from "./code-chip";
+import { DashboardOverview } from "./dashboard-overview";
 import { countPerDay, lastDays, Sparkline, sumPerDay } from "./sparkline";
 import { inboxNumbers, MAX_INBOX_NUMBERS, useInboxes } from "./use-inboxes";
 
@@ -279,6 +280,11 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
           </Link>
         </div>
       )}
+
+      <p className="pt-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        Kunden &amp; eSIM
+      </p>
+      <DashboardOverview />
 
       <p className="pt-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
         Letzte Aktivitäten

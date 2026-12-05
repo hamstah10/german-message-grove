@@ -271,7 +271,7 @@ function CreditSection({ token, creditCents, topups }: { token: string; creditCe
           </ul>
         )}
 
-        <form ref={form} onSubmit={submit} className="mt-5 space-y-4 border-t border-border pt-5" aria-label="Guthaben mit Paysafe-Code aufladen">
+        <form ref={form} onSubmit={submit} method="post" className="mt-5 space-y-4 border-t border-border pt-5" aria-label="Guthaben mit Paysafe-Code aufladen">
           <h3 className="font-semibold">Mit Paysafe-Code aufladen</h3>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-1.5">
