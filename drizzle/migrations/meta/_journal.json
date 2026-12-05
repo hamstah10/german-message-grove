@@ -22,6 +22,13 @@
       "when": 1796311004840,
       "tag": "0002_create_admin_links",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796436303555,
+      "tag": "0003_lock_admin_claim_and_private_role_checks",
+      "breakpoints": true
     }
   ]
 }

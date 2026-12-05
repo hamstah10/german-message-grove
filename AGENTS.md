@@ -41,7 +41,7 @@ use the editor.
 - **Prices.** Checkout takes the amount from the `offers` table on the server; purchase cost and country name come from the provider's live price list when an offer is saved. Why: the browser must not set prices.
 - **Buyer access.** Buyers have no accounts. The private link token is stored only as a SHA-256 hash and checked in a server function; `orders` has no anonymous policy. Why: order data and SMS stay reachable only through the secret link.
 - **Public catalogue.** Visitors read `offers` through a column-level grant that leaves out the purchase cost. Why: margins stay private.
-- **Admin.** The first signed-in account claims the admin role through `claim_first_admin()`; every admin server function calls `assertAdmin` itself. Why: the route guard only protects the screen.
+- **Admin.** Trusted operators grant roles; checks are self-only and actions use `assertAdmin`. Why: no self-promotion or role leaks.
 - **SMS content is never stored.** Inboxes are read from the provider on demand. Why: no duplicate copy of private messages.
 - **Business rules.** Pure rules (cancel window, poll pace, price parsing, link state) live in `src/lib/sms-rules.ts` with tests in `src/test/sms-rules.test.ts`. Why: one tested place for what the app allows.
 - **Checkout form fields are read on submit, not mirrored in state.** Why: text typed before the page becomes interactive must not be lost.

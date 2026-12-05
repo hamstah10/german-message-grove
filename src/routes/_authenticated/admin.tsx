@@ -91,11 +91,14 @@ function AdminPage() {
   const loadDashboard = useServerFn(getAdminDashboard);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // The first account to sign in becomes the owner; everyone after only learns they are not.
+  // Read an existing role only; visiting this page never grants ownership.
   const roleQuery = useQuery({
     queryKey: ["admin-role", user.id],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("claim_first_admin");
+      const { data, error } = await supabase.rpc("has_role", {
+        _user_id: user.id,
+        _role: "admin",
+      });
       if (error) throw error;
       return data === true;
     },

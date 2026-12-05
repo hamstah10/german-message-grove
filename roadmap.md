@@ -1,5 +1,10 @@
 # Aktuelle Aufgaben
 
+## Ausgewählte Sicherheitsbefunde
+- [x] Automatische Betreibervergabe sperren, bestehenden Zugang erhalten
+- [x] Fremde Rollenabfragen sperren
+- [x] Zugriffsregeln testen und vier ausgewählte Befunde aktualisieren
+
 - [x] Shop und Verwaltung vollständig in smsFUX umbenennen
 - [x] Neues Icon im Shop, Dashboard und Browser-Tab einsetzen
 - [x] Logo und Icon als SVG und PNG exportieren und prüfen
