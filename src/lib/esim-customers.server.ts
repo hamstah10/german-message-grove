@@ -1,4 +1,5 @@
 // The customer database: customers with the eSIMs and SMS numbers the owner records by hand. Server only; the tables are admin-only through RLS.
+import { isAliasExpired } from "@/lib/alias-email";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -212,7 +213,7 @@ export async function clearCustomerOrder(supabase: Client, orderId: string): Pro
 
 const MAX_LIVE_READS = 10;
 
-async function customerIdForToken(token: string): Promise<{ id: string; name: string; credit_cents: number } | null> {
+export async function customerIdForToken(token: string): Promise<{ id: string; name: string; credit_cents: number } | null> {
   if (!ACCESS_TOKEN_PATTERN.test(token)) return null;
   const { data, error } = await supabaseAdmin.from("esim_customers").select("id, name, credit_cents").eq("access_token_hash", await hashAccessToken(token)).maybeSingle();
   if (error) throw new Error(`Could not check profile link: ${error.message}`);
@@ -256,8 +257,15 @@ export async function fetchCustomerProfile(token: string): Promise<CustomerProfi
   if (numbers.error) throw new Error(`Could not load profile numbers: ${numbers.error.message}`);
   const topups = await supabaseAdmin.from("customer_topups").select("id, code, amount_cents, created_at").eq("customer_id", customer.id).order("created_at", { ascending: false });
   if (topups.error) throw new Error(`Could not load profile topups: ${topups.error.message}`);
+  const aliases = await supabaseAdmin.from("email_aliases").select("id, address, expires_at, valid_until").eq("customer_id", customer.id).order("created_at", { ascending: false });
+  if (aliases.error) throw new Error(`Could not load profile aliases: ${aliases.error.message}`);
+  const now = new Date();
   return {
     state: "ready", name: customer.name, creditCents: customer.credit_cents,
+    aliases: (aliases.data ?? []).map((alias) => {
+      const validUntil = alias.expires_at ?? `${alias.valid_until}T23:59:59Z`;
+      return { id: alias.id, address: alias.address, validUntil, isExpired: isAliasExpired(validUntil, now) };
+    }),
     // The full code never goes back to the browser.
     topups: (topups.data ?? []).map((topup) => ({ id: topup.id, codeEnd: topup.code.slice(-4), amountCents: topup.amount_cents, createdAt: topup.created_at })),
     esims, orders: toOrders(orders.data ?? []),

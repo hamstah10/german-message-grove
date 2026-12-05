@@ -18,6 +18,8 @@ export class SafeAliasError extends Error {
 export function describeSafeAliasError(error: unknown): string {
   if (!(error instanceof SafeAliasError)) return "Der Alias-Server hat unerwartet geantwortet. Bitte versuche es erneut.";
   if (error.message.startsWith("missing:")) return "Der Alias-Server ist noch nicht vollständig verbunden: Es fehlt ein Zugangswert in den Projekt-Einstellungen.";
+  // SimpleLogin answers 400 with a plan message when the account may not hold more aliases.
+  if (error.status === 400 && /limitation|upgrade/i.test(JSON.stringify(error.details ?? ""))) return "Der Alias-Server erlaubt keine weiteren Adressen: Das Konto dort hat sein Adress-Limit erreicht.";
   if (error.status === 401 || error.status === 403) return "Der Alias-Server hat den Zugangsschlüssel abgelehnt.";
   if (error.status === 404) return "Das wurde auf dem Alias-Server nicht gefunden.";
   if (error.status === 429) return "Der Alias-Server nimmt gerade keine weiteren Anfragen an. Bitte versuche es gleich noch einmal.";
@@ -29,6 +31,11 @@ function setting(name: "SAFEALIAS_API_URL" | "SAFEALIAS_API_KEY" | "MAILPIT_API_
   const value = process.env[name]?.trim();
   if (!value) throw new SafeAliasError({ status: 0, message: `missing: ${name}` });
   return value.replace(/\/+$/, "");
+}
+
+/** True when every value needed to create and read aliases is set. */
+export function aliasServerConfigured(): boolean {
+  return (["SAFEALIAS_API_URL", "SAFEALIAS_API_KEY", "MAILPIT_API_URL", "MAILPIT_API_USER", "MAILPIT_API_PASS"] as const).every((name) => Boolean(process.env[name]?.trim()));
 }
 
 async function request(url: string, init: RequestInit): Promise<unknown> {

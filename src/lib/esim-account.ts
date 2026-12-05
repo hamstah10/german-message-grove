@@ -157,7 +157,7 @@ export interface ProfileEsim {
 }
 /** A customer's SMS number in their own view: without the owner's note. */
 export interface ProfileNumber { id: string; phoneNumber: string; planLabel: string | null; validUntil: string | null; request: CustomerRequest | null; requestedAt: string | null }
-export type CustomerProfile = { state: "not_found" } | { state: "ready"; name: string; creditCents: number; topups: ProfileTopup[]; esims: ProfileEsim[]; numbers: ProfileNumber[]; orders: CustomerOrder[] };
+export type CustomerProfile = { state: "not_found" } | { state: "ready"; name: string; creditCents: number; aliases: import("@/lib/alias-email").ProfileAlias[]; topups: ProfileTopup[]; esims: ProfileEsim[]; numbers: ProfileNumber[]; orders: CustomerOrder[] };
 
 export type EsimInfo = z.infer<typeof esimInfoSchema>;
 export type EsimCustomer = z.infer<typeof esimCustomerSchema>;

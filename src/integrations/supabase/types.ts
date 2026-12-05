@@ -33,6 +33,94 @@ export type Database = {
         }
         Relationships: []
       }
+      alias_orders: {
+        Row: {
+          access_revoked_at: string | null
+          access_token_hash: string
+          alias_id: string | null
+          buyer_email: string
+          claimed_at: string | null
+          created_at: string
+          currency: string
+          duration_hours: number
+          error_message: string | null
+          fulfillment_status: string
+          id: string
+          payment_provider: string
+          payment_status: string
+          price_cents: number
+          rampex_link_id: string | null
+          terms_accepted_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_revoked_at?: string | null
+          access_token_hash: string
+          alias_id?: string | null
+          buyer_email: string
+          claimed_at?: string | null
+          created_at?: string
+          currency?: string
+          duration_hours: number
+          error_message?: string | null
+          fulfillment_status?: string
+          id?: string
+          payment_provider?: string
+          payment_status?: string
+          price_cents: number
+          rampex_link_id?: string | null
+          terms_accepted_at: string
+          updated_at?: string
+        }
+        Update: {
+          access_revoked_at?: string | null
+          access_token_hash?: string
+          alias_id?: string | null
+          buyer_email?: string
+          claimed_at?: string | null
+          created_at?: string
+          currency?: string
+          duration_hours?: number
+          error_message?: string | null
+          fulfillment_status?: string
+          id?: string
+          payment_provider?: string
+          payment_status?: string
+          price_cents?: number
+          rampex_link_id?: string | null
+          terms_accepted_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alias_orders_alias_id_fkey"
+            columns: ["alias_id"]
+            isOneToOne: false
+            referencedRelation: "email_aliases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      alias_prices: {
+        Row: {
+          duration_hours: number
+          price_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          duration_hours: number
+          price_cents: number
+          updated_at?: string
+        }
+        Update: {
+          duration_hours?: number
+          price_cents?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       customer_credit_entries: {
         Row: {
           amount_cents: number

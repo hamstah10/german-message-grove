@@ -1,3 +1,4 @@
+import { getAliasShopFn, getPrivateAliasFn } from "@/lib/alias-email.functions";
 import { queryOptions } from "@tanstack/react-query";
 
 import { getCatalog, getOffer, getPrivateNumber } from "./shop.functions";
@@ -38,4 +39,16 @@ export const customerProfileQuery = (token: string) =>
   queryOptions({
     queryKey: ["customer-profile", token],
     queryFn: () => getCustomerProfile({ data: { token } }),
+  });
+
+export const aliasShopQuery = queryOptions({
+  queryKey: ["alias-shop"],
+  queryFn: () => getAliasShopFn(),
+  staleTime: 60_000,
+});
+
+export const privateAliasQuery = (token: string) =>
+  queryOptions({
+    queryKey: ["private-alias", token],
+    queryFn: () => getPrivateAliasFn({ data: { token } }),
   });

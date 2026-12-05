@@ -82,44 +82,55 @@ export async function loadCustomerAliases(supabase: Client, userId: string, cust
   return data.map((row) => toAlias(row, now));
 }
 
+/** Mail for exactly this address, newest first. Throws SafeAliasError. */
+export async function readAliasInbox(address: string): Promise<AliasMail[]> {
+  return (await fetchMails(address))
+    // The inbox search also finds partial matches; keep only mail for exactly this address.
+    .filter((mail) => mailAddressedTo(mail.to, address))
+    .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))
+    .map(({ to: _to, ...mail }) => mail);
+}
+
+/** One mail, or null when it is not addressed to this address. Throws SafeAliasError. */
+export async function readAliasMail(address: string, messageId: string, downloadUrl: ((partId: string) => string) | null): Promise<AliasMailBody | null> {
+  const mail = await fetchMailBody(messageId);
+  if (!mailAddressedTo(mail.to, address)) return null;
+  return {
+    subject: mail.subject, fromName: mail.fromName, fromEmail: mail.fromEmail, date: mail.date, text: mail.text, html: mail.html,
+    attachments: mail.attachments
+      .filter((file) => MAIL_PART_PATTERN.test(file.partId))
+      .map((file) => ({ ...file, url: downloadUrl ? downloadUrl(file.partId) : null })),
+  };
+}
+
+export function aliasReadFailed(what: string, error: unknown): { ok: false; error: string } {
+  logProvider(what, error);
+  return { ok: false, error: describeSafeAliasError(error) };
+}
+
 export async function loadAliasInbox(supabase: Client, userId: string, aliasId: string): Promise<ActionResult<{ alias: AdminAlias; mails: AliasMail[] }>> {
   await assertAdmin(supabase, userId);
   const row = await findAlias(supabase, aliasId);
   if (!row) return { ok: false, error: GONE };
   try {
-    const mails = (await fetchMails(row.address))
-      // The inbox search also finds partial matches; keep only mail for exactly this address.
-      .filter((mail) => mailAddressedTo(mail.to, row.address))
-      .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt))
-      .map(({ to: _to, ...mail }) => mail);
-    return { ok: true, alias: toAlias(row, new Date()), mails };
+    return { ok: true, alias: toAlias(row, new Date()), mails: await readAliasInbox(row.address) };
   } catch (error) {
-    logProvider("could not load inbox", error);
-    return { ok: false, error: describeSafeAliasError(error) };
+    return aliasReadFailed("could not load inbox", error);
   }
 }
 
-const FOREIGN = "Diese E-Mail gehört nicht zu diesem Alias.";
+export const FOREIGN_MAIL = "Diese E-Mail gehört nicht zu dieser Adresse.";
+const FOREIGN = FOREIGN_MAIL;
 
 export async function loadAliasMailBody(supabase: Client, userId: string, input: { aliasId: string; messageId: string }): Promise<ActionResult<{ mail: AliasMailBody }>> {
   await assertAdmin(supabase, userId);
   const row = await findAlias(supabase, input.aliasId);
   if (!row) return { ok: false, error: GONE };
   try {
-    const mail = await fetchMailBody(input.messageId);
-    if (!mailAddressedTo(mail.to, row.address)) return { ok: false, error: FOREIGN };
-    return {
-      ok: true,
-      mail: {
-        subject: mail.subject, fromName: mail.fromName, fromEmail: mail.fromEmail, date: mail.date, text: mail.text, html: mail.html,
-        attachments: mail.attachments
-          .filter((file) => MAIL_PART_PATTERN.test(file.partId))
-          .map((file) => ({ ...file, url: attachmentDownloadUrl(input.aliasId, input.messageId, file.partId) })),
-      },
-    };
+    const mail = await readAliasMail(row.address, input.messageId, (partId) => attachmentDownloadUrl(input.aliasId, input.messageId, partId));
+    return mail ? { ok: true, mail } : { ok: false, error: FOREIGN };
   } catch (error) {
-    logProvider("could not load mail", error);
-    return { ok: false, error: describeSafeAliasError(error) };
+    return aliasReadFailed("could not load mail", error);
   }
 }
 

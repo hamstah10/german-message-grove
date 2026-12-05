@@ -56,3 +56,49 @@ describe("attachment download path", () => {
     expect(aliasAttachmentSchema.safeParse({ ...base, messageId: "a/b", partId: "2" }).success).toBe(false);
   });
 });
+
+describe("booking an alias in the shop", () => {
+  it("offers only run times the owner has priced, in display order", async () => {
+    const { aliasOffers } = await import("@/lib/alias-email");
+    expect(aliasOffers([{ durationHours: 168, priceCents: 500 }, { durationHours: 1, priceCents: 100 }])).toEqual([
+      { durationHours: 1, label: "1 Stunde", priceCents: 100 },
+      { durationHours: 168, label: "7 Tage", priceCents: 500 },
+    ]);
+    expect(aliasOffers([])).toEqual([]);
+    expect(aliasOffers([{ durationHours: 2, priceCents: 100 }])).toEqual([]);
+  });
+  it("reads the owner's price in euros and an empty field as not bookable", async () => {
+    const { parseAliasPrice } = await import("@/lib/alias-email");
+    expect(parseAliasPrice("2,50")).toEqual({ ok: true, priceCents: 250 });
+    expect(parseAliasPrice(" 3 € ")).toEqual({ ok: true, priceCents: 300 });
+    expect(parseAliasPrice("")).toEqual({ ok: true, priceCents: null });
+    expect(parseAliasPrice("0,10").ok).toBe(false);
+    expect(parseAliasPrice("abc").ok).toBe(false);
+  });
+  it("needs accepted rules and a priced run time shape for checkout", async () => {
+    const { aliasCheckoutSchema } = await import("@/lib/alias-email");
+    expect(aliasCheckoutSchema.safeParse({ durationHours: 24, email: "a@b.de", acceptedRules: true }).success).toBe(true);
+    expect(aliasCheckoutSchema.safeParse({ durationHours: 24, email: "a@b.de", acceptedRules: false }).success).toBe(false);
+    expect(aliasCheckoutSchema.safeParse({ durationHours: 5, email: "a@b.de", acceptedRules: true }).success).toBe(false);
+  });
+});
+
+describe("the buyer's private alias link", () => {
+  const now = new Date("2026-12-05T12:00:00Z");
+  const running = "2026-12-05T13:00:00Z";
+  const paid = { paymentStatus: "paid", fulfillmentStatus: "ready", revoked: false, aliasValidUntil: running };
+  it("shows the address only for a paid, created and still running alias", async () => {
+    const { resolveAliasLinkState } = await import("@/lib/alias-email");
+    expect(resolveAliasLinkState(paid, now)).toBe("ready");
+    expect(resolveAliasLinkState({ ...paid, paymentStatus: "pending", fulfillmentStatus: "none", aliasValidUntil: null }, now)).toBe("awaiting_payment");
+    expect(resolveAliasLinkState({ ...paid, paymentStatus: "expired" }, now)).toBe("payment_failed");
+    expect(resolveAliasLinkState({ ...paid, fulfillmentStatus: "provisioning", aliasValidUntil: null }, now)).toBe("provisioning");
+    expect(resolveAliasLinkState({ ...paid, fulfillmentStatus: "needs_review", aliasValidUntil: null }, now)).toBe("needs_review");
+    expect(resolveAliasLinkState({ ...paid, revoked: true }, now)).toBe("revoked");
+  });
+  it("is expired once the run time ended or the address was removed", async () => {
+    const { resolveAliasLinkState } = await import("@/lib/alias-email");
+    expect(resolveAliasLinkState({ ...paid, aliasValidUntil: "2026-12-05T12:00:00Z" }, now)).toBe("expired");
+    expect(resolveAliasLinkState({ ...paid, aliasValidUntil: null }, now)).toBe("expired");
+  });
+});

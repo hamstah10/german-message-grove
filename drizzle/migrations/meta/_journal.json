@@ -141,6 +141,13 @@
       "when": 1796489510188,
       "tag": "0019_email_aliases_simplelogin",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796491201952,
+      "tag": "0020_alias_prices_and_orders",
+      "breakpoints": true
     }
   ]
 }

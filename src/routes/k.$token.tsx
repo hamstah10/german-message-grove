@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AtSign,
   CalendarDays,
   Clock3,
   Database,
@@ -28,11 +29,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AliasMailbox } from "@/components/alias-mailbox";
+import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { canPlaceCustomerOrder, canRequestEsimChange, customerOrderKindLabel, customerOrderSchema, customerRequestLabel, esimStatus, formatEsimDate, formatEsimMb, type CustomerOrderInput, type CustomerOrderKind, type CustomerRequest, type CustomerRequestTarget } from "@/lib/esim-account";
+import type { ProfileAlias } from "@/lib/alias-email";
+import { getProfileAliasInboxFn, getProfileAliasMailFn } from "@/lib/alias-email.functions";
+import { formatDateTime } from "@/lib/format";
 import { canAddTopup, parsePaysafeCode, parseTopupAmount, type TopupInput } from "@/lib/customer-credit";
 import type { ProfileTopup } from "@/lib/esim-account";
 import { addCustomerTopupFn, withdrawCustomerTopupFn, placeCustomerOrderFn, requestCustomerEsimChangeFn, withdrawCustomerEsimRequestFn, withdrawCustomerOrderFn } from "@/lib/esim.functions";
@@ -267,6 +273,8 @@ function ProfilePage() {
             )}
           </section>
 
+          {view.aliases.length > 0 && <AliasSection token={token} aliases={view.aliases} />}
+
           {view.orders.length > 0 && <section aria-labelledby="orders-heading">
             <div id="orders-heading"><SectionHeading icon={Clock3} title="Deine Aufträge" description="Diese neuen Aufträge werden gerade von uns bearbeitet." count={view.orders.length} /></div>
             <ul className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2" aria-label="Deine Aufträge">
@@ -315,6 +323,53 @@ function ProfilePage() {
 }
 
 /** Shows the customer's credit and takes a paysafe code. The code is only stored for the owner; nothing is redeemed or credited here. */
+function AliasSection({ token, aliases }: { token: string; aliases: ProfileAlias[] }) {
+  const loadInbox = useServerFn(getProfileAliasInboxFn);
+  const loadMail = useServerFn(getProfileAliasMailFn);
+  // Mail is only fetched for the address whose inbox is open.
+  const [openId, setOpenId] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="aliases-heading">
+      <div id="aliases-heading"><SectionHeading icon={AtSign} title="Deine Alias E-Mails" description="Adressen auf Zeit, die nur empfangen. E-Mails liest du direkt hier." count={aliases.length} /></div>
+      <ul className="mt-5 space-y-4">
+        {aliases.map((alias) => (
+          <li key={alias.id} className="min-w-0">
+            <article className="rounded-xl border border-border bg-card p-5 shadow-card sm:p-6" aria-label={`Alias E-Mail ${alias.address}`}>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Alias E-Mail</p>
+                  <p className="mt-1 break-all font-mono text-sm font-medium">{alias.address}</p>
+                </div>
+                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", alias.isExpired ? "bg-secondary text-muted-foreground" : "bg-signal-soft text-signal-strong")}>
+                  {alias.isExpired ? "Abgelaufen" : "Aktiv"}
+                </span>
+              </div>
+              <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDays className="size-3.5" aria-hidden="true" />Gültig bis {formatDateTime(alias.validUntil)}</p>
+              {!alias.isExpired && (
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                  <Button size="sm" aria-expanded={openId === alias.id} onClick={() => setOpenId(openId === alias.id ? null : alias.id)}>
+                    {openId === alias.id ? "Posteingang schließen" : "Posteingang öffnen"}
+                  </Button>
+                  <CopyButton value={alias.address} label="Adresse kopieren" variant="outline" size="sm">Kopieren</CopyButton>
+                </div>
+              )}
+              {openId === alias.id && !alias.isExpired && (
+                <div className="mt-4">
+                  <AliasMailbox
+                    queryKey={["customer-alias", token, alias.id]}
+                    loadInbox={() => loadInbox({ data: { token, aliasId: alias.id } })}
+                    loadMail={(messageId) => loadMail({ data: { token, aliasId: alias.id, messageId } })}
+                  />
+                </div>
+              )}
+            </article>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CreditSection({ token, creditCents, topups }: { token: string; creditCents: number; topups: ProfileTopup[] }) {
   const queryClient = useQueryClient();
   const addFn = useServerFn(addCustomerTopupFn);

@@ -19,7 +19,7 @@ import type { AliasMail } from "@/lib/alias-email";
 import { deleteAliasMailFn, getAliasInboxFn, getAliasMailBodyFn } from "@/lib/alias-email.functions";
 import { formatDateTime } from "@/lib/format";
 
-import { MAIL_FRAME_POLICY } from "./email-tab";
+import { MAIL_FRAME_POLICY } from "@/lib/mail-frame";
 
 /** How often the open inbox asks the inbox server for new mail. */
 const ALIAS_INBOX_POLL_MS = 10_000;
@@ -129,7 +129,8 @@ function AliasMailDialog({ aliasId, mail, onDeleted }: { aliasId: string; mail: 
   const [downloading, setDownloading] = useState<string | null>(null);
 
   // The download path needs the owner's session, which a plain link cannot carry.
-  async function download(file: { partId: string; filename: string; url: string }) {
+  async function download(file: { partId: string; filename: string; url: string | null }) {
+    if (!file.url) return;
     setDownloading(file.partId);
     try {
       const { data } = await supabase.auth.getSession();

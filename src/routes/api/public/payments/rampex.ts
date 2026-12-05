@@ -25,6 +25,8 @@ async function handleEvent(payload: z.infer<typeof eventSchema>) {
     // Not a number order: the link may belong to an eSIM order, which has its own table and fulfilment.
     const { handleEsimRampexEvent } = await import("@/lib/esim-orders.server");
     if (await handleEsimRampexEvent(payload)) return;
+    const { handleAliasRampexEvent } = await import("@/lib/alias-orders.server");
+    if (await handleAliasRampexEvent(payload)) return;
     console.error("[rampex-webhook] event does not match an order", payload.link_id);
     return;
   }

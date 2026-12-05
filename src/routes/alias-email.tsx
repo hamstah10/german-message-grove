@@ -1,15 +1,25 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, AtSign, Clock, Compass, MailCheck, MessageSquareText, ShieldCheck } from "lucide-react";
 
+import { AliasBooking } from "@/components/alias-booking";
 import { AliasExample } from "@/components/alias-example";
 import { ALIAS_DURATIONS } from "@/lib/alias-email";
 import { OPERATOR } from "@/lib/legal";
+import { aliasShopQuery } from "@/lib/shop-queries";
 
 const title = "Alias E-Mail – E-Mail-Adresse auf Zeit | smsFUX";
 const description =
   "Alias E-Mail von smsFUX: eine E-Mail-Adresse für eine feste Laufzeit, die nur empfängt – für Anmeldungen und Bestätigungen, ohne deine echte Adresse. Laufzeiten von 1 Stunde bis 30 Tage.";
 
 export const Route = createFileRoute("/alias-email")({
+  validateSearch: (search: Record<string, unknown>): { laufzeit?: number } => {
+    const hours = Number(search["laufzeit"]);
+    return ALIAS_DURATIONS.some((entry) => entry.hours === hours) ? { laufzeit: hours } : {};
+  },
+  loader: ({ context }) => context.queryClient.ensureQueryData(aliasShopQuery),
+  errorComponent: () => <p role="alert" className="mx-auto max-w-xl px-4 py-24 text-center text-ink-soft">Die Seite konnte nicht geladen werden. Bitte lade sie neu.</p>,
+  notFoundComponent: () => <p className="mx-auto max-w-xl px-4 py-24 text-center text-ink-soft">Diese Seite gibt es nicht.</p>,
   head: () => ({
     meta: [
       { title },
@@ -30,12 +40,14 @@ const benefits = [
 ];
 
 const steps = [
-  { title: "Adresse anfragen", text: "Du nennst uns die gewünschte Laufzeit und bekommst deine eigene E-Mail-Adresse." },
+  { title: "Laufzeit wählen", text: "Du wählst, wie lange du die Adresse brauchst, und bekommst deine eigene E-Mail-Adresse." },
   { title: "Bei der Anmeldung angeben", text: "Trage sie dort ein, wo du deine echte Adresse nicht nennen möchtest." },
   { title: "E-Mails empfangen", text: "Bestätigungen und Nachrichten kommen an, bis die Laufzeit endet." },
 ];
 
 function AliasEmailPage() {
+  const { laufzeit } = Route.useSearch();
+  const { data: shop } = useSuspenseQuery(aliasShopQuery);
   const interest = OPERATOR.email
     ? `mailto:${OPERATOR.email}?subject=${encodeURIComponent("Alias E-Mail anfragen")}&body=${encodeURIComponent("Hallo smsFUX,\n\nich möchte eine Alias E-Mail.\n\nGewünschte Laufzeit: \n")}`
     : null;
@@ -56,7 +68,14 @@ function AliasEmailPage() {
             Eine eigene E-Mail-Adresse für eine feste Laufzeit – für Anmeldungen und Bestätigungen,
             ohne deine echte Adresse herauszugeben.
           </p>
-          {interest && (
+          {shop.bookable ? (
+            <a
+              href="#buchen"
+              className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-card transition-colors hover:bg-accent"
+            >
+              Jetzt buchen <ArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          ) : interest && (
             <a
               href={interest}
               className="mt-7 inline-flex items-center justify-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-card transition-colors hover:bg-accent"
@@ -102,32 +121,15 @@ function AliasEmailPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <div className="reveal rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
-          <h2 className="text-2xl font-extrabold">Laufzeit wählen und anfragen</h2>
-          <p className="mt-3 max-w-2xl leading-relaxed text-ink-soft">
-            Du entscheidest, wie lange die Adresse E-Mails empfängt. Danach erlischt sie von selbst.
-          </p>
-          <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Verfügbare Laufzeiten">
-            {ALIAS_DURATIONS.map((entry) => (
-              <li key={entry.hours} className="rounded-xl border border-border bg-background px-3 py-4 text-center text-sm font-bold">
-                {entry.label}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-7 flex flex-wrap gap-3">
-            {interest && (
-              <a href={interest} className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
-                <AtSign className="size-4" aria-hidden="true" /> Adresse anfragen
-              </a>
-            )}
-            <Link to="/angebote" className="inline-flex items-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent">
-              <MessageSquareText className="size-4" aria-hidden="true" /> SMS Nummer ansehen
-            </Link>
-            <Link to="/berater" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold transition-colors hover:bg-secondary">
-              <Compass className="size-4" aria-hidden="true" /> Zum Berater
-            </Link>
-          </div>
+      <section id="buchen" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 sm:py-16">
+        <AliasBooking offers={shop.offers} bookable={shop.bookable} selectedHours={laufzeit ?? null} requestHref={interest} />
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link to="/angebote" className="inline-flex items-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent">
+            <MessageSquareText className="size-4" aria-hidden="true" /> SMS Nummer ansehen
+          </Link>
+          <Link to="/berater" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-5 py-3 text-sm font-semibold transition-colors hover:bg-secondary">
+            <Compass className="size-4" aria-hidden="true" /> Zum Berater
+          </Link>
         </div>
       </section>
     </>

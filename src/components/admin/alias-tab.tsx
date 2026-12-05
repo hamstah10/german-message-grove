@@ -25,6 +25,7 @@ import { getOwnEsimCustomers } from "@/lib/esim.functions";
 import { formatDateTime } from "@/lib/format";
 
 import { AliasInbox } from "./alias-inbox";
+import { AliasShop } from "./alias-shop";
 
 const SELECT_CLASS =
   "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -138,6 +139,8 @@ export function AliasTab({ aliasId }: { aliasId: string | null }) {
           </div>
         )}
       </div>
+
+      <AliasShop />
 
       <Dialog open={creating} onOpenChange={setCreating}>
         {creating && <NewAliasDialog onDone={() => setCreating(false)} />}

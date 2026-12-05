@@ -44,7 +44,82 @@ export interface AdminAlias {
 export interface AliasMail { id: string; fromName: string; fromEmail: string; subject: string; receivedAt: string; snippet: string; hasAttachments: boolean }
 export interface AliasMailBody {
   subject: string; fromName: string; fromEmail: string; date: string; text: string; html: string;
-  attachments: { partId: string; filename: string; contentType: string; sizeBytes: number; url: string }[];
+  /** `url` is the owner's download path; null where no download is offered. */
+  attachments: { partId: string; filename: string; contentType: string; sizeBytes: number; url: string | null }[];
+}
+
+/** A customer's own alias in their profile: no owner note. */
+export interface ProfileAlias { id: string; address: string; validUntil: string; isExpired: boolean }
+export type AliasInboxResult = { ok: true; mails: AliasMail[] } | { ok: false; error: string };
+export type AliasMailResult = { ok: true; mail: AliasMailBody } | { ok: false; error: string };
+
+const token = z.string().min(1).max(100);
+export const profileAliasSchema = z.object({ token, aliasId: z.string().uuid() });
+export const profileAliasMailSchema = profileAliasSchema.extend({ messageId: z.string().regex(MAIL_ID_PATTERN) });
+export const privateAliasMailSchema = z.object({ token, messageId: z.string().regex(MAIL_ID_PATTERN) });
+
+// Booking in the shop: the owner sets one price per run time; a run time without a price cannot be booked.
+export const ALIAS_MIN_PRICE_CENTS = 50;
+export const ALIAS_MAX_PRICE_CENTS = 100_000;
+export interface AliasOffer { durationHours: number; label: string; priceCents: number }
+const isAliasDuration = (hours: number) => ALIAS_DURATIONS.some((entry) => entry.hours === hours);
+export const aliasDurationLabel = (hours: number): string => ALIAS_DURATIONS.find((entry) => entry.hours === hours)?.label ?? `${hours} Stunden`;
+
+/** The bookable run times in display order, from the owner's stored prices. */
+export function aliasOffers(prices: { durationHours: number; priceCents: number }[]): AliasOffer[] {
+  return ALIAS_DURATIONS.flatMap((entry) => {
+    const price = prices.find((row) => row.durationHours === entry.hours);
+    return price && price.priceCents >= ALIAS_MIN_PRICE_CENTS ? [{ durationHours: entry.hours, label: entry.label, priceCents: price.priceCents }] : [];
+  });
+}
+
+/** The owner's price field: empty means "not bookable", otherwise euros with comma or dot. */
+export function parseAliasPrice(text: string): { ok: true; priceCents: number | null } | { ok: false; error: string } {
+  const value = text.trim().replace("€", "").trim();
+  if (value === "") return { ok: true, priceCents: null };
+  if (!/^\d{1,4}([.,]\d{1,2})?$/.test(value)) return { ok: false, error: "Bitte einen Preis in Euro eingeben, zum Beispiel 2,50." };
+  const cents = Math.round(Number(value.replace(",", ".")) * 100);
+  if (cents < ALIAS_MIN_PRICE_CENTS || cents > ALIAS_MAX_PRICE_CENTS) return { ok: false, error: "Der Preis muss zwischen 0,50 € und 1.000 € liegen." };
+  return { ok: true, priceCents: cents };
+}
+
+export const aliasPriceSchema = z.object({
+  durationHours: z.number().refine(isAliasDuration),
+  priceCents: z.number().int().min(ALIAS_MIN_PRICE_CENTS).max(ALIAS_MAX_PRICE_CENTS).nullable(),
+});
+export const aliasCheckoutSchema = z.object({
+  durationHours: z.number().refine(isAliasDuration),
+  email: z.string().trim().toLowerCase().email().max(255),
+  // No payment without accepted terms.
+  acceptedRules: z.literal(true),
+});
+
+export type AliasLinkState = "not_found" | "revoked" | "awaiting_payment" | "payment_failed" | "provisioning" | "needs_review" | "ready" | "expired";
+
+/** What the buyer's private alias link shows. The address and its mail are released only while a paid alias is running. */
+export function resolveAliasLinkState(order: {
+  paymentStatus: string; fulfillmentStatus: string; revoked: boolean;
+  /** End time of the created alias; null when none exists (not created yet, or removed after it ran out). */
+  aliasValidUntil: string | null;
+}, now: Date): Exclude<AliasLinkState, "not_found"> {
+  if (order.revoked) return "revoked";
+  if (order.paymentStatus === "pending") return "awaiting_payment";
+  if (order.paymentStatus !== "paid") return "payment_failed";
+  if (order.fulfillmentStatus === "needs_review") return "needs_review";
+  if (order.fulfillmentStatus !== "ready") return "provisioning";
+  return order.aliasValidUntil && !isAliasExpired(order.aliasValidUntil, now) ? "ready" : "expired";
+}
+
+export interface PrivateAliasView {
+  state: AliasLinkState;
+  durationHours: number | null;
+  /** Only set while the alias is running. */
+  address: string | null;
+  validUntil: string | null;
+}
+export interface AdminAliasOrder {
+  id: string; createdAt: string; buyerEmail: string; durationHours: number; priceCents: number;
+  paymentStatus: string; fulfillmentStatus: string; errorMessage: string | null; address: string | null;
 }
 
 /** When an address created at `now` stops being valid. */
