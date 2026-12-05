@@ -1,5 +1,9 @@
 # Aktuelle Aufgaben
 
+## Hero und Berater
+- [x] Hero-Inhalt am Anfang des Logos und Ende der Navigation ausrichten
+- [x] Berater auf der Seite und in der Desktop-Navigation als reinen Icon-Button zeigen und prüfen
+
 ## smsFUX Secrets
 - [x] Viertes Produkt auf der Startseite mit Whitelabel-Abo und eigener Domain
 - [x] Eigene Secrets-Unterseite und Verlinkung im Menü und in der Fußzeile

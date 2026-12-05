@@ -154,7 +154,7 @@ function LandingPage() {
           className="pointer-events-none absolute -bottom-48 -left-28 size-[26rem] rounded-full bg-primary-foreground/10 blur-3xl"
           aria-hidden="true"
         />
-        <div className="relative grid w-full gap-8 px-12 py-14 sm:px-16 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-16 lg:gap-16 lg:px-20">
+        <div className="relative mx-auto grid w-full max-w-6xl gap-8 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-16 lg:gap-16">
           <div>
             <div key={product} className="stagger min-h-[27rem] sm:min-h-[25rem] md:min-h-[28rem]">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">

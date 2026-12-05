@@ -17,12 +17,12 @@ const HEADER_ITEMS = [
 
 function HeaderLinks({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
   return HEADER_ITEMS.map((item) => (
-    <Button key={item.to} variant="ghost" asChild className={mobile ? "h-12 w-full justify-start gap-3 px-3 text-base" : "gap-2 text-ink-soft"}>
-      <Link to={item.to} onClick={() => {
+    <Button key={item.to} variant="ghost" asChild size={!mobile && item.to === "/berater" ? "icon" : "default"} className={mobile ? "h-12 w-full justify-start gap-3 px-3 text-base" : "gap-2 text-ink-soft"}>
+      <Link to={item.to} aria-label={item.label} title={item.label} onClick={() => {
         if ("product" in item) window.__lovableEvents?.track?.("project.product_clicked", { product: item.product, placement: "header" });
         onNavigate?.();
       }} activeProps={{ className: "bg-secondary text-primary" }}>
-        <item.icon className="size-5 shrink-0" aria-hidden="true" /> {item.label}
+        <item.icon className="size-5 shrink-0" aria-hidden="true" /> {mobile || item.to !== "/berater" ? item.label : null}
       </Link>
     </Button>
   ));
@@ -56,7 +56,7 @@ export function SiteHeader() {
 export function AdvisorLink() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   if (pathname !== "/" && pathname !== "/esim" && pathname !== "/angebote" && pathname !== "/alias-email") return null;
-  return <Button asChild className="fixed bottom-4 right-4 z-40 h-12 gap-2 rounded-full px-5 shadow-lift sm:bottom-6 sm:right-6"><Link to="/berater" aria-label="Berater öffnen"><Compass className="size-5" aria-hidden="true" /> Berater</Link></Button>;
+  return <Button asChild size="icon" className="fixed bottom-4 right-4 z-40 size-12 rounded-full shadow-lift sm:bottom-6 sm:right-6 [&_svg]:size-5"><Link to="/berater" aria-label="Berater öffnen" title="Berater öffnen"><Compass aria-hidden="true" /></Link></Button>;
 }
 
 const FOOTER_LINK = "text-primary-foreground/80 underline-offset-4 hover:text-primary-foreground hover:underline";
