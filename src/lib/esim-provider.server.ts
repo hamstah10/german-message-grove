@@ -81,7 +81,7 @@ function mockPlans(): ProviderPlan[] {
       currency: "EUR",
       data_unit: "GB",
     });
-    for (const gb of [1, 5, 10, 20, 30]) add(30, String(gb), 0.9 + gb * 0.55);
+    for (const gb of [1, 3, 5, 10, 20, 30]) add(30, String(gb), 0.9 + gb * 0.55);
     for (let days = 1; days <= 30; days += 1) add(days, "unlimited", 1.2 + days * 0.95);
   }
   return plans;

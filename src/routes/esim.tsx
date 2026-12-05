@@ -1,14 +1,26 @@
 import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowDown, Globe2, Smartphone, Wifi } from "lucide-react";
+import { ArrowDown, Globe2, QrCode, Signal, Smartphone, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EsimComparison } from "@/components/esim-comparison";
+import { EsimWizard, type EsimSearch } from "@/components/esim-wizard";
+import { formatMoney } from "@/lib/sms-rules";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
 
 const title = "Reise-eSIM für Deutschland und Europa – smsFUX";
 const description = "smsFUX eSIM: mobiles Internet für Deutschland und Europa. Datenpakete nach Volumen und Laufzeit vergleichen.";
 
+function readParam(search: Record<string, unknown>, key: string): string | undefined {
+  const value = search[key];
+  return typeof value === "string" && /^[\w-]{1,40}$/.test(value) ? value : undefined;
+}
+
 export const Route = createFileRoute("/esim")({
+  validateSearch: (search: Record<string, unknown>): EsimSearch => {
+    const ziel = readParam(search, "ziel");
+    const art = readParam(search, "art");
+    const tarif = readParam(search, "tarif");
+    return { ...(ziel ? { ziel } : {}), ...(art ? { art } : {}), ...(tarif ? { tarif } : {}) };
+  },
   head: () => ({
     meta: [
       { title },
@@ -37,26 +49,56 @@ function EsimError({ reset }: ErrorComponentProps) {
 
 function EsimPage() {
   const { data } = useSuspenseQuery(esimCatalogueQuery);
+  const search = Route.useSearch();
+  const from = data.plans.reduce<number | null>((min, plan) => (min === null || plan.priceCents < min ? plan.priceCents : min), null);
   return (
     <>
-      <section className="border-b border-border bg-secondary/40">
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-          <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary">
-            <Globe2 className="size-4" aria-hidden="true" /> smsFUX eSIM
-          </p>
-          <h1 className="font-display text-4xl font-bold sm:text-5xl">Reise-eSIMs von smsFUX</h1>
-          <p className="mb-8 mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-            Mobiles Internet für Deutschland und Europa. Wähle dein Datenpaket direkt bei smsFUX
-            – ohne eine physische SIM-Karte zu wechseln.
-          </p>
-          <Button asChild size="lg" className="h-12 w-full sm:w-auto">
-            <a href="#tarife">Tarife ansehen <ArrowDown aria-hidden="true" /></a>
-          </Button>
-          <p className="mt-3 text-sm text-muted-foreground">Die Buchung startet in Kürze.</p>
+      <section className="relative overflow-hidden bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+        <div className="pointer-events-none absolute -right-24 -top-32 size-96 rounded-full bg-highlight/25 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-primary-foreground/10 blur-3xl" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:items-center md:py-20">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
+              <Globe2 className="size-3.5" aria-hidden="true" /> smsFUX eSIM · Deutschland & Europa
+            </p>
+            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] sm:text-5xl md:text-6xl">
+              Online auf Reisen. <span className="text-highlight">Ohne SIM-Karte zu wechseln.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-primary-foreground/85">
+              Mobiles Internet für Deutschland und Europa – als kleines Datenpaket ab 1 GB oder
+              unbegrenzt für genau die Tage, die du unterwegs bist.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <a href="#tarife" className="inline-flex items-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-lift transition-colors hover:bg-background/90">
+                Tarif zusammenstellen <ArrowDown className="size-4" aria-hidden="true" />
+              </a>
+              {from !== null && <p className="text-sm text-primary-foreground/85">Pakete ab <strong className="font-semibold text-primary-foreground">{formatMoney(from, "eur")}</strong></p>}
+            </div>
+            <p className="mt-3 text-sm text-primary-foreground/70">Die Buchung startet in Kürze.</p>
+          </div>
+
+          <div className="self-center rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-5 shadow-lift backdrop-blur-sm" aria-hidden="true">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-lg font-bold">smsFUX eSIM</span>
+              <Signal className="size-5 text-highlight" />
+            </div>
+            <p className="mt-6 text-sm text-primary-foreground/75">Beispiel · Europa</p>
+            <p className="font-display text-4xl font-extrabold">10 GB</p>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-primary-foreground/20">
+              <div className="h-full w-2/3 rounded-full bg-highlight" />
+            </div>
+            <div className="mt-2 flex justify-between text-xs text-primary-foreground/75">
+              <span>6,4 GB übrig</span><span>noch 21 Tage</span>
+            </div>
+            <div className="mt-6 flex items-center gap-3 rounded-xl bg-background p-3 text-foreground">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary"><QrCode className="size-5" /></span>
+              <span className="text-sm"><span className="block font-semibold">Einrichten per QR-Code</span><span className="text-muted-foreground">Scannen, aktivieren, lossurfen.</span></span>
+            </div>
+          </div>
         </div>
       </section>
 
-      <EsimComparison plans={data.plans} demo={data.demo} />
+      <EsimWizard plans={data.plans} demo={data.demo} search={search} />
 
       <section className="mx-auto grid max-w-6xl gap-8 border-y border-border px-4 py-10 sm:px-6 md:grid-cols-3">
         {[
