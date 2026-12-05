@@ -1,53 +1,52 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AtSign, Compass, Mail, MessageSquareText, Smartphone } from "lucide-react";
+import { AtSign, Compass, Mail, Menu, MessageSquareText, Smartphone } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { OPERATOR } from "@/lib/legal";
 
 import { BrandLogo } from "@/components/brand-mark";
 
+const HEADER_ITEMS = [
+  { to: "/esim", label: "eSIM", icon: Smartphone, product: "esim" },
+  { to: "/angebote", label: "SMS Nummer", icon: MessageSquareText, product: "sms_number" },
+  { to: "/alias-email", label: "Alias E-Mail", icon: AtSign },
+  { to: "/berater", label: "Berater", icon: Compass },
+] as const;
+
+function HeaderLinks({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
+  return HEADER_ITEMS.map((item) => (
+    <Button key={item.to} variant="ghost" asChild className={mobile ? "h-12 w-full justify-start gap-3 px-3 text-base" : "gap-2 text-ink-soft"}>
+      <Link to={item.to} onClick={() => {
+        if ("product" in item) window.__lovableEvents?.track?.("project.product_clicked", { product: item.product, placement: "header" });
+        onNavigate?.();
+      }} activeProps={{ className: "bg-secondary text-primary" }}>
+        <item.icon className="size-5 shrink-0" aria-hidden="true" /> {item.label}
+      </Link>
+    </Button>
+  ));
+}
+
 export function SiteHeader() {
+  const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
-        <Link to="/" className="flex min-w-0 items-center">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <Link to="/" className="flex min-w-0 items-center" aria-label="smsFUX Startseite">
           <BrandLogo className="h-6 w-auto max-w-full text-brand sm:h-7" />
         </Link>
-        <nav className="flex w-full flex-wrap items-center justify-between gap-0.5 text-[13px] font-medium sm:w-auto sm:gap-1 sm:text-sm sm:justify-start">
-          <Link
-            to="/esim"
-            onClick={() =>
-              window.__lovableEvents?.track?.("project.product_clicked", {
-                product: "esim",
-                placement: "header",
-              })
-            }
-            className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
-            activeProps={{ className: "bg-secondary text-foreground" }}
-          >
-            <Smartphone className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" />
-            eSIM
-          </Link>
-          <Link
-            to="/angebote"
-            onClick={() =>
-              window.__lovableEvents?.track?.("project.product_clicked", {
-                product: "sms_number",
-                placement: "header",
-              })
-            }
-            className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
-            activeProps={{ className: "bg-secondary text-foreground" }}
-          >
-            <MessageSquareText className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" />
-            SMS Nummer
-          </Link>
-          <Link to="/alias-email" className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3" activeProps={{ className: "bg-secondary text-foreground" }}>
-            <AtSign className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" /> Alias E-Mail
-          </Link>
-          <Link to="/berater" className="flex items-center gap-1.5 rounded-md px-1.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3" activeProps={{ className: "bg-secondary text-foreground" }}>
-            <Compass className="size-4 shrink-0 max-sm:hidden" aria-hidden="true" /> Berater
-          </Link>
+        <nav aria-label="Hauptmenü" className="hidden items-center gap-1 lg:flex">
+          <HeaderLinks />
         </nav>
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-11 shrink-0 text-primary lg:hidden" aria-label="Menü öffnen" title="Menü öffnen"><Menu className="size-6" aria-hidden="true" /></Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="w-[min(22rem,90vw)] overflow-y-auto" aria-describedby={undefined}>
+            <SheetHeader className="text-left"><SheetTitle>Menü</SheetTitle></SheetHeader>
+            <nav aria-label="Mobiles Hauptmenü" className="mt-8 space-y-2"><HeaderLinks mobile onNavigate={() => setOpen(false)} /></nav>
+          </SheetContent>
+        </Sheet>
       </div>
     </header>
   );
