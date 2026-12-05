@@ -4,7 +4,8 @@
 - [x] Neues Icon im Shop, Dashboard und Browser-Tab einsetzen
 - [x] Logo und Icon als SVG und PNG exportieren und prüfen
 
-## eSIM-Erweiterung
-- [x] Yesim-Länder, Datenvolumen und Laufzeiten erfassen und filterbaren Vergleich prüfen
-- [x] eSIM-Unterseite mit Navigation und Buchungsaufruf ergänzen und prüfen
-- [ ] Persönlichen Yesim-Partnerlink hinterlegen (wartet auf die Adresse des Betreibers)
+## eSIM-Erweiterung (Reseller)
+- [x] eSIM-Seite auf smsFUX umstellen, Anbietername entfernen
+- [x] Schnittstelle mit Beispieldaten anbinden
+- [ ] Zugangsschlüssel verbinden und echte Tarife prüfen (wartet auf den Schlüssel des Betreibers)
+- [ ] eSIM-Buchung mit Bezahlung und QR-Code-Ausgabe (nach dem Schlüssel)

@@ -31,8 +31,8 @@ use the editor.
 
 ## Project rules
 
-- **eSIM referrals.** `/esim` uses the public referral URL in `src/lib/yesim.ts`; without an owner-supplied URL its booking action stays disabled, and external booking links use `sponsored noopener noreferrer`. Why: never lose referral attribution by substituting an untracked link or mix referrals with number fulfillment.
-- **Yesim comparison.** Keep dated public snapshots in `src/data/yesim-*-catalogue.json`; the regional snapshot supplies the current selection. Filter actual volume-duration pairs through `yesim-catalogue.ts`, never fabricate combinations or label snapshots live. Why: compare published offers without an undocumented runtime API.
+- **eSIM reseller.** eSIMs are sold under the smsFUX name only; the provider is never named on public pages. All provider calls live in `src/lib/esim-provider.server.ts` (connector gateway); without a connected token `listProviderPlans` returns example plans in the provider's format and the page marks them as a preview. Why: one switch from mock to live, and no supplier branding in the shop.
+- **eSIM catalogue.** `src/lib/esim-rules.ts` decides which provider plans are shown (`parseProviderPlan`, regions in `ESIM_REGIONS`) and the sale price (`esimSalePriceCents`); `getEsimCatalogue` returns sale prices only. `issueEsim` charges the partner balance and may be called only for a confirmed, paid order. Why: purchase costs stay private and nothing is issued unpaid.
 
 - **Temp Number access.** All provider calls live in `src/lib/temp-number.server.ts` and go through the connector gateway (`udc_temp_number`). Why: the credential must never reach browser code.
 - **Who may buy a number.** Only the signature-verified payment webhook (`src/routes/api/public/payments/webhook.ts`) or an admin action may call the fulfillment code; the buyer's return page never does. Why: nothing is bought for an unpaid order.

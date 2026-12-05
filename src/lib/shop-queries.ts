@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { getCatalog, getOffer, getPrivateNumber } from "./shop.functions";
+import { getEsimCatalogue } from "./esim.functions";
 
 export const catalogQuery = queryOptions({
   queryKey: ["catalog"],
@@ -20,3 +21,9 @@ export const privateNumberQuery = (token: string) =>
     queryKey: ["private-number", token],
     queryFn: () => getPrivateNumber({ data: { token } }),
   });
+
+export const esimCatalogueQuery = queryOptions({
+  queryKey: ["esim-catalogue"],
+  queryFn: () => getEsimCatalogue(),
+  staleTime: 5 * 60_000,
+});
