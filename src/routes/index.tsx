@@ -25,8 +25,8 @@ const description =
   "SMS Nummern für den privaten SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und E-Mail-Adressen auf Zeit – übersichtlich bei smsFUX.";
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>): { produkt?: "esim" } =>
-    search["produkt"] === "esim" ? { produkt: "esim" } : {},
+  validateSearch: (search: Record<string, unknown>): { produkt?: "esim" | "alias" } =>
+    search["produkt"] === "esim" || search["produkt"] === "alias" ? { produkt: search["produkt"] } : {},
   head: () => ({
     meta: [
       { title },
@@ -59,7 +59,7 @@ const esimBenefits = [
   "Digitale Einrichtung per QR-Code",
 ];
 
-type HeroProduct = "sms" | "esim";
+type HeroProduct = "sms" | "esim" | "alias";
 
 const HERO: Record<
   HeroProduct,
@@ -83,11 +83,20 @@ const HERO: Record<
     cta: "eSIM-Tarife ansehen",
     points: ["Deutschland und Europa", "1 GB bis unbegrenzt", "Einrichtung per QR-Code"],
   },
+  alias: {
+    tab: "Alias E-Mail",
+    badge: "Alias E-Mail · direkt bei smsFUX",
+    lead: "E-Mails empfangen.",
+    accent: "Deine Adresse auf Zeit.",
+    text: "Eine eigene E-Mail-Adresse für Anmeldungen und Bestätigungen. Wähle deine Laufzeit und lies eingehende Mails über deinen privaten Link – ohne deine echte Adresse preiszugeben.",
+    cta: "Alias E-Mail buchen",
+    points: ["1 Stunde bis 30 Tage", "Nur Empfang", "Privater Posteingang"],
+  },
 };
 
 function LandingPage() {
   const search = Route.useSearch();
-  const product: HeroProduct = search.produkt === "esim" ? "esim" : "sms";
+  const product: HeroProduct = search.produkt ?? "sms";
   // The sales card fills in once the tariffs arrive; the page itself never waits for them.
   const esim = useQuery({ ...esimCatalogueQuery, enabled: product === "esim" });
   const featured = esim.data ? featuredEsimPlan(esim.data.plans) : null;
@@ -95,8 +104,8 @@ function LandingPage() {
   const hero = HERO[product];
   const tabClass = (active: boolean) =>
     active
-      ? "inline-flex items-center justify-center gap-2 rounded-lg bg-background px-4 py-2.5 text-sm font-semibold text-primary shadow-card"
-      : "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-primary-foreground/85 transition-colors hover:bg-primary-foreground/10";
+      ? "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg bg-background px-2 py-2.5 text-xs font-semibold text-primary shadow-card sm:px-4 sm:text-sm"
+      : "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold text-primary-foreground/85 transition-colors hover:bg-primary-foreground/10 sm:px-4 sm:text-sm";
 
   return (
     <>
@@ -114,7 +123,7 @@ function LandingPage() {
             {/* The choice lives in the URL, so the switch works as plain links and can be shared. */}
             <nav
               aria-label="Produkt wählen"
-              className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 p-1"
+              className="grid w-full max-w-lg grid-cols-3 gap-1 rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 p-1"
             >
               <Link
                 to="/"
@@ -124,7 +133,7 @@ function LandingPage() {
                 aria-current={product === "sms" ? "true" : undefined}
                 className={tabClass(product === "sms")}
               >
-                <MessageSquareText className="size-4" aria-hidden="true" /> {HERO.sms.tab}
+                <MessageSquareText className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.sms.tab}
               </Link>
               <Link
                 to="/"
@@ -134,7 +143,17 @@ function LandingPage() {
                 aria-current={product === "esim" ? "true" : undefined}
                 className={tabClass(product === "esim")}
               >
-                <Smartphone className="size-4" aria-hidden="true" /> {HERO.esim.tab}
+                <Smartphone className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.esim.tab}
+              </Link>
+              <Link
+                to="/"
+                search={{ produkt: "alias" }}
+                replace
+                resetScroll={false}
+                aria-current={product === "alias" ? "true" : undefined}
+                className={tabClass(product === "alias")}
+              >
+                <MailCheck className="hidden size-4 shrink-0 sm:block" aria-hidden="true" /> {HERO.alias.tab}
               </Link>
             </nav>
             <div key={product} className="stagger mt-7">
@@ -148,9 +167,10 @@ function LandingPage() {
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/85">{hero.text}</p>
             <div className="mt-8">
               <Link
-                to={product === "sms" ? "/angebote" : "/esim"}
+                to={product === "sms" ? "/angebote" : product === "alias" ? "/alias-email" : "/esim"}
+                hash={product === "alias" ? "buchen" : ""}
                 onClick={() =>
-                  window.__lovableEvents?.track?.("project.product_clicked", {
+                  product !== "alias" && window.__lovableEvents?.track?.("project.product_clicked", {
                     product: product === "sms" ? "sms_number" : "esim",
                     placement: "home_hero",
                   })
@@ -197,6 +217,21 @@ function LandingPage() {
                   <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
                     <Inbox className="size-4 text-primary" aria-hidden="true" /> Privater Posteingang per Link
                   </p>
+                </div>
+              ) : product === "alias" ? (
+                <div key="alias" className="swap-in mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
+                  <p className="flex items-center gap-2 text-sm font-semibold"><MailCheck className="size-4 text-primary" aria-hidden="true" /> Alias E-Mail</p>
+                  <p className="mt-4 text-xs text-muted-foreground">Beispiel-Adresse</p>
+                  <p className="mt-1 break-all font-mono text-sm font-semibold">anmeldung-7k2m@beispiel.de</p>
+                  <div className="mt-4 rounded-lg bg-secondary p-3">
+                    <p className="text-xs text-muted-foreground">Beispiel-Absender · gerade eben</p>
+                    <p className="mt-1 text-sm font-semibold">Bestätige deine E-Mail-Adresse</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Dein Bestätigungscode: 482913</p>
+                  </div>
+                  <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><Clock className="size-4 shrink-0 text-primary" aria-hidden="true" /> Laufzeit wählen · privat empfangen</p>
+                  <Link to="/alias-email" hash="buchen" className="mt-5 flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+                    Laufzeit auswählen <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
                 </div>
               ) : (
                 <div key="esim" className="swap-in mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
