@@ -7,6 +7,8 @@ import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, type OwnC
 import { topupIncomeTotals } from "@/lib/customer-credit";
 import { getAdminEsim, getAdminEsimSales, getOwnEsimCustomers, getTopupIncome } from "@/lib/esim.functions";
 import { formatMoney } from "@/lib/sms-rules";
+import { formatPaysafeCode } from "@/lib/customer-credit";
+import { CopyButton } from "@/components/copy-button";
 
 const SOON_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_WISHES = 8;
@@ -47,6 +49,7 @@ export function DashboardOverview() {
   const incomeEntries = income.data?.entries ?? [];
   const incomeTotals = topupIncomeTotals(incomeEntries, new Date());
   const openTopups = (customers.data ?? []).reduce((sum, customer) => sum + customer.topups.length, 0);
+  const pendingTopups = (customers.data ?? []).flatMap((customer) => customer.topups.map((topup) => ({ ...topup, customerId: customer.id, customerName: customer.name }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const wishes = openWishes(customers.data ?? []);
   const now = Date.now();
@@ -139,6 +142,19 @@ export function DashboardOverview() {
             </div>
           ))}
         </dl>
+        {pendingTopups.length > 0 && <div className="border-t border-border px-5 py-4">
+          <h3 className="text-sm font-semibold">Eingereichte Codes · noch nicht gebucht</h3>
+          <ul className="mt-2 divide-y divide-border" aria-label="Offene Paysafe-Codes">
+            {pendingTopups.map((topup) => <li key={topup.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <Link to="/admin" search={{ bereich: "kunden", kunde: topup.customerId, ansicht: "buchungen" }} className="break-words text-sm font-semibold text-primary hover:underline">{topup.customerName}</Link>
+                <p className="mt-1 break-words font-mono text-base font-semibold" aria-label="Vollständiger Paysafe-Code">{formatPaysafeCode(topup.code)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{formatMoney(topup.amountCents, "eur")} angegeben · {formatEsimDate(topup.createdAt)}</p>
+              </div>
+              <CopyButton value={topup.code} label="Paysafe-Code kopieren" />
+            </li>)}
+          </ul>
+        </div>}
         {incomeEntries.length > 0 && (
           <ul className="divide-y divide-border border-t border-border" aria-label="Neueste gebuchte Aufladungen">
             {incomeEntries.slice(0, MAX_INCOME).map((entry) => (

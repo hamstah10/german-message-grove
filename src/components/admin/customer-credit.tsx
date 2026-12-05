@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useAdminAction } from "./use-admin-action";
 import { formatPaysafeCode, parseCustomerCredit, parseTopupAmount, type BookTopupInput, type CustomerCreditInput } from "@/lib/customer-credit";
 import { bookCustomerTopupFn, clearCustomerTopupFn, deleteTopupIncomeFn, setCustomerCreditFn } from "@/lib/esim.functions";
-import { CodeChip } from "./code-chip";
+import { CopyButton } from "@/components/copy-button";
 import { formatMoney } from "@/lib/sms-rules";
 import { customerRequestLabel, formatEsimDate, type CreditEntry, type CustomerTopup, type TopupIncome } from "@/lib/esim-account";
 
@@ -42,7 +42,7 @@ export function CustomerCredit({ customerId, creditCents, entries, topups, incom
       <h3 className="text-sm font-semibold">Aufladungen per Paysafe-Code ({topups.length})</h3>
       <p className="mt-1 text-xs text-muted-foreground">Vom Kunden im Profil eingereicht. Löse den Code selbst ein und buche dann den Betrag, den er wirklich wert war – erst damit zählt er als Einnahme, und der gespeicherte Code wird gelöscht. Das Guthaben oben änderst du weiter von Hand.</p>
       <ul className="mt-2 divide-y divide-border text-sm" aria-label="Eingereichte Paysafe-Codes">{topups.map((topup) => <li key={topup.id} className="space-y-2 py-3">
-        <div className="min-w-0"><CodeChip code={formatPaysafeCode(topup.code)} /><p className="mt-1 text-xs text-muted-foreground">{formatMoney(topup.amountCents, "eur")} angegeben · {formatEsimDate(topup.createdAt)}</p></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs text-muted-foreground">Paysafe-Code</p><p className="mt-1 break-words font-mono text-base font-semibold text-primary" aria-label="Vollständiger Paysafe-Code">{formatPaysafeCode(topup.code)}</p><p className="mt-1 text-xs text-muted-foreground">{formatMoney(topup.amountCents, "eur")} angegeben · {formatEsimDate(topup.createdAt)}</p></div><CopyButton value={topup.code} label="Paysafe-Code kopieren" /></div>
         <form onSubmit={(event) => bookTopup(event, topup.id)} className="flex flex-wrap items-end gap-2" aria-label={`Aufladung mit Code-Ende ${topup.code.slice(-4)} buchen`}>
           <div className="w-32 space-y-1.5"><Label htmlFor={`topup-amount-${topup.id}`}>Eingelöst (€)</Label><Input id={`topup-amount-${topup.id}`} name="amount" inputMode="decimal" required autoComplete="off" className="bg-card" defaultValue={(topup.amountCents / 100).toFixed(2).replace(".", ",").replace(",00", "")} /></div>
           <Button type="submit" size="sm" disabled={book.isPending || topupDone.isPending}><Check /> Als Einnahme buchen</Button>
