@@ -11,6 +11,7 @@ import { countryLabel } from "@/lib/format";
 import { createPublicClient, fetchOffer } from "@/lib/shop.server";
 import { durationLabel, numberTypeLabel } from "@/lib/sms-rules";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens.server";
+import type { CustomerCreditInput } from "@/lib/customer-credit";
 
 type Client = SupabaseClient<Database>;
 type Result = { ok: true } | { ok: false; error: string };
@@ -29,7 +30,7 @@ const toOrders = (rows: OrderRow[]): CustomerOrder[] => rows.flatMap((row) => (i
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at)")
+    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })
@@ -40,6 +41,7 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
     name: row.name,
     email: row.email,
     note: row.note,
+    creditCents: row.credit_cents,
     createdAt: row.created_at,
     // Only whether a link exists leaves the server, never its hash.
     hasLink: row.access_token_hash !== null,
@@ -61,6 +63,13 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
 export async function createOwnCustomer(supabase: Client, input: OwnCustomerInput): Promise<Result> {
   const { error } = await supabase.from("esim_customers").insert({ name: input.name, email: input.email, note: input.note });
   return error ? failed("could not create customer", error) : { ok: true };
+}
+
+export async function setCustomerCredit(supabase: Client, input: CustomerCreditInput): Promise<Result> {
+  const { data, error } = await supabase.from("esim_customers").update({ credit_cents: input.creditCents }).eq("id", input.customerId).select("id");
+  if (error) return failed("could not set customer credit", error);
+  if (!data?.length) return { ok: false, error: "Dieser Kunde existiert nicht mehr." };
+  return { ok: true };
 }
 
 /** Removes the customer together with the eSIMs recorded for them; nothing changes at the partner. */

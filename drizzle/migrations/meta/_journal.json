@@ -78,6 +78,13 @@
       "when": 1796455425249,
       "tag": "0010_customer_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796459244720,
+      "tag": "0011_customer_manual_credit",
+      "breakpoints": true
     }
   ]
 }

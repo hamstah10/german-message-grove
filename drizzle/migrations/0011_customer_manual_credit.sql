@@ -1,0 +1,2 @@
+ALTER TABLE public.esim_customers ADD COLUMN credit_cents integer NOT NULL DEFAULT 0 CHECK (credit_cents >= 0);
+COMMENT ON COLUMN public.esim_customers.credit_cents IS 'Manually recorded customer credit in EUR cents; admin-only, not automatically deducted or paid out.';

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatEsimDate, type OwnCustomer } from "@/lib/esim-account";
+import { formatMoney } from "@/lib/sms-rules";
 
 const wishes = (customer: OwnCustomer) => customer.orders.length + customer.esims.filter((item) => item.request).length + customer.numbers.filter((item) => item.request).length;
 
@@ -16,6 +17,7 @@ export function CustomerDataTable({ customers, onOpen, onRemove }: { customers: 
   const columns = useMemo<ColumnDef<OwnCustomer>[]>(() => [
     { accessorKey: "name", header: "Kunde", cell: ({ row }) => <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left font-semibold" onClick={() => onOpen(row.original.id)}>{row.original.name}</Button> },
     { accessorKey: "email", header: "E-Mail", cell: ({ row }) => <span className="break-all">{row.original.email ?? "–"}</span> },
+    { accessorKey: "creditCents", header: "Guthaben", enableGlobalFilter: false, cell: ({ row }) => <span className="font-semibold text-primary">{formatMoney(row.original.creditCents, "eur")}</span> },
     { id: "esims", accessorFn: (customer) => customer.esims.length, header: "eSIMs", enableGlobalFilter: false },
     { id: "numbers", accessorFn: (customer) => customer.numbers.length, header: "SMS Nummern", enableGlobalFilter: false },
     { id: "wishes", accessorFn: wishes, header: "Offene Wünsche", enableGlobalFilter: false, cell: ({ row }) => <span className={wishes(row.original) > 0 ? "rounded-md bg-highlight/10 px-2 py-1 font-semibold text-foreground" : "text-muted-foreground"}>{wishes(row.original)}</span> },

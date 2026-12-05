@@ -167,6 +167,7 @@ export type Database = {
           access_created_at: string | null
           access_token_hash: string | null
           created_at: string
+          credit_cents: number
           email: string | null
           id: string
           name: string
@@ -178,6 +179,7 @@ export type Database = {
           access_created_at?: string | null
           access_token_hash?: string | null
           created_at?: string
+          credit_cents?: number
           email?: string | null
           id?: string
           name: string
@@ -188,6 +190,7 @@ export type Database = {
           access_created_at?: string | null
           access_token_hash?: string | null
           created_at?: string
+          credit_cents?: number
           email?: string | null
           id?: string
           name?: string
