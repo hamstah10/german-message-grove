@@ -11,7 +11,7 @@ import { countryLabel } from "@/lib/format";
 import { createPublicClient, fetchOffer } from "@/lib/shop.server";
 import { durationLabel, numberTypeLabel } from "@/lib/sms-rules";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens.server";
-import type { CustomerCreditInput, SettleWishInput } from "@/lib/customer-credit";
+import { canAddTopup, MAX_OPEN_TOPUPS, type CustomerCreditInput, type SettleWishInput, type TopupInput } from "@/lib/customer-credit";
 
 type Client = SupabaseClient<Database>;
 type Result = { ok: true } | { ok: false; error: string };
@@ -30,12 +30,13 @@ const toOrders = (rows: OrderRow[]): CustomerOrder[] => rows.flatMap((row) => (i
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at)")
+    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })
     .order("created_at", { referencedTable: "esim_customer_orders", ascending: false })
-    .order("created_at", { referencedTable: "customer_credit_entries", ascending: false });
+    .order("created_at", { referencedTable: "customer_credit_entries", ascending: false })
+    .order("created_at", { referencedTable: "customer_topups", ascending: false });
   if (error) throw new Error(`Could not load own eSIM customers: ${error.message}`);
   return (data ?? []).map((row) => ({
     id: row.id,
@@ -46,6 +47,7 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
     creditEntries: row.customer_credit_entries.flatMap((entry) => (isCustomerRequest(entry.request) && (entry.target === "esim" || entry.target === "number")
       ? [{ id: entry.id, amountCents: entry.amount_cents, balanceAfterCents: entry.balance_after_cents, request: entry.request, target: entry.target, itemLabel: entry.item_label, createdAt: entry.created_at }]
       : [])),
+    topups: row.customer_topups.map((topup) => ({ id: topup.id, code: topup.code, amountCents: topup.amount_cents, createdAt: topup.created_at })),
     createdAt: row.created_at,
     // Only whether a link exists leaves the server, never its hash.
     hasLink: row.access_token_hash !== null,
@@ -153,6 +155,12 @@ export async function settleCustomerWish(supabase: Client, input: SettleWishInpu
   return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
 }
 
+/** The owner has dealt with a handed-in paysafe code; the stored code is removed. Credit is not changed here. */
+export async function clearCustomerTopup(supabase: Client, id: string): Promise<Result> {
+  const { error } = await supabase.from("customer_topups").delete().eq("id", id);
+  return error ? failed("could not clear topup", error) : { ok: true };
+}
+
 /** The owner marks a customer's order for a new package or number as done; the entry is removed. */
 export async function clearCustomerOrder(supabase: Client, orderId: string): Promise<Result> {
   const { error } = await supabase.from("esim_customer_orders").delete().eq("id", orderId);
@@ -163,9 +171,9 @@ export async function clearCustomerOrder(supabase: Client, orderId: string): Pro
 
 const MAX_LIVE_READS = 10;
 
-async function customerIdForToken(token: string): Promise<{ id: string; name: string } | null> {
+async function customerIdForToken(token: string): Promise<{ id: string; name: string; credit_cents: number } | null> {
   if (!ACCESS_TOKEN_PATTERN.test(token)) return null;
-  const { data, error } = await supabaseAdmin.from("esim_customers").select("id, name").eq("access_token_hash", await hashAccessToken(token)).maybeSingle();
+  const { data, error } = await supabaseAdmin.from("esim_customers").select("id, name, credit_cents").eq("access_token_hash", await hashAccessToken(token)).maybeSingle();
   if (error) throw new Error(`Could not check profile link: ${error.message}`);
   return data;
 }
@@ -205,8 +213,13 @@ export async function fetchCustomerProfile(token: string): Promise<CustomerProfi
     .eq("customer_id", customer.id)
     .order("created_at", { ascending: false });
   if (numbers.error) throw new Error(`Could not load profile numbers: ${numbers.error.message}`);
+  const topups = await supabaseAdmin.from("customer_topups").select("id, code, amount_cents, created_at").eq("customer_id", customer.id).order("created_at", { ascending: false });
+  if (topups.error) throw new Error(`Could not load profile topups: ${topups.error.message}`);
   return {
-    state: "ready", name: customer.name, esims, orders: toOrders(orders.data ?? []),
+    state: "ready", name: customer.name, creditCents: customer.credit_cents,
+    // The full code never goes back to the browser.
+    topups: (topups.data ?? []).map((topup) => ({ id: topup.id, codeEnd: topup.code.slice(-4), amountCents: topup.amount_cents, createdAt: topup.created_at })),
+    esims, orders: toOrders(orders.data ?? []),
     numbers: (numbers.data ?? []).map((number) => ({
       id: number.id, phoneNumber: number.phone_number, planLabel: number.plan_label, validUntil: number.valid_until,
       request: isCustomerRequest(number.customer_request) ? number.customer_request : null,
@@ -277,4 +290,24 @@ export async function withdrawCustomerOrder(token: string, orderId: string): Pro
   if (!customer) return { ok: false, error: "Dieser Link ist nicht mehr gültig." };
   const { error } = await supabaseAdmin.from("esim_customer_orders").delete().eq("id", orderId).eq("customer_id", customer.id);
   return error ? failed("could not withdraw order", error) : { ok: true };
+}
+
+/** Stores a paysafe code the customer hands in. Nothing is redeemed or credited; the owner takes it from here. */
+export async function addCustomerTopup(input: TopupInput): Promise<Result> {
+  const customer = await customerIdForToken(input.token);
+  if (!customer) return { ok: false, error: "Dieser Link ist nicht mehr gültig." };
+  const open = await supabaseAdmin.from("customer_topups").select("id", { count: "exact", head: true }).eq("customer_id", customer.id);
+  if (open.error) return failed("could not count topups", open.error);
+  if (!canAddTopup(open.count ?? 0)) return { ok: false, error: `Du hast bereits ${MAX_OPEN_TOPUPS} Aufladungen eingereicht. Bitte warte, bis wir sie geprüft haben.` };
+  const { error } = await supabaseAdmin.from("customer_topups").insert({ customer_id: customer.id, code: input.code, amount_cents: input.amountCents });
+  if (error?.code === "23505") return { ok: false, error: "Dieser Code wurde bereits eingereicht." };
+  // The code itself must not end up in the logs.
+  return error ? failed("could not store topup", { code: error.code, message: "insert failed" }) : { ok: true };
+}
+
+export async function withdrawCustomerTopup(token: string, id: string): Promise<Result> {
+  const customer = await customerIdForToken(token);
+  if (!customer) return { ok: false, error: "Dieser Link ist nicht mehr gültig." };
+  const { error } = await supabaseAdmin.from("customer_topups").delete().eq("id", id).eq("customer_id", customer.id);
+  return error ? failed("could not withdraw topup", error) : { ok: true };
 }

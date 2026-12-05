@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditAfterDeduction, customerCreditSchema, parseCustomerCredit } from "@/lib/customer-credit";
+import { canAddTopup, creditAfterDeduction, customerCreditSchema, MAX_OPEN_TOPUPS, parseCustomerCredit, parsePaysafeCode, parseTopupAmount } from "@/lib/customer-credit";
 
 describe("manually recorded customer credit in EUR", () => {
   it("stores the entered euros exactly in cents", () => {
@@ -29,5 +29,26 @@ describe("deducting credit when a wish is done", () => {
     expect(creditAfterDeduction(2500, 2501)).toBeNull();
     expect(creditAfterDeduction(0, 1)).toBeNull();
     expect(creditAfterDeduction(2500, -1)).toBeNull();
+  });
+});
+
+describe("top-up by paysafe code", () => {
+  it("accepts a 16-digit code, with or without spaces or dashes", () => {
+    expect(parsePaysafeCode("1234 5678 9012 3456")).toBe("1234567890123456");
+    expect(parsePaysafeCode("1234-5678-9012-3456")).toBe("1234567890123456");
+  });
+  it("refuses anything that is not 16 digits", () => {
+    expect(parsePaysafeCode("123456789012345")).toBeNull();
+    expect(parsePaysafeCode("12345678901234567")).toBeNull();
+    expect(parsePaysafeCode("1234 5678 9012 345a")).toBeNull();
+  });
+  it("takes a stated value between 1 and 1.000 euros", () => {
+    expect(parseTopupAmount("25")).toBe(2500);
+    expect(parseTopupAmount("0,50")).toBeNull();
+    expect(parseTopupAmount("1000,01")).toBeNull();
+  });
+  it("stops a customer from handing in more codes than the owner can check", () => {
+    expect(canAddTopup(MAX_OPEN_TOPUPS - 1)).toBe(true);
+    expect(canAddTopup(MAX_OPEN_TOPUPS)).toBe(false);
   });
 });

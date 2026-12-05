@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Wallet } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 
 import { cn } from "@/lib/utils";
@@ -18,10 +18,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { canPlaceCustomerOrder, canRequestEsimChange, customerOrderKindLabel, customerOrderSchema, customerRequestLabel, esimStatus, formatEsimDate, formatEsimMb, type CustomerOrderInput, type CustomerOrderKind, type CustomerRequest, type CustomerRequestTarget } from "@/lib/esim-account";
-import { placeCustomerOrderFn, requestCustomerEsimChangeFn, withdrawCustomerEsimRequestFn, withdrawCustomerOrderFn } from "@/lib/esim.functions";
+import { canAddTopup, parsePaysafeCode, parseTopupAmount, type TopupInput } from "@/lib/customer-credit";
+import type { ProfileTopup } from "@/lib/esim-account";
+import { addCustomerTopupFn, withdrawCustomerTopupFn, placeCustomerOrderFn, requestCustomerEsimChangeFn, withdrawCustomerEsimRequestFn, withdrawCustomerOrderFn } from "@/lib/esim.functions";
 import { ESIM_REGION_NAMES, ESIM_REGIONS, volumeLabel } from "@/lib/esim-rules";
 import { countryLabel } from "@/lib/format";
 import { catalogQuery, customerProfileQuery, esimCatalogueQuery } from "@/lib/shop-queries";
@@ -117,7 +120,9 @@ function ProfilePage() {
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Wer diesen Link hat, sieht dein Profil. Gib ihn nicht weiter.</p>
 
-      <h2 className="mt-8 text-xl font-semibold">Deine eSIMs</h2>
+      <CreditSection token={token} creditCents={view.creditCents} topups={view.topups} />
+
+      <h2 className="mt-10 text-xl font-semibold">Deine eSIMs</h2>
       {view.esims.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Für dich ist noch keine eSIM hinterlegt.</p>}
       <ul className="mt-4 space-y-4">
         {view.esims.map((esim) => (
@@ -213,6 +218,77 @@ function ProfilePage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** Shows the customer's credit and takes a paysafe code. The code is only stored for the owner; nothing is redeemed or credited here. */
+function CreditSection({ token, creditCents, topups }: { token: string; creditCents: number; topups: ProfileTopup[] }) {
+  const queryClient = useQueryClient();
+  const addFn = useServerFn(addCustomerTopupFn);
+  const withdrawFn = useServerFn(withdrawCustomerTopupFn);
+  const form = useRef<HTMLFormElement>(null);
+  const settle = (message: string, done?: () => void) => ({
+    onSuccess: (result: { ok: true } | { ok: false; error: string }) => {
+      if (!result.ok) { toast.error(result.error); return; }
+      toast.success(message);
+      done?.();
+    },
+    onError: () => { toast.error("Das hat nicht geklappt. Bitte versuche es erneut."); },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["customer-profile", token] }),
+  });
+  const add = useMutation({ mutationFn: (input: TopupInput) => addFn({ data: input }), ...settle("Dein Code ist angekommen.", () => form.current?.reset()) });
+  const withdraw = useMutation({ mutationFn: (topupId: string) => withdrawFn({ data: { token, topupId } }), ...settle("Die Aufladung wurde zurückgezogen.") });
+  const full = !canAddTopup(topups.length);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const code = parsePaysafeCode(String(fields.get("code") ?? ""));
+    if (!code) { toast.error("Bitte den 16-stelligen Paysafe-Code eingeben."); return; }
+    const amountCents = parseTopupAmount(String(fields.get("amount") ?? ""));
+    if (amountCents === null) { toast.error("Bitte den Wert des Codes in Euro eingeben (1 bis 1.000 €)."); return; }
+    add.mutate({ token, code, amountCents });
+  };
+
+  return (
+    <section className="mt-8" aria-labelledby="credit-heading">
+      <h2 id="credit-heading" className="text-xl font-semibold">Dein Guthaben</h2>
+      <div className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-card">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="size-4 text-primary" aria-hidden="true" /> Aktuelles Guthaben</p>
+        <p className="mt-1 text-3xl font-bold tabular-nums text-primary" aria-label="Aktuelles Guthaben">{formatMoney(creditCents, "eur")}</p>
+
+        {topups.length > 0 && (
+          <ul className="mt-5 space-y-2" aria-label="Eingereichte Aufladungen">
+            {topups.map((topup) => (
+              <li key={topup.id} role="status" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-secondary p-4 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold">{formatMoney(topup.amountCents, "eur")} · wird geprüft</p>
+                  <p className="mt-1 text-muted-foreground">Code endet auf {topup.codeEnd} · eingereicht am {formatEsimDate(topup.createdAt)}</p>
+                </div>
+                <Button size="sm" variant="outline" disabled={withdraw.isPending} onClick={() => withdraw.mutate(topup.id)}>Zurückziehen</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form ref={form} onSubmit={submit} className="mt-5 space-y-4 border-t border-border pt-5" aria-label="Guthaben mit Paysafe-Code aufladen">
+          <h3 className="font-semibold">Mit Paysafe-Code aufladen</h3>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="topup-code">Paysafe-Code (16 Ziffern)</Label>
+              <Input id="topup-code" name="code" inputMode="numeric" autoComplete="off" required maxLength={19} placeholder="0000 0000 0000 0000" className="font-mono" />
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="topup-amount">Wert des Codes (€)</Label>
+              <Input id="topup-amount" name="amount" inputMode="decimal" autoComplete="off" required placeholder="z. B. 25" />
+            </div>
+          </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">Dein Code geht an uns und wird von Hand geprüft. Das Guthaben erscheint hier, sobald wir ihn eingelöst haben – nicht sofort.</p>
+          {full && <p role="status" className="text-sm text-muted-foreground">Du hast bereits mehrere Aufladungen eingereicht. Bitte warte, bis wir sie geprüft haben.</p>}
+          <Button type="submit" disabled={add.isPending || full}>Code einreichen</Button>
+        </form>
+      </div>
+    </section>
   );
 }
 

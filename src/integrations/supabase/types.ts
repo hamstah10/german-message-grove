@@ -120,6 +120,39 @@ export type Database = {
           },
         ]
       }
+      customer_topups: {
+        Row: {
+          amount_cents: number
+          code: string
+          created_at: string
+          customer_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          code: string
+          created_at?: string
+          customer_id: string
+          id?: string
+        }
+        Update: {
+          amount_cents?: number
+          code?: string
+          created_at?: string
+          customer_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       esim_customer_orders: {
         Row: {
           created_at: string

@@ -8,7 +8,8 @@ import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } 
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 import { customerOrderSchema, manualEsimSaleSchema, customerRequestSchema, esimLookupSchema, esimQuestionSchema, CUSTOMER_REQUEST_TARGETS, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
 import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, settleCustomerWish, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, setCustomerCredit, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
-import { customerCreditSchema, settleWishSchema } from "@/lib/customer-credit";
+import { customerCreditSchema, settleWishSchema, topupSchema } from "@/lib/customer-credit";
+import { addCustomerTopup, clearCustomerTopup, withdrawCustomerTopup } from "@/lib/esim-customers.server";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
@@ -180,6 +181,23 @@ export const clearOwnCustomerOrderFn = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     return clearCustomerOrder(context.supabase, data.id);
   });
+
+export const clearCustomerTopupFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return clearCustomerTopup(context.supabase, data.id);
+  });
+
+/** Public by token: the customer hands in a paysafe code. Only stored for the owner. */
+export const addCustomerTopupFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => topupSchema.parse(data))
+  .handler(async ({ data }) => addCustomerTopup(data));
+
+export const withdrawCustomerTopupFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ token: z.string().min(1).max(100), topupId: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => withdrawCustomerTopup(data.token, data.topupId));
 
 /** Public by token: the customer orders a new package or number. Only recorded for the owner. */
 export const placeCustomerOrderFn = createServerFn({ method: "POST" })

@@ -27,3 +27,31 @@ export const settleWishSchema = z.object({
   amountCents: z.number().int().min(0).max(2_147_483_647),
 });
 export type SettleWishInput = z.infer<typeof settleWishSchema>;
+
+// ---- Top-up by paysafe code: the customer hands the code in through the profile link; it is only stored for the owner. ----
+
+export const MAX_OPEN_TOPUPS = 5;
+export const canAddTopup = (open: number): boolean => open < MAX_OPEN_TOPUPS;
+export const TOPUP_MIN_CENTS = 100;
+export const TOPUP_MAX_CENTS = 100_000;
+
+/** A paysafe code is 16 digits; spaces and dashes typed between the groups are ignored. */
+export function parsePaysafeCode(value: string): string | null {
+  const digits = value.replace(/[\s-]/g, "");
+  return /^\d{16}$/.test(digits) ? digits : null;
+}
+
+/** The stated value of the code in cents, or null when it is outside what a top-up may be. */
+export function parseTopupAmount(value: string): number | null {
+  const cents = parseCustomerCredit(value);
+  return cents !== null && cents >= TOPUP_MIN_CENTS && cents <= TOPUP_MAX_CENTS ? cents : null;
+}
+
+export const formatPaysafeCode = (code: string): string => code.replace(/(\d{4})(?=\d)/g, "$1 ");
+
+export const topupSchema = z.object({
+  token: z.string().min(1).max(100),
+  code: z.string().regex(/^\d{16}$/),
+  amountCents: z.number().int().min(TOPUP_MIN_CENTS).max(TOPUP_MAX_CENTS),
+});
+export type TopupInput = z.infer<typeof topupSchema>;

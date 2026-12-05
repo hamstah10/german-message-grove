@@ -140,7 +140,11 @@ export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
 export interface OwnNumber { id: string; phoneNumber: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
 export interface CreditEntry { id: string; amountCents: number; balanceAfterCents: number; request: CustomerRequest; target: CustomerRequestTarget; itemLabel: string; createdAt: string }
-export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; creditCents: number; creditEntries: CreditEntry[]; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[]; numbers: OwnNumber[]; orders: CustomerOrder[] }
+/** A paysafe code a customer handed in. Only the owner sees the full code. */
+export interface CustomerTopup { id: string; code: string; amountCents: number; createdAt: string }
+/** The customer's own view of a handed-in code: only its last four digits. */
+export interface ProfileTopup { id: string; codeEnd: string; amountCents: number; createdAt: string }
+export interface OwnCustomer { id: string; name: string; email: string | null; note: string | null; creditCents: number; creditEntries: CreditEntry[]; topups: CustomerTopup[]; createdAt: string; hasLink: boolean; linkCreatedAt: string | null; esims: OwnEsim[]; numbers: OwnNumber[]; orders: CustomerOrder[] }
 
 /** The customer's own view behind their link: no e-mail and none of the owner's notes. */
 export interface ProfileEsim {
@@ -151,7 +155,7 @@ export interface ProfileEsim {
 }
 /** A customer's SMS number in their own view: without the owner's note. */
 export interface ProfileNumber { id: string; phoneNumber: string; planLabel: string | null; validUntil: string | null; request: CustomerRequest | null; requestedAt: string | null }
-export type CustomerProfile = { state: "not_found" } | { state: "ready"; name: string; esims: ProfileEsim[]; numbers: ProfileNumber[]; orders: CustomerOrder[] };
+export type CustomerProfile = { state: "not_found" } | { state: "ready"; name: string; creditCents: number; topups: ProfileTopup[]; esims: ProfileEsim[]; numbers: ProfileNumber[]; orders: CustomerOrder[] };
 
 export type EsimInfo = z.infer<typeof esimInfoSchema>;
 export type EsimCustomer = z.infer<typeof esimCustomerSchema>;
