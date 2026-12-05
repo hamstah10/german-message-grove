@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, MessageSquareText, RotateCcw, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Flag } from "@/components/flag";
+import { ServiceLogo } from "@/components/service-logo";
 import { catalogQuery, esimCatalogueQuery } from "@/lib/shop-queries";
 import { countryLabel } from "@/lib/format";
 import { durationLabel, formatMoney, numberTypeLabel, DURATIONS } from "@/lib/sms-rules";
@@ -97,7 +98,7 @@ function SmsAdvice({ restart }: { restart: () => void }) {
   return <Frame step={step} total={5} title={titles[step] ?? "Deine SMS Nummer"} back={() => step === 1 ? restart() : setStep(step - 1)} restart={restart}>
     {step === 1 && <>
       <p className="text-sm leading-relaxed text-muted-foreground">OTP sind einmalige Bestätigungscodes per SMS, etwa für eine Anmeldung oder Verifizierung. Mit einer privaten Mietnummer kannst du solche Codes während deiner Laufzeit empfangen.</p>
-      <div className="grid gap-2 sm:grid-cols-2">{OTP_SERVICES.map((name) => <Choice key={name} selected={service === name} onClick={() => { setService(name); setStep(2); }}><MessageSquareText className="text-primary" /><span>{name}</span></Choice>)}</div>
+      <div className="grid gap-2 sm:grid-cols-2">{OTP_SERVICES.map((name) => <Choice key={name} selected={service === name} onClick={() => { setService(name); setStep(2); }}><ServiceLogo name={name} /><span>{name}</span></Choice>)}</div>
       <p className="text-xs leading-relaxed text-muted-foreground">Beispiele für SMS-Verifizierung, keine garantierte Dienstfreigabe. Hier mietest du eine Nummer – du kaufst keinen einzelnen, dienstspezifischen OTP-Code.</p>
     </>}
     {step === 2 && <><p className="text-sm text-muted-foreground">{service === "Anderer Dienst" ? "Dein Dienst" : service}: Das Land bestimmt die Vorwahl deiner Nummer, nicht deinen Aufenthaltsort. Prüfe, welche Länder der Dienst akzeptiert.</p><div className="grid gap-2 sm:grid-cols-2">{countries.map((c) => <Choice key={c} selected={country === c} onClick={() => { setCountry(c); setType(""); setDuration(""); setStep(3); }}><Flag code={c} className="h-6 w-8" />{countryLabel(c, offers.find((o) => o.countryCode === c)?.countryName ?? c)}</Choice>)}</div></>}
