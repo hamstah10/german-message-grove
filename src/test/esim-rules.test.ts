@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esimSalePriceCents, filterEsimPlans, parseProviderPlan, toPublicPlan, volumeLabel, type EsimFilters, type EsimPlan } from "@/lib/esim-rules";
+import { esimSalePriceCents, filterEsimPlans, parseProviderPlan, shopEsimPlan, toPublicPlan, volumeLabel, type EsimFilters, type EsimPlan } from "@/lib/esim-rules";
 
 const base = { id: "p1", name: "Germany 5GB", days: "30", data: "5", countryIso2: "DE", plan_type: "country", price: "4.50", currency: "EUR" };
 const all: EsimFilters = { region: "all", volume: "all", days: "all" };
@@ -42,5 +42,15 @@ describe("eSIM catalogue rules", () => {
   it("labels volumes below one gigabyte in megabytes", () => {
     expect(volumeLabel(0.5)).toBe("500 MB");
     expect(volumeLabel(null)).toBe("Unbegrenzt");
+  });
+  it("shows the owner's own price instead of the standard price", () => {
+    const cost = { id: "p1", region: "de" as const, days: 30, gb: 5, costCents: 450 };
+    expect(shopEsimPlan(cost)?.priceCents).toBe(900);
+    expect(shopEsimPlan(cost, { hidden: false, priceCents: 1290 })?.priceCents).toBe(1290);
+    expect(shopEsimPlan(cost, { hidden: false, priceCents: null })?.priceCents).toBe(900);
+  });
+  it("leaves a plan the owner hid out of the shop", () => {
+    const cost = { id: "p1", region: "de" as const, days: 30, gb: 5, costCents: 450 };
+    expect(shopEsimPlan(cost, { hidden: true, priceCents: 1290 })).toBeNull();
   });
 });

@@ -545,7 +545,7 @@ function Index() {
 
   return (
     <div>
-      <section className="bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+      <section className="hero-stage bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:items-center md:py-20">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
@@ -629,12 +629,12 @@ function Index() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
-        <h2 className="text-center text-2xl font-bold sm:text-3xl">So funktioniert es</h2>
+        <h2 className="reveal text-center text-2xl font-bold sm:text-3xl">So funktioniert es</h2>
         <ol className="mt-6 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
             <li
               key={step.title}
-              className="rounded-2xl border border-border bg-card p-6 shadow-card"
+              className="reveal lift rounded-2xl border border-border bg-card p-6 shadow-card"
             >
               <div className="flex items-center gap-3">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
@@ -652,7 +652,7 @@ function Index() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
-        <div className="rounded-2xl border border-border bg-secondary p-6">
+        <div className="reveal rounded-2xl border border-border bg-secondary p-6">
           <h2 className="text-xl font-bold">Wichtig vor dem Kauf</h2>
           <ul className="mt-3 grid gap-2 text-sm text-ink-soft md:grid-cols-2">
             <li>

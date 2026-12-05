@@ -73,6 +73,20 @@ export function toPublicPlan(plan: EsimPlanCost): EsimPlan {
   return { id: plan.id, region: plan.region, days: plan.days, gb: plan.gb, priceCents: esimSalePriceCents(plan.costCents) };
 }
 
+/** What the owner set for one plan in the admin area. */
+export interface EsimPlanSetting {
+  hidden: boolean;
+  /** The owner's own sale price; null keeps the standard price. */
+  priceCents: number | null;
+}
+
+/** What the shop shows for a plan: nothing when the owner hid it, and the owner's own price before the standard one. */
+export function shopEsimPlan(plan: EsimPlanCost, setting?: EsimPlanSetting): EsimPlan | null {
+  if (setting?.hidden) return null;
+  const standard = toPublicPlan(plan);
+  return setting?.priceCents != null ? { ...standard, priceCents: setting.priceCents } : standard;
+}
+
 export function volumeLabel(gb: number | null): string {
   if (gb === null) return "Unbegrenzt";
   return gb < 1 ? `${Math.round(gb * 1000)} MB` : `${gb} GB`;

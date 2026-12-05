@@ -29,6 +29,13 @@
       "when": 1796436303555,
       "tag": "0003_lock_admin_claim_and_private_role_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796445905648,
+      "tag": "0004_create_esim_plan_settings",
+      "breakpoints": true
     }
   ]
 }

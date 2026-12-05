@@ -17,6 +17,8 @@ const description =
   "SMS Nummern für den privaten SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa – übersichtlich bei smsFUX.";
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { produkt?: "esim" } =>
+    search["produkt"] === "esim" ? { produkt: "esim" } : {},
   head: () => ({
     meta: [
       { title },
@@ -43,10 +45,44 @@ const esimBenefits = [
   "Digitale Einrichtung per QR-Code",
 ];
 
+type HeroProduct = "sms" | "esim";
+
+const HERO: Record<
+  HeroProduct,
+  { tab: string; badge: string; lead: string; accent: string; text: string; cta: string; points: string[] }
+> = {
+  sms: {
+    tab: "SMS Nummer",
+    badge: "SMS Nummer · direkt bei smsFUX",
+    lead: "SMS empfangen.",
+    accent: "Privat und auf Zeit.",
+    text: "Eine virtuelle Telefonnummer für genau die Zeit, die du brauchst. Nach der Zahlung liest du eingehende SMS über deinen privaten Link.",
+    cta: "SMS Nummer wählen",
+    points: ["Ohne Kundenkonto", "Privater Posteingang", "Feste Laufzeit"],
+  },
+  esim: {
+    tab: "eSIM",
+    badge: "eSIM · direkt bei smsFUX",
+    lead: "Mobil surfen.",
+    accent: "In Deutschland und Europa.",
+    text: "Datenpakete mit festem Volumen oder unbegrenzt – digital auf dein Handy, ohne Plastikkarte und ohne Vertrag.",
+    cta: "eSIM-Tarife ansehen",
+    points: ["Deutschland und Europa", "1 GB bis unbegrenzt", "Einrichtung per QR-Code"],
+  },
+};
+
 function LandingPage() {
+  const search = Route.useSearch();
+  const product: HeroProduct = search.produkt === "esim" ? "esim" : "sms";
+  const hero = HERO[product];
+  const tabClass = (active: boolean) =>
+    active
+      ? "inline-flex items-center justify-center gap-2 rounded-lg bg-background px-4 py-2.5 text-sm font-semibold text-primary shadow-card"
+      : "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-primary-foreground/85 transition-colors hover:bg-primary-foreground/10";
+
   return (
     <>
-      <section className="relative overflow-hidden bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+      <section className="relative overflow-hidden hero-stage bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
         <div
           className="pointer-events-none absolute -right-28 -top-36 size-[28rem] rounded-full bg-highlight/20 blur-3xl"
           aria-hidden="true"
@@ -55,102 +91,125 @@ function LandingPage() {
           className="pointer-events-none absolute -bottom-48 -left-28 size-[26rem] rounded-full bg-primary-foreground/10 blur-3xl"
           aria-hidden="true"
         />
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-24">
+        <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:items-center md:py-20">
           <div>
+            {/* The choice lives in the URL, so the switch works as plain links and can be shared. */}
+            <nav
+              aria-label="Produkt wählen"
+              className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl border border-primary-foreground/25 bg-primary-foreground/10 p-1"
+            >
+              <Link
+                to="/"
+                search={{}}
+                replace
+                resetScroll={false}
+                aria-current={product === "sms" ? "true" : undefined}
+                className={tabClass(product === "sms")}
+              >
+                <MessageSquareText className="size-4" aria-hidden="true" /> {HERO.sms.tab}
+              </Link>
+              <Link
+                to="/"
+                search={{ produkt: "esim" }}
+                replace
+                resetScroll={false}
+                aria-current={product === "esim" ? "true" : undefined}
+                className={tabClass(product === "esim")}
+              >
+                <Smartphone className="size-4" aria-hidden="true" /> {HERO.esim.tab}
+              </Link>
+            </nav>
+            <div key={product} className="stagger mt-7">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
               <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" />
-              SMS Nummer & eSIM · direkt bei smsFUX
+              {hero.badge}
             </p>
-            <h1 className="mt-6 max-w-2xl text-4xl font-extrabold leading-[1.06] sm:text-5xl md:text-6xl">
-              SMS empfangen. Mobil surfen. <span className="text-highlight">Einfach online.</span>
+            <h1 className="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.06] sm:text-5xl md:text-6xl">
+              {hero.lead} <span className="text-highlight">{hero.accent}</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/85">
-              Zwei digitale Produkte für mehr Flexibilität: eine private SMS Nummer auf Zeit oder
-              mobiles Internet per eSIM – klar auswählen und ohne unnötige Umwege nutzen.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-primary-foreground/85">{hero.text}</p>
+            <div className="mt-8">
               <Link
-                to="/angebote"
+                to={product === "sms" ? "/angebote" : "/esim"}
                 onClick={() =>
                   window.__lovableEvents?.track?.("project.product_clicked", {
-                    product: "sms_number",
+                    product: product === "sms" ? "sms_number" : "esim",
                     placement: "home_hero",
                   })
                 }
                 className="inline-flex items-center gap-2 rounded-xl bg-background px-5 py-3 text-sm font-semibold text-primary shadow-lift transition-colors hover:bg-background/90"
               >
-                SMS Nummer wählen <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/esim"
-                onClick={() =>
-                  window.__lovableEvents?.track?.("project.product_clicked", {
-                    product: "esim",
-                    placement: "home_hero",
-                  })
-                }
-                className="inline-flex items-center gap-2 rounded-xl border border-primary-foreground/30 px-5 py-3 text-sm font-semibold transition-colors hover:bg-primary-foreground/10"
-              >
-                eSIM entdecken <ArrowRight className="size-4" aria-hidden="true" />
+                {hero.cta} <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm text-primary-foreground/80">
-              <li className="flex items-center gap-2">
-                <Check className="size-4 text-signal" aria-hidden="true" /> Ohne Kundenkonto
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="size-4 text-signal" aria-hidden="true" /> Digitaler Zugang
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="size-4 text-signal" aria-hidden="true" /> Transparente Auswahl
-              </li>
+              {hero.points.map((point) => (
+                <li key={point} className="flex items-center gap-2">
+                  <Check className="size-4 text-signal" aria-hidden="true" /> {point}
+                </li>
+              ))}
             </ul>
+            </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-md" aria-label="Beispielansicht der smsFUX-Produkte">
+          <div className="relative mx-auto w-full max-w-md" aria-label={`Beispielansicht ${hero.tab}`}>
             <div className="rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 p-5 shadow-lift backdrop-blur-sm sm:p-6">
               <div className="flex items-center justify-between border-b border-primary-foreground/20 pb-4">
                 <span className="font-display text-lg font-bold">smsFUX</span>
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-foreground/85">
-                  <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" /> digital verbunden
+                  <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" /> Beispiel
                 </span>
               </div>
-              <div className="mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <MessageSquareText className="size-4 text-primary" aria-hidden="true" /> SMS Nummer
-                  </span>
-                  <span className="font-mono text-xs text-muted-foreground">+44 7700 900123</span>
-                </div>
-                <div className="mt-4 rounded-lg bg-secondary p-3">
-                  <p className="text-xs text-muted-foreground">Beispiel-Absender · gerade eben</p>
-                  <p className="mt-1 font-mono text-sm">Dein Bestätigungscode lautet 482 913</p>
-                </div>
-              </div>
-              <div className="mt-4 rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <Smartphone className="size-4 text-highlight" aria-hidden="true" /> eSIM Europa
-                  </span>
-                  <Wifi className="size-4 text-highlight" aria-hidden="true" />
-                </div>
-                <div className="mt-4 flex items-end justify-between gap-4">
-                  <div>
-                    <p className="font-display text-3xl font-extrabold">10 GB</p>
-                    <p className="mt-1 text-xs text-primary-foreground/70">Beispielpaket · 30 Tage</p>
+              {product === "sms" ? (
+                <div key="sms" className="swap-in mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="flex items-center gap-2 text-sm font-semibold">
+                      <MessageSquareText className="size-4 text-primary" aria-hidden="true" /> SMS Nummer
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">+44 7700 900123</span>
                   </div>
-                  <span className="flex size-11 items-center justify-center rounded-lg bg-background text-primary">
-                    <QrCode className="size-6" aria-hidden="true" />
-                  </span>
+                  <div className="mt-4 rounded-lg bg-secondary p-3">
+                    <p className="text-xs text-muted-foreground">Beispiel-Absender · gerade eben</p>
+                    <p className="mt-1 font-mono text-sm">Dein Bestätigungscode lautet 482 913</p>
+                  </div>
+                  <div className="mt-3 rounded-lg bg-secondary p-3">
+                    <p className="text-xs text-muted-foreground">Beispiel-Absender · vor 4 Min.</p>
+                    <p className="mt-1 font-mono text-sm">Ihr Code: 7719</p>
+                  </div>
+                  <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Inbox className="size-4 text-primary" aria-hidden="true" /> Privater Posteingang per Link
+                  </p>
                 </div>
-              </div>
+              ) : (
+                <div key="esim" className="swap-in mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="flex items-center gap-2 text-sm font-semibold">
+                      <Smartphone className="size-4 text-primary" aria-hidden="true" /> eSIM Europa
+                    </span>
+                    <Wifi className="size-4 text-primary" aria-hidden="true" />
+                  </div>
+                  <div className="mt-5 flex items-end justify-between gap-4">
+                    <div>
+                      <p className="font-display text-4xl font-extrabold">10 GB</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Beispielpaket · 30 Tage</p>
+                    </div>
+                    <span className="flex size-16 items-center justify-center rounded-lg bg-secondary text-primary">
+                      <QrCode className="size-10" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <div className="mt-5 h-2 rounded-full bg-secondary" aria-hidden="true">
+                    <div className="h-2 w-2/3 rounded-full bg-primary" />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">6,7 GB von 10 GB übrig</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
       <section id="produkte" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
-        <div className="max-w-2xl">
+        <div className="reveal max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Unsere Produkte</p>
           <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">Was brauchst du heute?</h2>
           <p className="mt-3 text-lg leading-relaxed text-ink-soft">
@@ -160,7 +219,7 @@ function LandingPage() {
         </div>
 
         <div className="mt-9 grid gap-6 lg:grid-cols-2">
-          <article className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
+          <article className="reveal lift flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
                 <MessageSquareText className="size-6" aria-hidden="true" />
@@ -196,7 +255,7 @@ function LandingPage() {
             </Link>
           </article>
 
-          <article className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
+          <article className="reveal lift flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
                 <Smartphone className="size-6" aria-hidden="true" />
@@ -239,7 +298,7 @@ function LandingPage() {
 
       <section className="border-y border-border bg-secondary/50">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-          <div className="text-center">
+          <div className="reveal text-center">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Einfach digital</p>
             <h2 className="mt-3 text-3xl font-extrabold">So kommst du zu deinem Produkt</h2>
           </div>
@@ -261,7 +320,7 @@ function LandingPage() {
                 text: "Bei der SMS Nummer führt dich dein privater Link direkt zur Nummer und zum Posteingang.",
               },
             ].map(({ icon: Icon, title: heading, text }, index) => (
-              <li key={heading} className="rounded-2xl border border-border bg-card p-6 shadow-card">
+              <li key={heading} className="reveal lift rounded-2xl border border-border bg-card p-6 shadow-card">
                 <div className="flex items-center justify-between">
                   <span className="flex size-11 items-center justify-center rounded-xl bg-accent text-primary">
                     <Icon className="size-5" aria-hidden="true" />
@@ -277,19 +336,19 @@ function LandingPage() {
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:items-center">
-        <div>
+        <div className="reveal">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gut zu wissen</p>
           <h2 className="mt-3 text-3xl font-extrabold">Zwei Produkte, zwei klare Zwecke.</h2>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="reveal lift rounded-xl border border-border bg-card p-5">
             <Inbox className="size-6 text-primary" aria-hidden="true" />
             <h3 className="mt-4 font-bold">SMS Nummer</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               Ausschließlich für eingehende SMS. Kein SMS-Versand und keine Anrufe.
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="reveal lift rounded-xl border border-border bg-card p-5">
             <Wifi className="size-6 text-primary" aria-hidden="true" />
             <h3 className="mt-4 font-bold">eSIM</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">

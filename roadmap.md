@@ -14,3 +14,8 @@
 - [x] Schnittstelle mit Beispieldaten anbinden
 - [ ] Zugangsschlüssel verbinden und echte Tarife prüfen (wartet auf den Schlüssel des Betreibers)
 - [ ] eSIM-Buchung mit Bezahlung und QR-Code-Ausgabe (nach dem Schlüssel)
+
+## Startseite und Verwaltung (5. Dez.)
+- [x] Wechsler SMS Nummer / eSIM oben auf der Startseite
+- [x] eSIM-Bereich in der Verwaltung (Preise, Sichtbarkeit)
+- [x] Seiten animieren (Einblenden beim Laden und Scrollen, bewegter Hintergrund)

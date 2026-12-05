@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
   Tag,
   Wallet,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { useState } from "react";
 
 import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
+import { EsimTab } from "@/components/admin/esim-tab";
 import { EmailTab } from "@/components/admin/email-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
@@ -50,6 +52,7 @@ const SECTIONS = [
   { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
+  { key: "esim", label: "eSIM", group: "Shop", icon: Smartphone },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
@@ -345,6 +348,7 @@ function AdminPage() {
               <OrdersTab orders={data.orders} rate={data.usdToEur} />
             </div>
           )}
+          {data && section === "esim" && <EsimTab />}
           {data && section === "angebote" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Angebote</h1>

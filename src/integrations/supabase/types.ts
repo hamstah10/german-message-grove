@@ -33,6 +33,28 @@ export type Database = {
         }
         Relationships: []
       }
+      esim_plan_settings: {
+        Row: {
+          hidden: boolean
+          plan_id: string
+          price_cents: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          hidden?: boolean
+          plan_id: string
+          price_cents?: number | null
+          updated_at?: string
+        }
+        Update: {
+          hidden?: boolean
+          plan_id?: string
+          price_cents?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       offers: {
         Row: {
           active: boolean

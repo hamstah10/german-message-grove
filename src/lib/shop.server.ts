@@ -37,7 +37,7 @@ export type Availability = "available" | "unavailable" | "unknown";
 const PUBLIC_OFFER_COLUMNS =
   "id, country_code, country_name, number_type, duration, price_cents, currency";
 
-function createPublicClient() {
+export function createPublicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
   return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },

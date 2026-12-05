@@ -53,7 +53,7 @@ function EsimPage() {
   const from = data.plans.reduce<number | null>((min, plan) => (min === null || plan.priceCents < min ? plan.priceCents : min), null);
   return (
     <>
-      <section className="relative overflow-hidden bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
+      <section className="relative overflow-hidden hero-stage bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
         <div className="pointer-events-none absolute -right-24 -top-32 size-96 rounded-full bg-highlight/25 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-primary-foreground/10 blur-3xl" aria-hidden="true" />
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:items-center md:py-20">
@@ -106,7 +106,7 @@ function EsimPage() {
           { icon: Smartphone, title: "Digital statt SIM-Karte", text: "eSIM auf einem kompatiblen, nicht gesperrten Smartphone installieren." },
           { icon: Wifi, title: "Unterwegs verbunden", text: "Karten, Messenger und deine Lieblings-Apps über mobile Daten nutzen." },
         ].map(({ icon: Icon, title: heading, text }) => (
-          <div key={heading}>
+          <div key={heading} className="reveal">
             <Icon className="mb-3 size-6 text-primary" aria-hidden="true" />
             <h2 className="font-display text-lg font-semibold">{heading}</h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">{text}</p>
@@ -115,14 +115,14 @@ function EsimPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <h2 className="font-display text-2xl font-bold">So funktioniert es</h2>
+        <h2 className="reveal font-display text-2xl font-bold">So funktioniert es</h2>
         <ol className="mt-7 grid gap-6 md:grid-cols-3">
           {[
             ["Gerät prüfen", "Prüfe vor dem Kauf, ob dein Smartphone eSIM unterstützt und nicht an einen Anbieter gebunden ist."],
             ["Paket wählen", "Wähle Reiseziel, Datenvolumen und Laufzeit und bezahle online bei smsFUX."],
             ["eSIM installieren", "Du erhältst von smsFUX einen QR-Code und richtest die eSIM in den Einstellungen deines Geräts ein."],
           ].map(([heading, text], index) => (
-            <li key={heading} className="flex gap-4">
+            <li key={heading} className="reveal flex gap-4">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary font-mono text-sm font-semibold text-primary">{index + 1}</span>
               <div><h3 className="font-semibold">{heading}</h3><p className="mt-1 text-sm leading-relaxed text-ink-soft">{text}</p></div>
             </li>

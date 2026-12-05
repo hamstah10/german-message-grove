@@ -268,3 +268,108 @@
     border-radius: var(--radius);
   }
 }
+
+/* Motion for the public pages. Everything here is decoration: content is fully readable without it,
+   and visitors who prefer reduced motion get none of it (see the media query at the end). */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rise-side {
+  from { opacity: 0; transform: translateX(2rem) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.6rem); }
+}
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(-3rem, 2.5rem) scale(1.15); }
+}
+@keyframes sheen {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 100%; }
+}
+@keyframes pulse-dot {
+  from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--signal) 70%, transparent); }
+  to { box-shadow: 0 0 0 0.55rem transparent; }
+}
+
+/* Bordeaux page header: moving gradient, drifting glows, text rising in one after another, floating preview. */
+@utility hero-stage {
+  overflow: clip;
+  background-size: 170% 170%;
+  animation: sheen 16s ease-in-out infinite alternate;
+  & > [aria-hidden="true"] {
+    animation: drift 13s ease-in-out infinite alternate;
+  }
+  & > [aria-hidden="true"] ~ [aria-hidden="true"] {
+    animation-duration: 18s;
+    animation-direction: alternate-reverse;
+  }
+  & > div:not([aria-hidden]) > :first-child > * {
+    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  & > div:not([aria-hidden]) > :first-child > :nth-child(2) { animation-delay: 0.08s; }
+  & > div:not([aria-hidden]) > :first-child > :nth-child(3) { animation-delay: 0.16s; }
+  & > div:not([aria-hidden]) > :first-child > :nth-child(4) { animation-delay: 0.24s; }
+  & > div:not([aria-hidden]) > :first-child > :nth-child(5) { animation-delay: 0.32s; }
+  & > div:not([aria-hidden]) > :first-child > :nth-child(n + 6) { animation-delay: 0.4s; }
+  /* A block swapped in place staggers its own children instead of rising as one. */
+  & > div:not([aria-hidden]) > :first-child > .stagger { animation: none; }
+  & .stagger > * { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  & .stagger > :nth-child(2) { animation-delay: 0.07s; }
+  & .stagger > :nth-child(3) { animation-delay: 0.14s; }
+  & .stagger > :nth-child(4) { animation-delay: 0.21s; }
+  & .stagger > :nth-child(n + 5) { animation-delay: 0.28s; }
+  & > div:not([aria-hidden]) > :last-child:not(:first-child) {
+    animation:
+      rise-side 0.8s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+      bob 3.5s 1.1s ease-in-out infinite alternate;
+  }
+  & .bg-signal {
+    animation: pulse-dot 1.8s ease-out infinite;
+  }
+  & a[class*="shadow-lift"] {
+    transition: transform 0.2s, background-color 0.2s;
+    &:hover { transform: translateY(-2px); }
+  }
+}
+
+/* Replays when its key changes, for content swapped in place. */
+@utility swap-in {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Fades and rises as it scrolls into view; browsers without scroll timelines show it as is. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 11rem;
+  }
+}
+
+@utility lift {
+  transition: translate 0.25s, box-shadow 0.25s, border-color 0.25s;
+  &:hover {
+    translate: 0 -4px;
+    box-shadow: var(--shadow-lift);
+    border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage,
+  .hero-stage *,
+  .swap-in,
+  .reveal {
+    animation: none !important;
+  }
+  .lift:hover,
+  .hero-stage a:hover {
+    translate: none;
+    transform: none;
+  }
+}
