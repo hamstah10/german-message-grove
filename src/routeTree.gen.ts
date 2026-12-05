@@ -30,6 +30,7 @@ import { Route as NTokenRouteImport } from './routes/n.$token'
 import { Route as ApiPublicJobsCleanupExpiredAliasesRouteImport } from './routes/api/public/jobs/cleanup-expired-aliases'
 import { Route as ApiPublicPaymentsRampexRouteImport } from './routes/api/public/payments/rampex'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
+import { Route as ApiPublicAliasAliasIdAttachmentMessageIdPartIdRouteImport } from './routes/api/public/alias/$aliasId/attachment/$messageId/$partId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -137,6 +138,12 @@ const ApiPublicPaymentsWebhookRoute =
     path: '/api/public/payments/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute =
+  ApiPublicAliasAliasIdAttachmentMessageIdPartIdRouteImport.update({
+    id: '/api/public/alias/$aliasId/attachment/$messageId/$partId',
+    path: '/api/public/alias/$aliasId/attachment/$messageId/$partId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/alias/$aliasId/attachment/$messageId/$partId': typeof ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -181,6 +189,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/alias/$aliasId/attachment/$messageId/$partId': typeof ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -205,6 +214,7 @@ export interface FileRoutesById {
   '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
+  '/api/public/alias/$aliasId/attachment/$messageId/$partId': typeof ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
+    | '/api/public/alias/$aliasId/attachment/$messageId/$partId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
+    | '/api/public/alias/$aliasId/attachment/$messageId/$partId'
   id:
     | '__root__'
     | '/'
@@ -274,6 +286,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
+    | '/api/public/alias/$aliasId/attachment/$messageId/$partId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -297,6 +310,7 @@ export interface RootRouteChildren {
   ApiPublicJobsCleanupExpiredAliasesRoute: typeof ApiPublicJobsCleanupExpiredAliasesRoute
   ApiPublicPaymentsRampexRoute: typeof ApiPublicPaymentsRampexRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
+  ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute: typeof ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -448,6 +462,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/alias/$aliasId/attachment/$messageId/$partId': {
+      id: '/api/public/alias/$aliasId/attachment/$messageId/$partId'
+      path: '/api/public/alias/$aliasId/attachment/$messageId/$partId'
+      fullPath: '/api/public/alias/$aliasId/attachment/$messageId/$partId'
+      preLoaderRoute: typeof ApiPublicAliasAliasIdAttachmentMessageIdPartIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -484,6 +505,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicJobsCleanupExpiredAliasesRoute,
   ApiPublicPaymentsRampexRoute: ApiPublicPaymentsRampexRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
+  ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute:
+    ApiPublicAliasAliasIdAttachmentMessageIdPartIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

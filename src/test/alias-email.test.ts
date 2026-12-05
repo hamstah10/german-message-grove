@@ -46,3 +46,13 @@ describe("mail is only shown for its own alias", () => {
     expect(aliasMailSchema.safeParse({ aliasId: CUSTOMER, messageId: "../messages" }).success).toBe(false);
   });
 });
+
+describe("attachment download path", () => {
+  it("refuses a part or mail ID that could change the request path", async () => {
+    const { aliasAttachmentSchema } = await import("@/lib/alias-email");
+    const base = { aliasId: CUSTOMER, messageId: "4oRBnPtCXgAqZniRhzLNmS" };
+    expect(aliasAttachmentSchema.safeParse({ ...base, partId: "2" }).success).toBe(true);
+    expect(aliasAttachmentSchema.safeParse({ ...base, partId: "../2" }).success).toBe(false);
+    expect(aliasAttachmentSchema.safeParse({ ...base, messageId: "a/b", partId: "2" }).success).toBe(false);
+  });
+});

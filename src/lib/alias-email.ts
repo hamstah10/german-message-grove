@@ -26,6 +26,7 @@ export type CreateAliasInput = z.infer<typeof createAliasSchema>;
 /** IDs as the inbox server issues them; anything else never reaches a request path. */
 export const MAIL_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAIL_PART_PATTERN = /^[0-9.]{1,20}$/;
+export const aliasAttachmentSchema = z.object({ aliasId: z.string().uuid(), messageId: z.string().regex(MAIL_ID_PATTERN), partId: z.string().regex(MAIL_PART_PATTERN) });
 export const aliasMailSchema = z.object({ aliasId: z.string().uuid(), messageId: z.string().regex(MAIL_ID_PATTERN) });
 
 export interface AdminAlias {

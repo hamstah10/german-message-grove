@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AliasMail } from "@/lib/alias-email";
 import { deleteAliasMailFn, getAliasInboxFn, getAliasMailBodyFn } from "@/lib/alias-email.functions";
@@ -125,6 +126,29 @@ function AliasMailDialog({ aliasId, mail, onDeleted }: { aliasId: string; mail: 
   });
   const result = bodyQuery.data;
   const body = result?.ok ? result.mail : null;
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  // The download path needs the owner's session, which a plain link cannot carry.
+  async function download(file: { partId: string; filename: string; url: string }) {
+    setDownloading(file.partId);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch(file.url, { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const href = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = file.filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    } catch {
+      toast.error("Der Anhang konnte nicht geladen werden.");
+    } finally {
+      setDownloading(null);
+    }
+  }
 
   return (
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -162,7 +186,8 @@ function AliasMailDialog({ aliasId, mail, onDeleted }: { aliasId: string; mail: 
                 {body.attachments.map((file) => (
                   <li key={file.partId} className="flex items-center gap-2">
                     <Download className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <a href={file.url} target="_blank" rel="noopener noreferrer" download={file.filename} className="min-w-0 break-all text-primary underline-offset-4 hover:underline">{file.filename}</a>
+                    <button type="button" disabled={downloading !== null} onClick={() => void download(file)} className="min-w-0 break-all text-left text-primary underline-offset-4 hover:underline disabled:opacity-60">{file.filename}</button>
+                    {downloading === file.partId && <Loader2 className="size-3.5 shrink-0 animate-spin" aria-label="wird geladen" />}
                     <span className="shrink-0 text-xs text-muted-foreground">{Math.max(1, Math.round(file.sizeBytes / 1024))} KB</span>
                   </li>
                 ))}

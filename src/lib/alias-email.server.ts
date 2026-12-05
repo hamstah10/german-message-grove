@@ -1,15 +1,15 @@
 // Owner-only alias management: addresses live at the alias server, only the pointer is stored here.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { assertAdmin, type ActionResult } from "./admin.server";
 import {
-  aliasExpiry, berlinDay, isAliasExpired, mailAddressedTo, MAIL_PART_PATTERN,
+  aliasExpiry, aliasAttachmentSchema, berlinDay, isAliasExpired, mailAddressedTo, MAIL_PART_PATTERN,
   type AdminAlias, type AliasMail, type AliasMailBody, type CreateAliasInput,
 } from "./alias-email";
 import {
-  attachmentDownloadUrl, createRandomAlias, deleteAlias, deleteMail, describeSafeAliasError, fetchMailBody, fetchMails, SafeAliasError,
+  attachmentDownloadUrl, createRandomAlias, deleteAlias, deleteMail, describeSafeAliasError, fetchAttachment, fetchMailBody, fetchMails, SafeAliasError,
 } from "./safealias.server";
 
 type Client = SupabaseClient<Database>;
@@ -114,12 +114,62 @@ export async function loadAliasMailBody(supabase: Client, userId: string, input:
         subject: mail.subject, fromName: mail.fromName, fromEmail: mail.fromEmail, date: mail.date, text: mail.text, html: mail.html,
         attachments: mail.attachments
           .filter((file) => MAIL_PART_PATTERN.test(file.partId))
-          .map((file) => ({ ...file, url: attachmentDownloadUrl(input.messageId, file.partId) })),
+          .map((file) => ({ ...file, url: attachmentDownloadUrl(input.aliasId, input.messageId, file.partId) })),
       },
     };
   } catch (error) {
     logProvider("could not load mail", error);
     return { ok: false, error: describeSafeAliasError(error) };
+  }
+}
+
+const refused = (status: number, message: string) =>
+  new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+
+/**
+ * Attachment download for the owner: the request carries the owner's session token, the mail must
+ * be addressed to this alias, and the file is always sent as a download, never shown in the page.
+ */
+export async function serveAliasAttachment(request: Request, params: Record<string, string | undefined>): Promise<Response> {
+  const token = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!token || !url || !key) return refused(401, "Unauthorized");
+  const supabase = createClient<Database>(url, key, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+  const claims = await supabase.auth.getClaims(token);
+  const userId = claims.data?.claims?.sub;
+  if (claims.error || !userId) return refused(401, "Unauthorized");
+  try {
+    await assertAdmin(supabase, userId);
+  } catch {
+    return refused(403, "Forbidden");
+  }
+
+  const input = aliasAttachmentSchema.safeParse(params);
+  if (!input.success) return refused(400, "Bad request");
+  const row = await findAlias(supabase, input.data.aliasId);
+  if (!row) return refused(404, "Not found");
+  try {
+    const mail = await fetchMailBody(input.data.messageId);
+    const file = mail.attachments.find((entry) => entry.partId === input.data.partId);
+    if (!mailAddressedTo(mail.to, row.address) || !file) return refused(404, "Not found");
+    const upstream = await fetchAttachment(input.data.messageId, input.data.partId);
+    const headers = new Headers({
+      "Content-Type": upstream.headers.get("content-type") ?? "application/octet-stream",
+      // Mail attachments are untrusted: always a download, never rendered on the shop's own address.
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    });
+    const length = upstream.headers.get("content-length");
+    if (length) headers.set("Content-Length", length);
+    return new Response(upstream.body, { headers });
+  } catch (error) {
+    logProvider("could not load attachment", error);
+    return refused(502, "Attachment unavailable");
   }
 }
 

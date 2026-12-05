@@ -25,7 +25,7 @@ export function describeSafeAliasError(error: unknown): string {
   return "Der Alias-Server hat die Anfrage abgelehnt.";
 }
 
-function setting(name: "SAFEALIAS_API_URL" | "SAFEALIAS_API_KEY" | "MAILPIT_API_URL"): string {
+function setting(name: "SAFEALIAS_API_URL" | "SAFEALIAS_API_KEY" | "MAILPIT_API_URL" | "MAILPIT_API_USER" | "MAILPIT_API_PASS"): string {
   const value = process.env[name]?.trim();
   if (!value) throw new SafeAliasError({ status: 0, message: `missing: ${name}` });
   return value.replace(/\/+$/, "");
@@ -50,8 +50,10 @@ const aliasApi = (path: string, init: RequestInit = {}) =>
     ...init,
     headers: { Authentication: setting("SAFEALIAS_API_KEY"), "Content-Type": "application/json", Accept: "application/json" },
   });
+/** The inbox server sits behind Basic auth; the credentials stay on the server. */
+const inboxAuth = () => `Basic ${btoa(`${setting("MAILPIT_API_USER")}:${setting("MAILPIT_API_PASS")}`)}`;
 const inboxApi = (path: string, init: RequestInit = {}) =>
-  request(`${setting("MAILPIT_API_URL")}${path}`, { ...init, headers: { "Content-Type": "application/json", Accept: "application/json" } });
+  request(`${setting("MAILPIT_API_URL")}${path}`, { ...init, headers: { Authorization: inboxAuth(), "Content-Type": "application/json", Accept: "application/json" } });
 
 function parsed<T>(schema: z.ZodType<T>, body: unknown): T {
   const result = schema.safeParse(body);
@@ -133,6 +135,22 @@ export async function deleteMail(messageId: string): Promise<void> {
   await inboxApi("/messages", { method: "DELETE", body: JSON.stringify({ IDs: [messageId] }) });
 }
 
-export function attachmentDownloadUrl(messageId: string, partId: string): string {
-  return `${setting("MAILPIT_API_URL")}/message/${encodeURIComponent(messageId)}/part/${encodeURIComponent(partId)}`;
+/** The raw attachment from the inbox server, for streaming on to the owner. */
+export async function fetchAttachment(messageId: string, partId: string): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`${setting("MAILPIT_API_URL")}/message/${encodeURIComponent(messageId)}/part/${encodeURIComponent(partId)}`, {
+      headers: { Authorization: inboxAuth() },
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (cause) {
+    throw new SafeAliasError({ status: 0, message: "request failed", details: cause });
+  }
+  if (!response.ok) throw new SafeAliasError({ status: response.status, message: `HTTP ${response.status}` });
+  return response;
+}
+
+/** The shop's own download path; the inbox server's address never reaches the browser. */
+export function attachmentDownloadUrl(aliasId: string, messageId: string, partId: string): string {
+  return `/api/public/alias/${encodeURIComponent(aliasId)}/attachment/${encodeURIComponent(messageId)}/${encodeURIComponent(partId)}`;
 }
