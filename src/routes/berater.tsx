@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Compass, Inbox, ShieldCheck } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Compass, Inbox, ShieldCheck } from "lucide-react";
 import { ProductAdvisor } from "@/components/product-advisor";
 import { BrandMark } from "@/components/brand-mark";
 
@@ -53,6 +53,9 @@ function AdvisorPage() {
             <p className="mt-4 text-xs text-muted-foreground">SMS-Bestätigung</p>
             <p className="mt-1 text-sm">Dein einmaliger Code lautet</p>
             <p className="mt-3 font-mono text-3xl font-bold text-primary">482 913</p>
+            <Link to="/angebote" className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
+              SMS Nummer auswählen <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
           </div>
           <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
             <h2 className="font-bold">Gut zu wissen</h2>
