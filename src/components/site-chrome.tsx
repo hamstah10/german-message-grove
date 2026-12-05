@@ -17,11 +17,11 @@ const HEADER_ITEMS = [
 
 function HeaderLinks({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
   return HEADER_ITEMS.map((item) => (
-    <Button key={item.to} variant="ghost" asChild size={!mobile && item.to === "/berater" ? "icon" : "default"} className={mobile ? "h-12 w-full justify-start gap-3 px-3 text-base" : "gap-2 text-ink-soft"}>
+    <Button key={item.to} variant={item.to === "/berater" ? "default" : "ghost"} asChild size={!mobile && item.to === "/berater" ? "icon" : "default"} className={mobile ? "h-12 w-full justify-start gap-3 px-3 text-base" : item.to === "/berater" ? "ml-2 size-11 [&_svg]:size-5" : "gap-2 text-ink-soft"}>
       <Link to={item.to} aria-label={item.label} title={item.label} onClick={() => {
         if ("product" in item) window.__lovableEvents?.track?.("project.product_clicked", { product: item.product, placement: "header" });
         onNavigate?.();
-      }} activeProps={{ className: "bg-secondary text-primary" }}>
+      }} activeProps={{ className: item.to === "/berater" ? "bg-primary/90 text-primary-foreground" : "bg-secondary text-primary" }}>
         <item.icon className="size-5 shrink-0" aria-hidden="true" /> {mobile || item.to !== "/berater" ? item.label : null}
       </Link>
     </Button>
