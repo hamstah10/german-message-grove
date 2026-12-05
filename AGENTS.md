@@ -62,3 +62,4 @@ use the editor.
 - **Card payments switch.** `CARD_PAYMENTS_ENABLED` in `sms-rules.ts` turns Stripe on or off: the checkout page hides the card button and `startCheckout` refuses a card checkout through `paymentMethodAllowed`; the Stripe webhook stays active. Why: the owner can pause cards in one place without losing payments already made.
 - **eSIM wizard state.** `esim-wizard.tsx` keeps its choices in the URL search of `/esim` (`ziel`, `art`, `tarif`). Why: same as the number picker.
 - **Home hero switcher.** The home hero's product lives in the URL search (`produkt`). Why: same as the number picker.
+- **Advisor.** Public-page advice uses existing public catalogues and `advisor-rules.ts`; it hands off to the existing picker or checkout, never purchases. Why: no duplicate prices or payment flow.

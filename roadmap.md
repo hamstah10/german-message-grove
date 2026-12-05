@@ -19,3 +19,7 @@
 - [x] Wechsler SMS Nummer / eSIM oben auf der Startseite
 - [x] eSIM-Bereich in der Verwaltung (Preise, Sichtbarkeit)
 - [x] Seiten animieren (Einblenden beim Laden und Scrollen, bewegter Hintergrund)
+
+## Schritt-für-Schritt-Berater
+- [x] Berater für SMS Nummer und eSIM mit passenden Angeboten ergänzen
+- [x] Beide Auswahlwege auf Desktop und Handy prüfen

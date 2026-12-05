@@ -14,6 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { ProductAdvisor } from "@/components/product-advisor";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -157,6 +158,7 @@ function RootComponent() {
           <Outlet />
         </main>
         {!inAdmin && <SiteFooter />}
+        {!inAdmin && <ProductAdvisor />}
       </div>
       <Toaster position="top-center" />
     </QueryClientProvider>
