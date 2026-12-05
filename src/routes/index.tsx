@@ -2,10 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  AtSign,
   Check,
+  Clock,
   Globe2,
   Inbox,
   Link2,
+  MailCheck,
   MessageSquareText,
   QrCode,
   ShieldCheck,
@@ -14,12 +17,13 @@ import {
 } from "lucide-react";
 
 import { ESIM_REGION_NAMES, featuredEsimPlan, volumeLabel } from "@/lib/esim-rules";
+import { OPERATOR } from "@/lib/legal";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
 import { formatMoney } from "@/lib/sms-rules";
 
-const title = "smsFUX – SMS Nummer und eSIM online";
+const title = "smsFUX – SMS Nummer, eSIM und Alias E-Mail";
 const description =
-  "SMS Nummern für den privaten SMS-Empfang und eSIM-Datenpakete für Deutschland und Europa – übersichtlich bei smsFUX.";
+  "SMS Nummern für den privaten SMS-Empfang, eSIM-Datenpakete für Deutschland und Europa und bald E-Mail-Adressen auf Zeit – übersichtlich bei smsFUX.";
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { produkt?: "esim" } =>
@@ -42,6 +46,12 @@ const smsBenefits = [
   "Nummer für eine feste Laufzeit",
   "Eingehende SMS im privaten Posteingang",
   "Ohne Kundenkonto, direkt per privatem Link",
+];
+
+const aliasBenefits = [
+  { icon: MailCheck, title: "Nur Empfang", text: "Die Adresse nimmt E-Mails an. Versenden kannst du damit nicht." },
+  { icon: Clock, title: "Feste Laufzeit", text: "Du nutzt sie für eine begrenzte Zeit. Danach erlischt sie." },
+  { icon: ShieldCheck, title: "Echte Adresse bleibt privat", text: "Bei Anmeldungen gibst du die Alias-Adresse an statt deiner eigenen." },
 ];
 
 const esimBenefits = [
@@ -328,6 +338,72 @@ function LandingPage() {
               eSIM-Tarife ansehen <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </article>
+        </div>
+      </section>
+
+      <section id="alias-email" className="scroll-mt-20 border-t border-border bg-accent/40">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-20 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:items-center">
+          <div className="reveal">
+            <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-background px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary">
+              <span className="size-1.5 rounded-full bg-highlight" aria-hidden="true" /> Neu · bald verfügbar
+            </p>
+            <h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">
+              Alias E-Mail: <span className="text-primary">eine Adresse auf Zeit.</span>
+            </h2>
+            <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink-soft">
+              Eine eigene E-Mail-Adresse für eine feste Laufzeit – für Anmeldungen und Bestätigungen,
+              ohne deine echte Adresse herauszugeben.
+            </p>
+            <ul className="mt-7 space-y-4">
+              {aliasBenefits.map(({ icon: Icon, title: heading, text }) => (
+                <li key={heading} className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background text-primary shadow-card">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold">{heading}</span>
+                    <span className="block text-sm leading-relaxed text-ink-soft">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {OPERATOR.email && (
+              <a
+                href={`mailto:${OPERATOR.email}?subject=${encodeURIComponent("Alias E-Mail")}`}
+                className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-background px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-accent"
+              >
+                Interesse anmelden <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          <div className="reveal lift mx-auto w-full max-w-md rounded-2xl bg-linear-to-br from-hero-from to-hero-to p-5 text-primary-foreground shadow-lift sm:p-6" aria-label="Beispielansicht Alias E-Mail">
+            <div className="flex items-center justify-between border-b border-primary-foreground/20 pb-4">
+              <span className="flex items-center gap-2 font-display text-lg font-bold">
+                <AtSign className="size-5" aria-hidden="true" /> Alias E-Mail
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-foreground/85">
+                <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" /> Beispiel
+              </span>
+            </div>
+            <div className="mt-5 rounded-xl bg-background p-4 text-foreground shadow-card">
+              <p className="text-xs text-muted-foreground">Deine Adresse auf Zeit</p>
+              <p className="mt-1 break-all font-mono text-sm font-semibold">anmeldung-7k2m@beispiel.de</p>
+              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-lg bg-secondary p-3">
+                  <dt className="text-xs text-muted-foreground">Laufzeit</dt>
+                  <dd className="mt-1 font-semibold">noch 6 Tage</dd>
+                </div>
+                <div className="rounded-lg bg-secondary p-3">
+                  <dt className="text-xs text-muted-foreground">Versand</dt>
+                  <dd className="mt-1 font-semibold">nicht möglich</dd>
+                </div>
+              </dl>
+              <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                <MailCheck className="size-4 shrink-0 text-primary" aria-hidden="true" /> Empfängt E-Mails bis zum Ablauf
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 

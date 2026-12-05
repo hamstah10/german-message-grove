@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AtSign,
   ExternalLink,
   Home,
   Loader2,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { AliasTab } from "@/components/admin/alias-tab";
 import { BuyTab } from "@/components/admin/buy-tab";
 import { DashboardHome } from "@/components/admin/dashboard-home";
 import { CustomersTab } from "@/components/admin/customers-tab";
@@ -64,6 +66,7 @@ const SECTIONS = [
   { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM", icon: Receipt },
   { key: "esim-kunden", label: "Partnerkonto", group: "eSIM", icon: Search },
   { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM", icon: Sparkles },
+  { key: "alias", label: "Adressen", group: "Alias E-Mail", icon: AtSign },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
@@ -302,7 +305,7 @@ function AdminPage() {
               {account}
             </SheetContent>
           </Sheet>
-          <p className="min-w-0 flex-1 truncate font-semibold">{current ? (current.group === "eSIM" ? `eSIM · ${current.label}` : current.label) : "Dashboard"}</p>
+          <p className="min-w-0 flex-1 truncate font-semibold">{current ? (current.group === "eSIM" ? `eSIM · ${current.label}` : current.group === "Alias E-Mail" ? "Alias E-Mail" : current.label) : "Dashboard"}</p>
           <div className="flex shrink-0 items-center gap-2">
             {data?.balance && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-1.5 text-sm font-semibold sm:gap-2 sm:px-3">
@@ -367,6 +370,7 @@ function AdminPage() {
           {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} numbers={data.numbers} numbersError={data.numbersError} />}
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
+          {data && section === "alias" && <AliasTab />}
           {data && section === "angebote" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Angebote</h1>

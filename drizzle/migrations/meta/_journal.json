@@ -127,6 +127,13 @@
       "when": 1796467053898,
       "tag": "0017_separate_paysafe_booking_and_redemption",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796478919609,
+      "tag": "0018_email_aliases",
+      "breakpoints": true
     }
   ]
 }

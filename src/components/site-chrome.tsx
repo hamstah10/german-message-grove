@@ -68,7 +68,7 @@ export function SiteFooter() {
             <BrandLogo className="h-7 w-auto text-primary-foreground" />
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
-            Virtuelle Nummern zum Empfangen von SMS und eSIMs für mobiles Internet. Kein SMS-Versand.
+            Virtuelle Nummern zum Empfangen von SMS, eSIMs für mobiles Internet und bald E-Mail-Adressen auf Zeit. Kein SMS-Versand.
           </p>
         </div>
 
@@ -77,6 +77,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link to="/angebote" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "sms_number", placement: "footer" })} className={FOOTER_LINK}>SMS Nummer</Link></li>
             <li><Link to="/esim" onClick={() => window.__lovableEvents?.track?.("project.product_clicked", { product: "esim", placement: "footer" })} className={FOOTER_LINK}>eSIM</Link></li>
+            <li><Link to="/" hash="alias-email" className={FOOTER_LINK}>Alias E-Mail</Link></li>
             <li><Link to="/berater" className={FOOTER_LINK}>Berater für SMS & eSIM</Link></li>
           </ul>
         </nav>

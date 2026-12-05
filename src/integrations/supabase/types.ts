@@ -217,6 +217,42 @@ export type Database = {
           },
         ]
       }
+      email_aliases: {
+        Row: {
+          address: string
+          created_at: string
+          customer_id: string | null
+          id: string
+          note: string | null
+          valid_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          note?: string | null
+          valid_until: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          note?: string | null
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_aliases_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       esim_customer_orders: {
         Row: {
           created_at: string
