@@ -8,6 +8,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  MonitorSmartphone,
   MessageSquareText,
   Phone,
   Receipt,
@@ -32,6 +33,7 @@ import { EsimAssistant } from "@/components/admin/esim-assistant";
 import { EsimSales } from "@/components/admin/esim-sales";
 import { EsimTab } from "@/components/admin/esim-tab";
 import { EmailTab } from "@/components/admin/email-tab";
+import { InstallfuxTab } from "@/components/admin/installfux-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
@@ -60,6 +62,7 @@ const SECTIONS = [
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
   { key: "kunden", label: "Kunden", group: "Kunden", icon: Users },
+  { key: "installfux", label: "installFUX", group: "Kunden", icon: MonitorSmartphone },
   { key: "esim", label: "Tarife & Preise", group: "eSIM", icon: Smartphone },
   { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM", icon: Receipt },
   { key: "esim-kunden", label: "Partnerkonto", group: "eSIM", icon: Search },
@@ -365,6 +368,7 @@ function AdminPage() {
           {data && section === "esim" && <EsimTab />}
           {data && section === "esim-bestellungen" && <EsimSales />}
           {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} numbers={data.numbers} numbersError={data.numbersError} />}
+          {data && section === "installfux" && <InstallfuxTab />}
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "angebote" && (

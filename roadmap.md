@@ -50,5 +50,6 @@
 - [x] Paysafe-Aufladungen nach dem Einlösen als Einnahme buchen; Dashboard zeigt die Summe
 
 ## installFUX-Anbindung
-- [ ] Kunden, Geräte, SIMs und Nummern aus installFUX im Admin anzeigen (wartet: Adresse antwortet mit 502, Antwortformat nicht einsehbar; danach Schlüssel mit Recht „lesen“)
-- [ ] Aufladung einer SIM aus dem Shop in installFUX buchen (wartet auf dasselbe; Schlüssel braucht Recht „schreiben“)
+- [x] Kunden, Geräte, SIMs und Nummern aus installFUX im Admin anzeigen
+- [x] Aufladung einer SIM im Admin in installFUX buchen (von Hand, mit Bestätigung)
+- [ ] Erste echte Aufladung buchen und in installFUX prüfen (macht der Betreiber, ändert echte Daten)
