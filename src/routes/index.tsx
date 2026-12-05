@@ -225,9 +225,12 @@ function LandingPage() {
                   ) : (
                     <Link
                       to="/esim"
+                      // Opens the wizard with this tariff already chosen; without a tariff, the plain list.
+                      search={featured ? { ziel: featured.region, art: featured.gb === null ? "flat" : "paket", tarif: featured.id } : {}}
+                      hash="tarife"
                       className="mt-5 flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-primary transition-colors hover:bg-secondary"
                     >
-                      Alle Tarife ansehen <ArrowRight className="size-4" aria-hidden="true" />
+                      {featured ? "Tarif ansehen" : "Alle Tarife ansehen"} <ArrowRight className="size-4" aria-hidden="true" />
                     </Link>
                   )}
                   <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
