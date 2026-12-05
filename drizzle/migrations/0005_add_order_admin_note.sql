@@ -1,0 +1,2 @@
+ALTER TABLE public.orders ADD COLUMN admin_note text CHECK (admin_note IS NULL OR char_length(admin_note) <= 2000);
+COMMENT ON COLUMN public.orders.admin_note IS 'Owner-only free text; never returned to the buyer''s private link.';

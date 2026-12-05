@@ -280,3 +280,6 @@ export function checkOrderDelete(order: {
   }
   return { allowed: true, warning: "Die Bestellung wird endgültig entfernt." };
 }
+
+/** Longest internal note the owner may keep on an order; the database enforces the same limit. */
+export const ORDER_NOTE_MAX = 2000;

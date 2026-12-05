@@ -60,6 +60,8 @@ export interface AdminOrder {
   id: string;
   createdAt: string;
   buyerEmail: string;
+  /** Owner-only free text; never sent to the buyer. */
+  note: string | null;
   countryName: string;
   numberType: string;
   duration: string;
@@ -111,7 +113,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     supabase
       .from("orders")
       .select(
-        "id, created_at, buyer_email, country_name, number_type, duration, price_cents, currency, environment, payment_provider, payment_status, fulfillment_status, phone_number, provider_number_id, number_expires_at, charged_usd, error_code, error_message, access_revoked_at",
+        "id, created_at, buyer_email, country_name, number_type, duration, price_cents, currency, environment, payment_provider, payment_status, fulfillment_status, phone_number, provider_number_id, number_expires_at, charged_usd, error_code, error_message, access_revoked_at, admin_note",
       )
       .order("created_at", { ascending: false })
       .limit(200),
@@ -133,6 +135,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     id: row.id,
     createdAt: row.created_at,
     buyerEmail: row.buyer_email,
+    note: row.admin_note,
     countryName: row.country_name,
     numberType: row.number_type,
     duration: row.duration,
@@ -465,14 +468,14 @@ export async function revokeLink(orderId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** Corrects the buyer's e-mail address on an order; nothing else about a placed order is editable. */
-export async function setOrderEmail(orderId: string, email: string): Promise<ActionResult> {
+/** Corrects the buyer's e-mail address and the owner's note; nothing else about a placed order is editable. */
+export async function setOrderDetails(orderId: string, email: string, note: string | null): Promise<ActionResult> {
   const { data, error } = await supabaseAdmin
     .from("orders")
-    .update({ buyer_email: email, updated_at: new Date().toISOString() })
+    .update({ buyer_email: email, admin_note: note, updated_at: new Date().toISOString() })
     .eq("id", orderId)
     .select("id");
-  if (error || !data?.length) return { ok: false, error: "Die E-Mail-Adresse konnte nicht gespeichert werden." };
+  if (error || !data?.length) return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
   return { ok: true };
 }
 

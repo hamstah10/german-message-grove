@@ -24,13 +24,14 @@ import {
   saveOffer,
   setOfferActive,
   setOfferPrice,
-  setOrderEmail,
+  setOrderDetails,
   setServiceVerifyLink,
 } from "./admin.server";
 import {
   DURATIONS,
   MIN_PRICE_CENTS,
   NUMBER_TYPES,
+  ORDER_NOTE_MAX,
   parseExternalLink,
   RENEW_PACKAGES,
 } from "./sms-rules";
@@ -163,14 +164,18 @@ export const revokeLinkFn = createServerFn({ method: "POST" })
     return revokeLink(data.orderId);
   });
 
-export const setOrderEmailFn = createServerFn({ method: "POST" })
+export const setOrderDetailsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
-    z.object({ orderId: z.string().uuid(), email: z.string().trim().toLowerCase().email().max(255) }).parse(data),
+    z.object({
+      orderId: z.string().uuid(),
+      email: z.string().trim().toLowerCase().email().max(255),
+      note: z.string().trim().max(ORDER_NOTE_MAX).transform((value) => value || null),
+    }).parse(data),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    return setOrderEmail(data.orderId, data.email);
+    return setOrderDetails(data.orderId, data.email, data.note);
   });
 
 export const deleteOrderFn = createServerFn({ method: "POST" })

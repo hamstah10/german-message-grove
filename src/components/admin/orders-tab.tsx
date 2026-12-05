@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -33,10 +34,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { deleteOrderFn, reissueLinkFn, retryOrderFn, revokeLinkFn, setOrderEmailFn } from "@/lib/admin.functions";
+import { deleteOrderFn, reissueLinkFn, retryOrderFn, revokeLinkFn, setOrderDetailsFn } from "@/lib/admin.functions";
 import type { AdminOrder } from "@/lib/admin.server";
 import { formatDateTime, formatProviderEur } from "@/lib/format";
-import { checkOrderDelete, durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
+import { checkOrderDelete, ORDER_NOTE_MAX, durationLabel, formatMoney, numberTypeLabel } from "@/lib/sms-rules";
 import { useAdminAction } from "./use-admin-action";
 
 export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number | null }) {
@@ -51,8 +52,8 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
 
   const retry = useAdminAction(useServerFn(retryOrderFn), { success: "Nummer bereitgestellt" });
   const revoke = useAdminAction(useServerFn(revokeLinkFn), { success: "Link gesperrt" });
-  const saveEmail = useAdminAction(useServerFn(setOrderEmailFn), {
-    success: "E-Mail-Adresse gespeichert",
+  const saveEmail = useAdminAction(useServerFn(setOrderDetailsFn), {
+    success: "Bestellung gespeichert",
     onDone: () => setEditOrder(null),
   });
   const remove = useAdminAction(useServerFn(deleteOrderFn), { success: "Bestellung gelöscht" });
@@ -99,8 +100,13 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
                   <TableCell data-label="Datum" className="whitespace-nowrap">
                     {formatDateTime(order.createdAt)}
                   </TableCell>
-                  <TableCell data-label="Käufer" className="max-w-48 @3xl:truncate">
-                    {order.buyerEmail}
+                  <TableCell data-label="Käufer" className="max-w-48">
+                    <p className="@3xl:truncate">{order.buyerEmail}</p>
+                    {order.note && (
+                      <p className="mt-1 text-xs whitespace-pre-wrap break-words text-muted-foreground">
+                        <span className="font-semibold">Notiz:</span> {order.note}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell data-label="Bestellung">
                     <p className="font-medium">{order.countryName}</p>
@@ -226,7 +232,7 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
             <DialogTitle>Bestellung bearbeiten</DialogTitle>
             <DialogDescription>
               {editOrder && `${editOrder.countryName} · ${numberTypeLabel(editOrder.numberType)} · ${durationLabel(editOrder.duration)} · ${formatMoney(editOrder.priceCents, editOrder.currency)}`}
-              . Du kannst die E-Mail-Adresse des Käufers berichtigen; Preis, Zahlung und Nummer bleiben, wie sie bestellt wurden.
+              . Du kannst die E-Mail-Adresse des Käufers berichtigen und eine interne Notiz hinterlegen; Preis, Zahlung und Nummer bleiben, wie sie bestellt wurden.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -241,7 +247,9 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
                 return;
               }
               setEmailProblem(null);
-              saveEmail.mutate({ data: { orderId: editOrder.id, email } });
+              const noteField = event.currentTarget.elements.namedItem("note");
+              const note = noteField instanceof HTMLTextAreaElement ? noteField.value : "";
+              saveEmail.mutate({ data: { orderId: editOrder.id, email, note } });
             }}
             noValidate
           >
@@ -249,6 +257,11 @@ export function OrdersTab({ orders, rate }: { orders: AdminOrder[]; rate: number
               <Label htmlFor="order-email">E-Mail-Adresse des Käufers</Label>
               <Input id="order-email" name="email" type="email" maxLength={255} required defaultValue={editOrder?.buyerEmail ?? ""} key={editOrder?.id ?? "none"} />
               {emailProblem && <p role="alert" className="text-sm text-destructive">{emailProblem}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="order-note">Interne Notiz</Label>
+              <Textarea id="order-note" name="note" rows={4} maxLength={ORDER_NOTE_MAX} defaultValue={editOrder?.note ?? ""} key={editOrder?.id ?? "none"} />
+              <p className="text-xs text-muted-foreground">Nur für dich sichtbar, der Käufer sieht sie nicht.</p>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditOrder(null)}>Abbrechen</Button>

@@ -105,6 +105,7 @@ export type Database = {
         Row: {
           access_revoked_at: string | null
           access_token_hash: string
+          admin_note: string | null
           buyer_email: string
           charged_usd: number | null
           country_code: string
@@ -137,6 +138,7 @@ export type Database = {
         Insert: {
           access_revoked_at?: string | null
           access_token_hash: string
+          admin_note?: string | null
           buyer_email: string
           charged_usd?: number | null
           country_code: string
@@ -168,6 +170,7 @@ export type Database = {
         Update: {
           access_revoked_at?: string | null
           access_token_hash?: string
+          admin_note?: string | null
           buyer_email?: string
           charged_usd?: number | null
           country_code?: string
