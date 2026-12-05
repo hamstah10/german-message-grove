@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { MessageSquareText, ScrollText, Smartphone } from "lucide-react";
 
 import { BrandMark, BrandName } from "@/components/brand-mark";
 
@@ -13,23 +14,26 @@ export function SiteHeader() {
         <nav className="flex shrink-0 items-center gap-1 text-sm font-medium">
           <Link
             to="/esim"
-            className="rounded-md px-3 py-2 text-ink-soft hover:bg-secondary hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
             activeProps={{ className: "bg-secondary text-foreground" }}
           >
-            Reise-eSIM
+            <Smartphone className="size-4 shrink-0" aria-hidden="true" />
+            eSIM
           </Link>
           <Link
             to="/"
             hash="angebote"
-            className="rounded-md px-3 py-2 text-ink-soft hover:bg-secondary hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
           >
+            <MessageSquareText className="size-4 shrink-0" aria-hidden="true" />
             Angebote
           </Link>
           <Link
             to="/regeln"
-            className="rounded-md px-3 py-2 text-ink-soft hover:bg-secondary hover:text-foreground"
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-2 text-ink-soft hover:bg-secondary hover:text-foreground sm:px-3"
             activeProps={{ className: "bg-secondary text-foreground" }}
           >
+            <ScrollText className="size-4 shrink-0" aria-hidden="true" />
             Regeln
           </Link>
         </nav>
@@ -45,7 +49,7 @@ export function SiteFooter() {
         <p>smsFUX – virtuelle Nummern zum Empfangen von SMS. Kein SMS-Versand.</p>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <Link to="/esim" className="underline-offset-4 hover:text-foreground hover:underline">
-            Reise-eSIM
+            eSIM
           </Link>
           <Link to="/regeln" className="underline-offset-4 hover:text-foreground hover:underline">
             Nutzungsregeln

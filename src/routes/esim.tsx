@@ -6,7 +6,7 @@ import { EsimWizard, type EsimSearch } from "@/components/esim-wizard";
 import { formatMoney } from "@/lib/sms-rules";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
 
-const title = "Reise-eSIM für Deutschland und Europa – smsFUX";
+const title = "eSIM für Deutschland und Europa – smsFUX";
 const description = "smsFUX eSIM: mobiles Internet für Deutschland und Europa. Datenpakete nach Volumen und Laufzeit vergleichen.";
 
 function readParam(search: Record<string, unknown>, key: string): string | undefined {
@@ -133,7 +133,7 @@ function EsimPage() {
       <section className="mx-auto max-w-6xl border-t border-border px-4 pt-8 sm:px-6">
         <h2 className="font-display text-lg font-semibold">eSIM ist nicht gleich SMS-Nummer</h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-soft">
-          Die Reise-eSIMs sind für mobiles Internet gedacht. Sie sind ein separates Angebot und ersetzen
+          Die eSIMs sind für mobiles Internet gedacht. Sie sind ein separates Angebot und ersetzen
           nicht die virtuellen SMS-Empfangsnummern im smsFUX-Shop.
         </p>
       </section>
