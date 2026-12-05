@@ -121,6 +121,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="de">
       <head>
         <HeadContent />
+        <meta name="impact-site-verification" {...{ value: "3c70798a-f22f-4be2-8125-7662612d566a" }} />
       </head>
       <body>
         {children}
