@@ -48,3 +48,7 @@
 - [x] Admin-Dashboard: offene Kundenwünsche (inkl. Aufladungen) und eSIM-Infos anzeigen
 - [x] Kundenprofil: Guthaben anzeigen und per Paysafe-Code aufladen (nur speichern, im Admin anzeigen)
 - [x] Paysafe-Aufladungen nach dem Einlösen als Einnahme buchen; Dashboard zeigt die Summe
+
+## installFUX-Anbindung
+- [ ] Kunden, Geräte, SIMs und Nummern aus installFUX im Admin anzeigen (wartet: Adresse antwortet mit 502, Antwortformat nicht einsehbar; danach Schlüssel mit Recht „lesen“)
+- [ ] Aufladung einer SIM aus dem Shop in installFUX buchen (wartet auf dasselbe; Schlüssel braucht Recht „schreiben“)
