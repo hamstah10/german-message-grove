@@ -120,6 +120,48 @@ export type Database = {
           },
         ]
       }
+      customer_topup_income: {
+        Row: {
+          amount_cents: number
+          code_end: string
+          created_at: string
+          customer_id: string | null
+          customer_name: string
+          handed_in_at: string
+          id: string
+          stated_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          code_end: string
+          created_at?: string
+          customer_id?: string | null
+          customer_name: string
+          handed_in_at: string
+          id?: string
+          stated_cents: number
+        }
+        Update: {
+          amount_cents?: number
+          code_end?: string
+          created_at?: string
+          customer_id?: string | null
+          customer_name?: string
+          handed_in_at?: string
+          id?: string
+          stated_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_topup_income_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "esim_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_topups: {
         Row: {
           amount_cents: number
@@ -583,6 +625,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      book_customer_topup: {
+        Args: { _amount_cents: number; _id: string }
+        Returns: string
+      }
       claim_first_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {

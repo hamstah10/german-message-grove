@@ -8,8 +8,8 @@ import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } 
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 import { customerOrderSchema, manualEsimSaleSchema, customerRequestSchema, esimLookupSchema, esimQuestionSchema, CUSTOMER_REQUEST_TARGETS, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
 import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, settleCustomerWish, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, setCustomerCredit, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
-import { customerCreditSchema, settleWishSchema, topupSchema } from "@/lib/customer-credit";
-import { addCustomerTopup, clearCustomerTopup, withdrawCustomerTopup } from "@/lib/esim-customers.server";
+import { bookTopupSchema, customerCreditSchema, settleWishSchema, topupSchema } from "@/lib/customer-credit";
+import { addCustomerTopup, bookCustomerTopup, clearCustomerTopup, deleteTopupIncome, loadTopupIncome, withdrawCustomerTopup } from "@/lib/esim-customers.server";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
@@ -188,6 +188,30 @@ export const clearCustomerTopupFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     return clearCustomerTopup(context.supabase, data.id);
+  });
+
+/** Books a redeemed paysafe code as income with the owner's amount. */
+export const bookCustomerTopupFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => bookTopupSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return bookCustomerTopup(context.supabase, data);
+  });
+
+export const deleteTopupIncomeFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(rowId)
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return deleteTopupIncome(context.supabase, data.id);
+  });
+
+export const getTopupIncome = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    return loadTopupIncome(context.supabase);
   });
 
 /** Public by token: the customer hands in a paysafe code. Only stored for the owner. */

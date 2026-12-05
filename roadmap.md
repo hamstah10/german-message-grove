@@ -47,3 +47,4 @@
 
 - [x] Admin-Dashboard: offene Kundenwünsche (inkl. Aufladungen) und eSIM-Infos anzeigen
 - [x] Kundenprofil: Guthaben anzeigen und per Paysafe-Code aufladen (nur speichern, im Admin anzeigen)
+- [x] Paysafe-Aufladungen nach dem Einlösen als Einnahme buchen; Dashboard zeigt die Summe

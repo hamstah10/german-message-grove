@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { ACCESS_TOKEN_PATTERN, canPlaceCustomerOrder, isCustomerOrderKind, isCustomerRequest, MAX_OPEN_CUSTOMER_ORDERS, type CustomerOrder, type CustomerOrderInput, type CustomerProfile, type CustomerRequest, type CustomerRequestTarget, type OwnNumberInput, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type ProfileEsim } from "@/lib/esim-account";
+import { ACCESS_TOKEN_PATTERN, canPlaceCustomerOrder, isCustomerOrderKind, isCustomerRequest, MAX_OPEN_CUSTOMER_ORDERS, type CustomerOrder, type CustomerOrderInput, type CustomerProfile, type CustomerRequest, type CustomerRequestTarget, type OwnNumberInput, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type ProfileEsim, type TopupIncome } from "@/lib/esim-account";
 import { loadEsimSettings } from "@/lib/esim-admin.server";
 import { esimProviderConfigured, listProviderPlans, readEsimDetails } from "@/lib/esim-provider.server";
 import { esimPlanLabel, parseProviderPlan, shopEsimPlan } from "@/lib/esim-rules";
@@ -11,7 +11,7 @@ import { countryLabel } from "@/lib/format";
 import { createPublicClient, fetchOffer } from "@/lib/shop.server";
 import { durationLabel, numberTypeLabel } from "@/lib/sms-rules";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens.server";
-import { canAddTopup, MAX_OPEN_TOPUPS, type CustomerCreditInput, type SettleWishInput, type TopupInput } from "@/lib/customer-credit";
+import { canAddTopup, MAX_OPEN_TOPUPS, type BookTopupInput, type CustomerCreditInput, type SettleWishInput, type TopupInput } from "@/lib/customer-credit";
 
 type Client = SupabaseClient<Database>;
 type Result = { ok: true } | { ok: false; error: string };
@@ -27,16 +27,48 @@ const toOrders = (rows: OrderRow[]): CustomerOrder[] => rows.flatMap((row) => (i
   ? [{ id: row.id, kind: row.kind, itemLabel: row.item_label, priceCents: row.price_cents, note: row.note, createdAt: row.created_at }]
   : []));
 
+type IncomeRow = { id: string; customer_id: string | null; customer_name: string; amount_cents: number; stated_cents: number; code_end: string; created_at: string };
+const toIncome = (row: IncomeRow): TopupIncome => ({ id: row.id, customerId: row.customer_id, customerName: row.customer_name, amountCents: row.amount_cents, statedCents: row.stated_cents, codeEnd: row.code_end, bookedAt: row.created_at });
+
+export const TOPUP_INCOME_LIMIT = 1000;
+/** Booked top-ups of all customers, deleted ones included, newest first. */
+export async function loadTopupIncome(supabase: Client): Promise<{ entries: TopupIncome[]; truncated: boolean }> {
+  const { data, error } = await supabase
+    .from("customer_topup_income")
+    .select("id, customer_id, customer_name, amount_cents, stated_cents, code_end, created_at")
+    .order("created_at", { ascending: false })
+    .limit(TOPUP_INCOME_LIMIT + 1);
+  if (error) throw new Error(`Could not load topup income: ${error.message}`);
+  const rows = data ?? [];
+  return { entries: rows.slice(0, TOPUP_INCOME_LIMIT).map(toIncome), truncated: rows.length > TOPUP_INCOME_LIMIT };
+}
+
+/** The owner redeemed the code: it becomes income with the amount he names, and the stored code is removed in the same transaction. */
+export async function bookCustomerTopup(supabase: Client, input: BookTopupInput): Promise<Result> {
+  const { data, error } = await supabase.rpc("book_customer_topup", { _id: input.id, _amount_cents: input.amountCents });
+  if (error) return failed("could not book topup", error);
+  if (data === "ok") return { ok: true };
+  if (data === "gone") return { ok: false, error: "Diese Aufladung ist nicht mehr offen." };
+  return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
+}
+
+/** Removes a booking made by mistake. The code is already gone; credit is not changed. */
+export async function deleteTopupIncome(supabase: Client, id: string): Promise<Result> {
+  const { error } = await supabase.from("customer_topup_income").delete().eq("id", id);
+  return error ? failed("could not delete topup income", error) : { ok: true };
+}
+
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at)")
+    .select("id, name, email, note, credit_cents, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })
     .order("created_at", { referencedTable: "esim_customer_orders", ascending: false })
     .order("created_at", { referencedTable: "customer_credit_entries", ascending: false })
-    .order("created_at", { referencedTable: "customer_topups", ascending: false });
+    .order("created_at", { referencedTable: "customer_topups", ascending: false })
+    .order("created_at", { referencedTable: "customer_topup_income", ascending: false });
   if (error) throw new Error(`Could not load own eSIM customers: ${error.message}`);
   return (data ?? []).map((row) => ({
     id: row.id,
@@ -47,6 +79,7 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
     creditEntries: row.customer_credit_entries.flatMap((entry) => (isCustomerRequest(entry.request) && (entry.target === "esim" || entry.target === "number")
       ? [{ id: entry.id, amountCents: entry.amount_cents, balanceAfterCents: entry.balance_after_cents, request: entry.request, target: entry.target, itemLabel: entry.item_label, createdAt: entry.created_at }]
       : [])),
+    topupIncome: row.customer_topup_income.map(toIncome),
     topups: row.customer_topups.map((topup) => ({ id: topup.id, code: topup.code, amountCents: topup.amount_cents, createdAt: topup.created_at })),
     createdAt: row.created_at,
     // Only whether a link exists leaves the server, never its hash.
@@ -155,7 +188,7 @@ export async function settleCustomerWish(supabase: Client, input: SettleWishInpu
   return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
 }
 
-/** The owner has dealt with a handed-in paysafe code; the stored code is removed. Credit is not changed here. */
+/** The owner discards a handed-in paysafe code (invalid or withdrawn); the stored code is removed and nothing is booked. */
 export async function clearCustomerTopup(supabase: Client, id: string): Promise<Result> {
   const { error } = await supabase.from("customer_topups").delete().eq("id", id);
   return error ? failed("could not clear topup", error) : { ok: true };

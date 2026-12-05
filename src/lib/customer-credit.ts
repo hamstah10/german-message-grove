@@ -55,3 +55,18 @@ export const topupSchema = z.object({
   amountCents: z.number().int().min(TOPUP_MIN_CENTS).max(TOPUP_MAX_CENTS),
 });
 export type TopupInput = z.infer<typeof topupSchema>;
+
+/** The owner confirms a redeemed code with the amount it was really worth; only then it counts as income. */
+export const bookTopupSchema = z.object({
+  id: z.string().uuid(),
+  amountCents: z.number().int().min(TOPUP_MIN_CENTS).max(TOPUP_MAX_CENTS),
+});
+export type BookTopupInput = z.infer<typeof bookTopupSchema>;
+
+/** Income from booked top-ups: everything, and what was booked since the start of the given month. */
+export function topupIncomeTotals(entries: { amountCents: number; bookedAt: string }[], now: Date): { totalCents: number; monthCents: number; monthCount: number } {
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const month = entries.filter((entry) => new Date(entry.bookedAt).getTime() >= monthStart);
+  const sum = (list: { amountCents: number }[]) => list.reduce((total, entry) => total + entry.amountCents, 0);
+  return { totalCents: sum(entries), monthCents: sum(month), monthCount: month.length };
+}

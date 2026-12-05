@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, MessageSquareText, Smartphone } from "lucide-react";
+import { ArrowRight, MessageSquareText, Smartphone, Wallet } from "lucide-react";
 
 import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, type OwnCustomer } from "@/lib/esim-account";
-import { getAdminEsim, getAdminEsimSales, getOwnEsimCustomers } from "@/lib/esim.functions";
+import { topupIncomeTotals } from "@/lib/customer-credit";
+import { getAdminEsim, getAdminEsimSales, getOwnEsimCustomers, getTopupIncome } from "@/lib/esim.functions";
 import { formatMoney } from "@/lib/sms-rules";
 
 const SOON_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_WISHES = 8;
+const MAX_INCOME = 5;
 
 interface WishItem { key: string; customerId: string; customer: string; text: string; at: string | null; view?: string }
 
@@ -39,6 +41,12 @@ export function DashboardOverview() {
   const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => loadCustomers(), refetchOnWindowFocus: false });
   const sales = useQuery({ queryKey: ["admin", "esim-sales"], queryFn: () => loadSales() });
   const esim = useQuery({ queryKey: ["admin", "esim"], queryFn: () => loadEsim() });
+
+  const loadIncome = useServerFn(getTopupIncome);
+  const income = useQuery({ queryKey: ["admin", "topup-income"], queryFn: () => loadIncome() });
+  const incomeEntries = income.data?.entries ?? [];
+  const incomeTotals = topupIncomeTotals(incomeEntries, new Date());
+  const openTopups = (customers.data ?? []).reduce((sum, customer) => sum + customer.topups.length, 0);
 
   const wishes = openWishes(customers.data ?? []);
   const now = Date.now();
@@ -110,6 +118,43 @@ export function DashboardOverview() {
         )}
         {esim.data?.demo && <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">Der Partnerzugang ist noch nicht verbunden: Tarife sind Beispieldaten, Verkäufe im Shop sind aus.</p>}
         {(sales.isError || esim.isError) && <p role="alert" className="border-t border-border px-5 py-3 text-sm text-destructive">Ein Teil der eSIM-Daten konnte nicht geladen werden.</p>}
+      </section>
+
+      <section className={`${cardClass} lg:col-span-2`} aria-labelledby="dashboard-topups">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <h2 id="dashboard-topups" className={labelClass}><span className={iconClass}><Wallet className="size-4" /></span>Paysafe-Aufladungen</h2>
+          <Link to="/admin" search={{ bereich: "kunden" }} className={moreClass}>Kunden <ArrowRight className="size-4" /></Link>
+        </div>
+        {income.isError && <p role="alert" className="px-5 py-4 text-sm text-destructive">Die Aufladungen konnten nicht geladen werden.</p>}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-4">
+          {[
+            { label: "Eingenommen diesen Monat", value: figure(income.isSuccess, formatMoney(incomeTotals.monthCents, "eur")) },
+            { label: "Buchungen diesen Monat", value: figure(income.isSuccess, incomeTotals.monthCount) },
+            { label: "Eingenommen insgesamt", value: figure(income.isSuccess, formatMoney(incomeTotals.totalCents, "eur")) },
+            { label: "Noch nicht gebucht", value: figure(customers.isSuccess, openTopups) },
+          ].map((item) => (
+            <div key={item.label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{item.label}</dt>
+              <dd className="mt-1 break-words text-lg font-semibold tabular-nums">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {incomeEntries.length > 0 && (
+          <ul className="divide-y divide-border border-t border-border" aria-label="Neueste gebuchte Aufladungen">
+            {incomeEntries.slice(0, MAX_INCOME).map((entry) => (
+              <li key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{entry.customerName}</span>
+                  <span className="block truncate text-xs text-muted-foreground">Code endet auf {entry.codeEnd} · gebucht {formatEsimDate(entry.bookedAt)}</span>
+                </span>
+                <span className="font-semibold tabular-nums text-signal-strong">+{formatMoney(entry.amountCents, "eur")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
+          Gezählt wird nur, was du nach dem Einlösen gebucht hast – eingereichte, noch offene Codes nicht. Die Aufladungen stehen getrennt von den Shop-Einnahmen, weil mit Guthaben bezahlte Käufe sonst doppelt zählen würden.{income.data?.truncated ? " Berücksichtigt sind die 1.000 neuesten Buchungen." : ""}
+        </p>
       </section>
     </div>
   );

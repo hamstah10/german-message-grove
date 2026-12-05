@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddTopup, creditAfterDeduction, customerCreditSchema, MAX_OPEN_TOPUPS, parseCustomerCredit, parsePaysafeCode, parseTopupAmount } from "@/lib/customer-credit";
+import { canAddTopup, creditAfterDeduction, customerCreditSchema, MAX_OPEN_TOPUPS, parseCustomerCredit, parsePaysafeCode, parseTopupAmount, bookTopupSchema, topupIncomeTotals } from "@/lib/customer-credit";
 
 describe("manually recorded customer credit in EUR", () => {
   it("stores the entered euros exactly in cents", () => {
@@ -50,5 +50,24 @@ describe("top-up by paysafe code", () => {
   it("stops a customer from handing in more codes than the owner can check", () => {
     expect(canAddTopup(MAX_OPEN_TOPUPS - 1)).toBe(true);
     expect(canAddTopup(MAX_OPEN_TOPUPS)).toBe(false);
+  });
+});
+
+describe("top-ups booked as income", () => {
+  const id = "3f2b1c9e-8a47-4d1e-9b6a-5c2d7e8f9a01";
+  it("books only an amount between 1 and 1.000 euros", () => {
+    expect(bookTopupSchema.safeParse({ id, amountCents: 2500 }).success).toBe(true);
+    expect(bookTopupSchema.safeParse({ id, amountCents: 0 }).success).toBe(false);
+    expect(bookTopupSchema.safeParse({ id, amountCents: 100_001 }).success).toBe(false);
+  });
+  it("sums what was really taken in, in total and for the running month", () => {
+    const now = new Date(2026, 11, 5, 10);
+    const entries = [
+      { amountCents: 2500, bookedAt: new Date(2026, 11, 1, 0, 0).toISOString() },
+      { amountCents: 1000, bookedAt: new Date(2026, 11, 4, 18).toISOString() },
+      { amountCents: 5000, bookedAt: new Date(2026, 10, 30, 23, 59).toISOString() },
+    ];
+    expect(topupIncomeTotals(entries, now)).toEqual({ totalCents: 8500, monthCents: 3500, monthCount: 2 });
+    expect(topupIncomeTotals([], now)).toEqual({ totalCents: 0, monthCents: 0, monthCount: 0 });
   });
 });
