@@ -8,6 +8,8 @@
 - [x] Viertes Produkt auf der Startseite mit Whitelabel-Abo und eigener Domain
 - [x] Eigene Secrets-Unterseite und Verlinkung im Menü und in der Fußzeile
 - [x] Startseite und Secrets-Seite auf Handy und Desktop prüfen
+- [x] Whitelabel-Formular mit geschützter Ablage und Adminliste einbauen und durch einen Testversand prüfen
+- [ ] E-Mail-Benachrichtigung an den Betreiber aktivieren (wartet auf die Einrichtung der Absenderdomain)
 
 ## Kundendetails
 - [x] Guthaben beim Erledigen von Verlängerung/Kündigung abziehen, Abbuchungen anzeigen

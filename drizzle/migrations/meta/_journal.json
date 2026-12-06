@@ -148,6 +148,13 @@
       "when": 1796491201952,
       "tag": "0020_alias_prices_and_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796516492699,
+      "tag": "0021_create_whitelabel_inquiries",
+      "breakpoints": true
     }
   ]
 }

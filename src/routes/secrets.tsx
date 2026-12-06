@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Check, Globe2, Link2, LockKeyhole, Palette, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OPERATOR } from "@/lib/legal";
+import { WhitelabelInquiryForm } from "@/components/whitelabel-inquiry-form";
 
 const title = "smsFUX Secrets – One-Time-Secret mit eigener Domain";
 const description = "Vertrauliche Informationen einmalig per Link teilen. smsFUX Secrets gibt es auch als Whitelabel-Lösung im Abo mit eigener Domain.";
@@ -20,7 +20,6 @@ export const Route = createFileRoute("/secrets")({
 });
 
 function SecretsPage() {
-  const inquiry = OPERATOR.email ? `mailto:${OPERATOR.email}?subject=${encodeURIComponent("smsFUX Secrets – Whitelabel-Abo anfragen")}&body=${encodeURIComponent("Hallo smsFUX,\n\nich interessiere mich für Secrets im Abo mit eigener Domain.\n\nGewünschte Domain: \n")}` : null;
   return (
     <>
       <section className="hero-stage overflow-hidden bg-linear-to-br from-hero-from to-hero-to text-primary-foreground">
@@ -31,7 +30,7 @@ function SecretsPage() {
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-primary-foreground/85">Passwörter, Zugangsdaten und vertrauliche Nachrichten per Einmal-Link teilen. Nach dem Lesen ist der Inhalt nicht mehr abrufbar.</p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Button asChild variant="secondary" size="lg" className="h-auto whitespace-normal bg-background py-3 text-primary hover:bg-background/90"><a href={secretsUrl} target="_blank" rel="noopener noreferrer">Secrets öffnen <ArrowRight aria-hidden="true" /></a></Button>
-            {inquiry && <Button asChild variant="outline" size="lg" className="h-auto whitespace-normal border-primary-foreground/40 bg-transparent py-3 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"><a href={inquiry}>Whitelabel-Abo anfragen <Globe2 aria-hidden="true" /></a></Button>}
+            <Button asChild variant="outline" size="lg" className="h-auto whitespace-normal border-primary-foreground/40 bg-transparent py-3 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"><a href="#anfrage">Whitelabel-Abo anfragen <Globe2 aria-hidden="true" /></a></Button>
           </div>
         </div>
       </section>
@@ -68,13 +67,19 @@ function SecretsPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
-        <div className="reveal max-w-2xl"><p className="text-xs font-bold uppercase tracking-wide text-primary">Whitelabel im Abonnement</p><h2 className="mt-3 text-3xl font-extrabold">Deine Marke. Deine Domain.</h2><p className="mt-4 text-lg leading-relaxed text-ink-soft">Biete One-Time-Secret unter deinem eigenen Auftritt an. Die Whitelabel-Lösung ist im Abo mit eigener Domain erhältlich.</p></div>
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
-          <div className="reveal flex items-start gap-4"><Globe2 className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" /><div><h3 className="font-bold">Eigene Domain</h3><p className="mt-2 text-sm leading-relaxed text-ink-soft">Dein eigener Zugang zum Teilen vertraulicher Informationen.</p></div></div>
-          <div className="reveal flex items-start gap-4"><Palette className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" /><div><h3 className="font-bold">Whitelabel-Lösung</h3><p className="mt-2 text-sm leading-relaxed text-ink-soft">Ein Secrets-Angebot für deinen eigenen Markenauftritt.</p></div></div>
+      <section id="anfrage" className="scroll-mt-24 border-y border-border bg-secondary/50">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:items-start">
+          <div className="reveal lg:sticky lg:top-24">
+            <p className="text-xs font-bold uppercase tracking-wide text-primary">Whitelabel im Abonnement</p>
+            <h2 className="mt-3 text-3xl font-extrabold">Deine Marke. Deine Domain.</h2>
+            <p className="mt-4 text-lg leading-relaxed text-ink-soft">Biete One-Time-Secret unter deinem eigenen Auftritt an. Sende deine Anfrage direkt über das Formular – ganz ohne zusätzliches E-Mail-Programm.</p>
+            <div className="mt-8 space-y-6">
+              <div className="flex items-start gap-4"><Globe2 className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" /><div><h3 className="font-bold">Eigene Domain</h3><p className="mt-2 text-sm leading-relaxed text-ink-soft">Dein eigener Zugang zum Teilen vertraulicher Informationen.</p></div></div>
+              <div className="flex items-start gap-4"><Palette className="mt-1 size-6 shrink-0 text-primary" aria-hidden="true" /><div><h3 className="font-bold">Whitelabel-Lösung</h3><p className="mt-2 text-sm leading-relaxed text-ink-soft">Ein Secrets-Angebot für deinen eigenen Markenauftritt.</p></div></div>
+            </div>
+          </div>
+          <div className="reveal min-w-0"><WhitelabelInquiryForm /></div>
         </div>
-        {inquiry && <Button asChild size="lg" className="mt-8 h-auto whitespace-normal py-3"><a href={inquiry}>Abo mit eigener Domain anfragen <ArrowRight aria-hidden="true" /></a></Button>}
       </section>
     </>
   );

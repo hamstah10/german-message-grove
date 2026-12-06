@@ -775,6 +775,40 @@ export type Database = {
         }
         Relationships: []
       }
+      whitelabel_inquiries: {
+        Row: {
+          company: string | null
+          created_at: string
+          domain: string
+          email: string
+          id: string
+          message: string | null
+          name: string
+          request_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          company?: string | null
+          created_at?: string
+          domain: string
+          email: string
+          id?: string
+          message?: string | null
+          name: string
+          request_hash: string
+        }
+        Update: {
+          company?: string | null
+          created_at?: string
+          domain?: string
+          email?: string
+          id?: string
+          message?: string | null
+          name?: string
+          request_hash?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

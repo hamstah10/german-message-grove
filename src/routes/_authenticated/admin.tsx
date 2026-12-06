@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Home,
   Loader2,
+  LockKeyhole,
   LogOut,
   Mail,
   Menu,
@@ -39,6 +40,7 @@ import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
 import { VerifyLinkTab } from "@/components/admin/verify-link-tab";
+import { WhitelabelTab } from "@/components/admin/whitelabel-tab";
 import { BrandLogo } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,6 +69,7 @@ const SECTIONS = [
   { key: "esim-kunden", label: "Partnerkonto", group: "eSIM", icon: Search },
   { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM", icon: Sparkles },
   { key: "email-aliases", label: "E-Mail-Aliases", group: "Alias E-Mail", icon: AtSign },
+  { key: "whitelabel", label: "Whitelabel-Anfragen", group: "Secrets", icon: LockKeyhole },
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
@@ -373,6 +376,7 @@ function AdminPage() {
           {data && section === "esim-kunden" && <EsimAccounts />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "email-aliases" && <AliasTab aliasId={search.alias ?? null} />}
+          {data && section === "whitelabel" && <WhitelabelTab />}
           {data && section === "angebote" && (
             <div className="space-y-5">
               <h1 className="text-2xl font-bold sm:text-3xl">Angebote</h1>
