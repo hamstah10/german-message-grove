@@ -28,6 +28,7 @@ import { formatMoney } from "@/lib/sms-rules";
 import { Label } from "@/components/ui/label";
 import { EsimDetails } from "@/components/admin/esim-accounts";
 import { useAdminAction } from "@/components/admin/use-admin-action";
+import { ProviderBadge, SandboxWarning } from "@/components/admin/provider-badge";
 import { customerOrderKindLabel, customerRequestLabel, formatEsimDate, ownCustomerSchema, ownEsimSchema, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type OwnNumberInput } from "@/lib/esim-account";
 import { addOwnEsimFn, addOwnNumberFn, lookupAdminEsim, removeOwnNumberFn, clearOwnCustomerOrderFn, createOwnCustomerLinkFn, createOwnEsimCustomerFn, deleteOwnEsimCustomerFn, getOwnEsimCustomers, removeOwnEsimFn, revokeOwnCustomerLinkFn } from "@/lib/esim.functions";
 
@@ -201,7 +202,8 @@ function CustomerCard({ customer, numbers, numbersError, view, onRemove }: { cus
     {customer.esims.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Noch keine eSIM eingetragen.</p>}
     <ul className="mt-2 space-y-2">
       {customer.esims.map((esim) => <li key={esim.id} className="rounded-lg border border-border bg-card p-3">
-        <p className="break-all font-mono text-sm">{esim.iccid}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="break-all font-mono text-sm">{esim.iccid}</p><ProviderBadge provider={esim.provider ?? "legacy"} variant={esim.variant ?? null} /></div>
+        {esim.provider === "firsty" && esim.variant === "sandbox" && <SandboxWarning className="mt-2 text-xs" />}
         <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">Tarif</dt><dd className="break-words">{esim.planLabel ?? "–"}</dd></div>
           <div className="min-w-0"><dt className="text-xs text-muted-foreground">Gültig bis</dt><dd>{day(esim.validUntil)}</dd></div>

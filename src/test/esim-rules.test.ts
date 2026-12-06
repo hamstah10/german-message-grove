@@ -101,3 +101,44 @@ describe("eSIM booking rules", () => {
     expect(resolveEsimLinkState({ ...base, iccid: null })).toBe("provisioning");
   });
 });
+
+describe("second eSIM provider rules", () => {
+  it("tells the provider from the tariff ID", async () => {
+    const { providerForPlanId, isEsimPlanId } = await import("@/lib/esim-rules");
+    expect(providerForPlanId("SG050GB030DGLN")).toBe("firsty");
+    expect(providerForPlanId("mock-de-30d-5")).toBe("legacy");
+    expect(providerForPlanId("12345")).toBe("legacy");
+    expect(isEsimPlanId("SG050GB030DGLN")).toBe(true);
+    expect(isEsimPlanId("mock-de-30d-5")).toBe(true);
+  });
+  it("sends every order as sandbox unless real eSIMs are allowed and travel_ota was picked", async () => {
+    const { checkFirstyOrder, FIRSTY_LIVE_BLOCKED } = await import("@/lib/esim-rules");
+    expect(checkFirstyOrder("SG050GB030DGLN", undefined, false)).toEqual({ ok: true, variant: "sandbox" });
+    expect(checkFirstyOrder("SG050GB030DGLN", undefined, true)).toEqual({ ok: true, variant: "sandbox" });
+    expect(checkFirstyOrder("SG050GB030DGLN", "travel_ota", false)).toEqual({ ok: false, error: FIRSTY_LIVE_BLOCKED });
+    expect(FIRSTY_LIVE_BLOCKED).toBe("Firsty travel_ota ist in dieser Umgebung gesperrt");
+    expect(checkFirstyOrder("DE010GB030DGLN", "travel_ota", true)).toEqual({ ok: true, variant: "travel_ota" });
+  });
+  it("accepts only the sandbox plan for a sandbox eSIM", async () => {
+    const { checkFirstyOrder, FIRSTY_SANDBOX_WARNING } = await import("@/lib/esim-rules");
+    expect(checkFirstyOrder("DE010GB030DGLN", "sandbox", true)).toEqual({ ok: false, error: FIRSTY_SANDBOX_WARNING });
+    expect(checkFirstyOrder("DE010GB030DGLN", undefined, false)).toEqual({ ok: false, error: FIRSTY_SANDBOX_WARNING });
+    expect(FIRSTY_SANDBOX_WARNING).toContain("https://partner-area.test.firsty.app/telco-billing/top-up");
+  });
+  it("never sells a sandbox eSIM while real eSIMs are locked", async () => {
+    const { esimBookable } = await import("@/lib/esim-rules");
+    const { vi } = await import("vitest");
+    vi.stubEnv("FIRSTY_ALLOW_LIVE", "");
+    expect(esimBookable({ demo: false, paymentAvailable: true, provider: "firsty", variant: "sandbox" })).toBe(false);
+    vi.stubEnv("FIRSTY_ALLOW_LIVE", "true");
+    expect(esimBookable({ demo: false, paymentAvailable: true, provider: "firsty", variant: "sandbox" })).toBe(true);
+    vi.unstubAllEnvs();
+  });
+  it("reads a plan of the second provider from its ID and offers it only with a euro price in a shop region", async () => {
+    const { parseFirstyPlan, parseProviderPlan } = await import("@/lib/esim-rules");
+    expect(parseFirstyPlan({ planReference: "SG050GB030DGLN" })).toMatchObject({ id: "SG050GB030DGLN", country: "sg", gb: 50, days: 30, region: null });
+    expect(parseProviderPlan({ planReference: "SG050GB030DGLN", price: { amount: 5, currency: "EUR" } }, "firsty")).toBeNull();
+    expect(parseProviderPlan({ planReference: "DE010GB030DGLN", price: { amount: 5, currency: "USD" } }, "firsty")).toBeNull();
+    expect(parseProviderPlan({ planReference: "DE010GB030DGLN", price: { amount: 5, currency: "EUR" } }, "firsty")).toEqual({ id: "DE010GB030DGLN", region: "de", days: 30, gb: 10, costCents: 500 });
+  });
+});

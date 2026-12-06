@@ -32,6 +32,7 @@ use the editor.
 ## Project rules
 
 - **eSIM reseller.** eSIMs are sold under the smsFUX name only; the provider is never named on public pages. All provider calls live in `src/lib/esim-provider.server.ts` (connector gateway); without a connected token `listProviderPlans` returns example plans in the provider's format and the page marks them as a preview. Why: one switch from mock to live, and no supplier branding in the shop.
+- **Zweiter eSIM-Provider.** Firsty (connector gateway `udc_firsty`) läuft parallel zum Legacy-Partner. Provider-Namen erscheinen nur in der Verwaltung, nie im Shop. Firsty-Orders gehen immer als `sandbox`, außer `FIRSTY_ALLOW_LIVE === "true"` und der Owner wählt explizit `travel_ota`. Sandbox-Pflichtplan: `SG050GB030DGLN`. Jede Firsty-Call-Antwort an den Admin zeigt die `FIRSTY_SANDBOX_WARNING` mit Top-up-URL.
 
 - **Temp Number access.** All provider calls live in `src/lib/temp-number.server.ts` and go through the connector gateway (`udc_temp_number`). Why: the credential must never reach browser code.
 - **Who may buy a number.** Only the signature-verified payment webhook (`src/routes/api/public/payments/webhook.ts`) or an admin action may call the fulfillment code; the buyer's return page never does. Why: nothing is bought for an unpaid order.

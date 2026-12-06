@@ -17,6 +17,9 @@ export function useAdminAction<TInput, TResult extends Result>(
         return;
       }
       toast.success(options.success);
+      // Some actions succeed with a note the owner must see (for example a sandbox eSIM that cannot be installed).
+      const warning = (result as { warning?: unknown }).warning;
+      if (typeof warning === "string") toast.warning(warning, { duration: 20_000 });
       options.onDone?.(result as Extract<TResult, { ok: true }>);
     },
     onError: () => toast.error("Die Aktion ist fehlgeschlagen. Bitte versuche es erneut."),

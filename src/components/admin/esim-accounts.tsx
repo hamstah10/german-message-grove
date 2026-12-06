@@ -6,19 +6,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { esimLookupSchema, esimStatus, formatEsimDate, formatEsimMb, type EsimInfo, type EsimLookup } from "@/lib/esim-account";
-import { getAdminEsimOrders, lookupAdminEsim } from "@/lib/esim.functions";
+import { getAdminEsimOrders, lookupAdminEsim, lookupAdminFirstyEsim } from "@/lib/esim.functions";
+import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
+
+import { ProviderBadge, ProviderFilter, SandboxWarning } from "./provider-badge";
+
+type FirstyLookup = { kind: "firsty"; profileReference: string; esimReference: string; variant: EsimVariant | null };
 import { formatMoney } from "@/lib/sms-rules";
 
-export function EsimAccounts() {
+export function EsimAccounts({ provider }: { provider: ProviderId | undefined }) {
   const load = useServerFn(getAdminEsimOrders);
   const lookup = useServerFn(lookupAdminEsim);
+  const lookupFirsty = useServerFn(lookupAdminFirstyEsim);
   const orders = useQuery({ queryKey: ["admin", "esim-orders"], queryFn: () => load(), refetchOnWindowFocus: false });
-  const details = useMutation({ mutationFn: (input: EsimLookup) => lookup({ data: input }) });
+  const details = useMutation({
+    mutationFn: (input: EsimLookup | FirstyLookup) => input.kind === "firsty"
+      ? lookupFirsty({ data: { profileReference: input.profileReference, esimReference: input.esimReference, variant: input.variant } })
+      : lookup({ data: input }),
+  });
   const [kind, setKind] = useState<EsimLookup["kind"]>("customer");
   const [validation, setValidation] = useState<string | null>(null);
   const data = orders.data;
   const result = details.data;
-  const open = (input: EsimLookup) => { setValidation(null); details.mutate(input); };
+  const open = (input: EsimLookup | FirstyLookup) => { setValidation(null); details.mutate(input); };
+  const shownOrders = data?.ok ? data.orders.filter((order) => !provider || order.provider === provider) : [];
 
   return <section className="min-w-0 space-y-5" aria-labelledby="esim-accounts-heading">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -50,17 +61,24 @@ export function EsimAccounts() {
     {data?.ok && <>
       <h2 className="text-xl font-semibold">Bestellungen im Partnerkonto</h2>
       {data.truncated && <p className="text-sm text-muted-foreground">Die neuesten 200 Einträge werden angezeigt. Weitere Kunden und eSIMs kannst du oben direkt abfragen.</p>}
-      {data.orders.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine eSIM-Bestellungen im Partnerkonto.</p> : <div className="stack-table-wrap rounded-lg border border-border bg-card p-4">
-        <Table className="stack-table"><TableHeader><TableRow><TableHead>Kunde</TableHead><TableHead>ICCID</TableHead><TableHead>Tarif-ID</TableHead><TableHead>Einkauf</TableHead><TableHead>Erstellt</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
-          <TableBody>{data.orders.map((order) => <TableRow key={order.id}>
+      <ProviderFilter id="esim-accounts-provider" value={provider} />
+      {data.firstyDemo && provider !== "legacy" && <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Firsty ist noch nicht verbunden; von dort werden keine Bestellungen angezeigt.</p>}
+      {data.failedProviders.length > 0 && <p role="alert" className="rounded-lg border border-destructive/30 bg-card p-4 text-sm text-destructive">Nicht abrufbar: {data.failedProviders.map((entry) => (entry === "legacy" ? "Legacy" : "Firsty")).join(", ")}. Die Liste ist deshalb unvollständig.</p>}
+      {shownOrders.some((order) => order.variant === "sandbox") && <SandboxWarning />}
+      {shownOrders.length === 0 ? <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{provider ? "Keine eSIM-Bestellungen für diesen Provider." : "Noch keine eSIM-Bestellungen im Partnerkonto."}</p> : <div className="stack-table-wrap rounded-lg border border-border bg-card p-4">
+        <Table className="stack-table"><TableHeader><TableRow><TableHead>Provider</TableHead><TableHead>Kunde</TableHead><TableHead>ICCID</TableHead><TableHead>Tarif-ID</TableHead><TableHead>Einkauf</TableHead><TableHead>Erstellt</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
+          <TableBody>{shownOrders.map((order) => <TableRow key={`${order.provider}-${order.id}`}>
+            <TableCell data-label="Provider"><ProviderBadge provider={order.provider} variant={order.variant} /></TableCell>
             <TableCell data-label="Kunde">{order.user_id ?? "Ohne Kunden-ID"}</TableCell>
             <TableCell data-label="ICCID" className="break-all font-mono text-xs">{order.iccid}</TableCell>
             <TableCell data-label="Tarif-ID" className="break-all">{order.plan_id ?? "–"}</TableCell>
-            <TableCell data-label="Einkauf">{formatMoney(Math.round(order.cost_eur * 100), "eur")}</TableCell>
+            <TableCell data-label="Einkauf">{order.provider === "firsty" ? "–" : formatMoney(Math.round(order.cost_eur * 100), "eur")}</TableCell>
             <TableCell data-label="Erstellt">{formatEsimDate(order.created_at)}</TableCell>
             <TableCell data-label="Details" className="stack-actions"><div className="flex flex-wrap gap-2">
-              {order.user_id && <Button size="sm" variant="outline" disabled={details.isPending} onClick={() => open({ kind: "customer", value: order.user_id ?? "" })}>Kunde ansehen</Button>}
-              <Button size="sm" variant="outline" disabled={details.isPending} onClick={() => open({ kind: "esim", value: order.iccid })}>eSIM ansehen</Button>
+              {order.provider === "legacy" && order.user_id && <Button size="sm" variant="outline" disabled={details.isPending} onClick={() => open({ kind: "customer", value: order.user_id ?? "" })}>Kunde ansehen</Button>}
+              {order.provider === "legacy"
+                ? <Button size="sm" variant="outline" disabled={details.isPending} onClick={() => open({ kind: "esim", value: order.iccid })}>eSIM ansehen</Button>
+                : order.user_id && <Button size="sm" variant="outline" disabled={details.isPending} onClick={() => open({ kind: "firsty", profileReference: order.user_id ?? "", esimReference: order.id, variant: order.variant })}>eSIM ansehen</Button>}
             </div></TableCell>
           </TableRow>)}</TableBody></Table>
       </div>}
@@ -78,7 +96,7 @@ export function EsimAccounts() {
         </dl>
         {result.customer.esims.length === 0 && <p className="text-sm text-muted-foreground">Diesem Kunden sind noch keine eSIMs zugeordnet.</p>}
         <div className="grid gap-4 xl:grid-cols-2">{result.customer.esims.map((esim) => <EsimDetails key={esim.iccid} esim={esim} refresh={() => open({ kind: "esim", value: esim.iccid })} />)}</div>
-      </> : <EsimDetails esim={result.esim} refresh={() => open({ kind: "esim", value: result.esim.iccid })} />}
+      </> : <EsimDetails esim={result.esim} {...(result.warning ? { warning: true } : {})} refresh={() => { if (details.variables) open(details.variables); }} />}
     </div>}
   </section>;
 }
@@ -87,8 +105,9 @@ function Field({ label, value }: { label: string; value: string }) {
   return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>;
 }
 
-export function EsimDetails({ esim, refresh }: { esim: EsimInfo; refresh: () => void }) {
+export function EsimDetails({ esim, refresh, warning = false }: { esim: EsimInfo; refresh: () => void; warning?: boolean }) {
   return <article className="min-w-0 rounded-xl border border-border bg-card p-4">
+    {warning && <SandboxWarning className="mb-4" />}
     <div className="mb-4 flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">eSIM</h3><p className="mt-1 break-all font-mono text-sm">{esim.iccid}</p></div><Button variant="ghost" size="icon" onClick={refresh} aria-label={`eSIM ${esim.iccid} aktualisieren`} title="Details aktualisieren"><RefreshCw /></Button></div>
     <dl className="grid gap-4 text-sm sm:grid-cols-2">
       <Field label="Kunden-ID" value={esim.user_id ?? "Nicht gemeldet"} />

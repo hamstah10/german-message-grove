@@ -2,17 +2,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
-import { listProviderPlans } from "@/lib/esim-provider.server";
-import { esimSalePriceCents, parseProviderPlan, type EsimPlanCost, type EsimPlanSetting } from "@/lib/esim-rules";
+import { esimProviderConfigured, listProviderPlans } from "@/lib/esim-provider.server";
+import type { ProviderId } from "@/lib/esim-providers/types";
+import { esimBookable, esimSalePriceCents, firstyLiveAllowed, parseFirstyPlan, parseProviderPlan, providerForPlanId, shopEsimPlan, type EsimPlan, type EsimPlanCost, type EsimPlanSetting, type FirstyPlan } from "@/lib/esim-rules";
 
 type Client = SupabaseClient<Database>;
 export type EsimActionResult = { ok: true } | { ok: false; error: string };
 
 /** Private owner settings; caller is an authorized admin or the server-side catalogue filter. */
 export async function loadEsimSettings(supabase: Client): Promise<Map<string, EsimPlanSetting>> {
-  const { data, error } = await supabase.from("esim_plan_settings").select("plan_id, hidden, price_cents");
+  const { data, error } = await supabase.from("esim_plan_settings").select("plan_id, hidden, price_cents, provider");
   if (error) throw new Error(`Could not load eSIM settings: ${error.message}`);
-  return new Map((data ?? []).map((row) => [row.plan_id, { hidden: row.hidden, priceCents: row.price_cents }]));
+  return new Map((data ?? []).map((row) => [row.plan_id, { hidden: row.hidden, priceCents: row.price_cents, provider: row.provider === "firsty" ? "firsty" : "legacy" }]));
 }
 
 /** Internal configuration for filtering/pricing only. Never return this map to a visitor. */
@@ -21,8 +22,38 @@ export async function loadShopEsimSettings(): Promise<Map<string, EsimPlanSettin
   return loadEsimSettings(supabaseAdmin);
 }
 
+export interface ShopEsimEntry { plan: EsimPlanCost; shown: EsimPlan; provider: ProviderId }
+
+/**
+ * What the shop sells: the legacy partner's plans as before, plus plans of the second provider only when it is
+ * connected, real eSIMs are allowed and the owner switched the plan on. A failure there never hides the legacy plans.
+ */
+export async function loadShopCatalogue(): Promise<{ entries: ShopEsimEntry[]; demo: boolean }> {
+  const [{ plans, demo }, settings] = await Promise.all([listProviderPlans("legacy"), loadShopEsimSettings()]);
+  const entries: ShopEsimEntry[] = plans.flatMap((raw) => {
+    const plan = parseProviderPlan(raw, "legacy");
+    const shown = plan && shopEsimPlan(plan, settings.get(plan.id));
+    return plan && shown ? [{ plan, shown, provider: "legacy" as const }] : [];
+  });
+  if (esimProviderConfigured("firsty") && esimBookable({ demo: false, paymentAvailable: true, provider: "firsty", variant: "sandbox" })) {
+    try {
+      for (const raw of (await listProviderPlans("firsty")).plans) {
+        const plan = parseProviderPlan(raw, "firsty");
+        const setting = plan && settings.get(plan.id);
+        // Opt-in: a plan of the second provider is sold only after the owner saved a setting for it.
+        const shown = plan && setting && shopEsimPlan(plan, setting);
+        if (plan && shown && !entries.some((entry) => entry.plan.id === plan.id)) entries.push({ plan, shown, provider: "firsty" });
+      }
+    } catch (error) {
+      console.error("[esim] second provider's price list unavailable", error);
+    }
+  }
+  return { entries, demo };
+}
+
 /** One plan as the owner sees it, including the private purchase cost. */
 export interface AdminEsimPlan extends EsimPlanCost {
+  provider: ProviderId;
   standardPriceCents: number;
   ownPriceCents: number | null;
   hidden: boolean;
@@ -33,35 +64,64 @@ export interface AdminEsim {
   /** True while the list is example data because no provider access is connected yet. */
   demo: boolean;
   unavailable: boolean;
+  /** The second provider's catalogue for the owner; `liveAllowed` says whether real (travel_ota) eSIMs may be ordered. */
+  firsty: { plans: FirstyPlan[]; demo: boolean; unavailable: boolean; liveAllowed: boolean };
+}
+
+async function loadFirstyCatalogue(): Promise<AdminEsim["firsty"] & { shopPlans: EsimPlanCost[] }> {
+  const liveAllowed = firstyLiveAllowed();
+  try {
+    const { plans, demo } = await listProviderPlans("firsty");
+    return {
+      plans: plans.flatMap((plan) => parseFirstyPlan(plan) ?? []),
+      shopPlans: demo ? [] : plans.flatMap((plan) => parseProviderPlan(plan, "firsty") ?? []),
+      demo, unavailable: false, liveAllowed,
+    };
+  } catch (error) {
+    console.error("[esim] second provider's catalogue unavailable", error);
+    return { plans: [], shopPlans: [], demo: false, unavailable: true, liveAllowed };
+  }
 }
 
 export async function loadAdminEsim(supabase: Client): Promise<AdminEsim> {
   const settings = await loadEsimSettings(supabase);
-  try {
-    const { plans, demo } = await listProviderPlans();
+  const { shopPlans, ...firsty } = await loadFirstyCatalogue();
+  const row = (parsed: EsimPlanCost, provider: ProviderId): AdminEsimPlan => {
+    const setting = settings.get(parsed.id);
     return {
-      plans: plans.flatMap((plan) => {
-        const parsed = parseProviderPlan(plan);
-        if (!parsed) return [];
-        const setting = settings.get(parsed.id);
-        return [{
-          ...parsed,
-          standardPriceCents: esimSalePriceCents(parsed.costCents),
-          ownPriceCents: setting?.priceCents ?? null,
-          hidden: setting?.hidden ?? false,
-        }];
-      }),
+      ...parsed,
+      provider,
+      standardPriceCents: esimSalePriceCents(parsed.costCents),
+      ownPriceCents: setting?.priceCents ?? null,
+      // A plan of the second provider stays out of the shop until the owner switches it on.
+      hidden: setting?.hidden ?? provider === "firsty",
+    };
+  };
+  try {
+    const { plans, demo } = await listProviderPlans("legacy");
+    return {
+      plans: [...plans.flatMap((plan) => { const parsed = parseProviderPlan(plan, "legacy"); return parsed ? [row(parsed, "legacy")] : []; }), ...shopPlans.map((plan) => row(plan, "firsty"))],
       demo,
       unavailable: false,
+      firsty,
     };
   } catch (error) {
     console.error("[esim] admin price list unavailable", error);
-    return { plans: [], demo: false, unavailable: true };
+    return { plans: [], demo: false, unavailable: true, firsty };
   }
 }
 
 async function store(supabase: Client, row: Database["public"]["Tables"]["esim_plan_settings"]["Insert"]): Promise<EsimActionResult> {
-  const { error } = await supabase.from("esim_plan_settings").upsert({ ...row, updated_at: new Date().toISOString() });
+  // The provider follows from the plan ID and is written with the row; it never changes afterwards.
+  const provider = providerForPlanId(row.plan_id);
+  let values = { ...row, provider, updated_at: new Date().toISOString() };
+  if (provider === "firsty" && row.hidden === undefined) {
+    // A first price for a plan of the second provider must not switch it on in the shop by itself.
+    const existing = await supabase.from("esim_plan_settings").select("plan_id").eq("plan_id", row.plan_id).maybeSingle();
+    if (existing.error) return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };
+    if (!existing.data) values = { ...values, hidden: true };
+  }
+  const { error } = await supabase.from("esim_plan_settings").upsert(values);
   if (error) {
     console.error("[esim] could not store plan setting", error);
     return { ok: false, error: "Die Änderung konnte nicht gespeichert werden." };

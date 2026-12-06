@@ -4,15 +4,16 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
-import { loadAdminEsim, loadShopEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
-import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
+import { loadAdminEsim, loadShopCatalogue, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
+import { EsimProviderError, getEsimInfo, listEsimOrders, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
+import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
 import { customerOrderSchema, manualEsimSaleSchema, customerRequestSchema, esimLookupSchema, esimQuestionSchema, CUSTOMER_REQUEST_TARGETS, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
 import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, settleCustomerWish, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, setCustomerCredit, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
 import { bookTopupSchema, customerCreditSchema, settleWishSchema, topupSchema } from "@/lib/customer-credit";
 import { addCustomerTopup, bookCustomerTopup, clearCustomerTopup, deleteTopupIncome, loadTopupIncome, markCustomerTopupRedeemed, withdrawCustomerTopup } from "@/lib/esim-customers.server";
 import { answerEsimQuestion } from "@/lib/esim-assistant.server";
-import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
-import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
+import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, orderOwnerFirstyEsim, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
+import { ESIM_PLAN_ID_PATTERN, FIRSTY_PLAN_ID_PATTERN, FIRSTY_SANDBOX_WARNING, esimBookable, type EsimPlan } from "@/lib/esim-rules";
 import { isRampexConfigured } from "@/lib/rampex.server";
 import { MIN_PRICE_CENTS } from "@/lib/sms-rules";
 
@@ -29,13 +30,10 @@ export interface EsimCatalogue {
 export const getEsimCatalogue = createServerFn({ method: "GET" }).handler(async (): Promise<EsimCatalogue> => {
   try {
     // Without the owner's settings nothing is shown: a hidden plan or a standard price must not slip out.
-    const [{ plans, demo }, settings] = await Promise.all([listProviderPlans(), loadShopEsimSettings()]);
+    // Sale plans only: neither the purchase cost nor the provider of a plan leaves the server.
+    const { entries, demo } = await loadShopCatalogue();
     return {
-      plans: plans.flatMap((plan) => {
-        const parsed = parseProviderPlan(plan);
-        const shown = parsed && shopEsimPlan(parsed, settings.get(parsed.id));
-        return shown ? [shown] : [];
-      }),
+      plans: entries.map((entry) => entry.shown),
       demo,
       unavailable: false,
       bookable: esimBookable({ demo, paymentAvailable: isRampexConfigured() }),
@@ -260,11 +258,54 @@ export const getAdminEsimOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
+    // Both providers' accounts in one list; a failure at one of them is named and never hides the other.
+    const read = async (provider: ProviderId) => {
+      try {
+        const result = await listEsimOrders(provider);
+        return { ...result, failed: false, orders: result.orders.map((order) => ({ ...order, provider, variant: order.variant ?? null })) };
+      } catch {
+        return { orders: [], demo: false, truncated: false, failed: true };
+      }
+    };
+    const [legacy, firsty] = await Promise.all([read("legacy"), read("firsty")]);
+    if (legacy.failed && firsty.failed) return { ok: false as const, error: "Die eSIM-Bestellübersicht konnte nicht abgerufen werden. Bitte erneut versuchen." };
+    return {
+      ok: true as const,
+      orders: [...legacy.orders, ...firsty.orders],
+      demo: legacy.demo,
+      firstyDemo: firsty.demo,
+      truncated: legacy.truncated || firsty.truncated,
+      failedProviders: [...(legacy.failed ? ["legacy" as const] : []), ...(firsty.failed ? ["firsty" as const] : [])],
+    };
+  });
+
+/** One eSIM at the second provider, addressed by its two references. Read only. */
+export const lookupAdminFirstyEsim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => {
+    const reference = z.string().trim().regex(/^[\w.:-]{1,100}$/);
+    return z.object({ profileReference: reference, esimReference: reference, variant: z.enum(["sandbox", "travel_ota"]).nullable().default(null) }).parse(data);
+  })
+  .handler(async ({ data, context }): Promise<EsimLookupResult> => {
+    await assertAdmin(context.supabase, context.userId);
     try {
-      return { ok: true as const, ...await listEsimOrders() };
+      const esim = await getEsimInfo({ provider: "firsty", profileReference: data.profileReference, esimReference: data.esimReference });
+      return { ok: true, kind: "esim", esim, demo: false, ...(data.variant === "sandbox" ? { warning: FIRSTY_SANDBOX_WARNING } : {}) };
     } catch {
-      return { ok: false as const, error: "Die eSIM-Bestellübersicht konnte nicht abgerufen werden. Bitte erneut versuchen." };
+      return { ok: false, error: "Die Angaben konnten bei Firsty nicht abgerufen werden. Bitte erneut versuchen." };
     }
+  });
+
+const esimVariant = z.enum(["sandbox", "travel_ota"]);
+
+/** The owner orders an eSIM at the second provider. Sandbox unless real eSIMs are allowed and he picked travel_ota. */
+export const orderFirstyEsimFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ planId: z.string().regex(FIRSTY_PLAN_ID_PATTERN).max(100), variant: esimVariant, confirmOrder: z.literal(true) }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const variant: EsimVariant = data.variant;
+    return orderOwnerFirstyEsim({ planId: data.planId, variant });
   });
 
 export const lookupAdminEsim = createServerFn({ method: "POST" })
@@ -337,8 +378,8 @@ export const deleteManualEsimSaleFn = createServerFn({ method: "POST" })
 
 export const retryEsimOrderFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ orderId: z.string().uuid(), confirmRealPurchase: z.literal(true) }).parse(data))
+  .inputValidator((data) => z.object({ orderId: z.string().uuid(), confirmRealPurchase: z.literal(true), variant: esimVariant.optional() }).parse(data))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    return retryEsimOrder(data.orderId);
+    return retryEsimOrder(data.orderId, data.variant);
   });

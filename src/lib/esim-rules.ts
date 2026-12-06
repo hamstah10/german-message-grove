@@ -1,5 +1,35 @@
 // Pure rules for the eSIM catalogue: which provider plans the shop shows and what they cost. Client-safe.
+import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
 import { suggestSalePriceCents } from "@/lib/sms-rules";
+
+/** Where the owner tops up the second provider's balance; shown only in the owner's area. */
+export const FIRSTY_TOPUP_URL = "https://partner-area.test.firsty.app/telco-billing/top-up";
+/** Shown to the owner on every sandbox row and after every sandbox order. Never shown in the shop. */
+export const FIRSTY_SANDBOX_WARNING = "Sandbox-eSIM von Firsty — kann nicht aufs Handy installiert werden, daher liefert kein Tarif darauf echte Daten. Für echte eSIMs Guthaben aufladen: https://partner-area.test.firsty.app/telco-billing/top-up";
+/** The only plan a sandbox eSIM accepts. */
+export const FIRSTY_SANDBOX_PLAN_ID = "SG050GB030DGLN";
+export const FIRSTY_LIVE_BLOCKED = "Firsty travel_ota ist in dieser Umgebung gesperrt";
+export const FIRSTY_PLAN_ID_PATTERN = /^[A-Z]{2}\d{3,}[A-Z]{2,}\d*[A-Z]*$/;
+
+/** The provider a tariff belongs to, read from the shape of its ID (for example `SG050GB030DGLN`). */
+export function providerForPlanId(planId: string): ProviderId {
+  return FIRSTY_PLAN_ID_PATTERN.test(planId) ? "firsty" : "legacy";
+}
+
+/** True only when the server environment explicitly allows real (travel_ota) eSIMs. Always false in the browser. */
+export function firstyLiveAllowed(): boolean {
+  return typeof process !== "undefined" && process.env["FIRSTY_ALLOW_LIVE"] === "true";
+}
+
+/**
+ * Decides the variant of an order at the second provider. Everything goes out as `sandbox` unless real eSIMs are
+ * allowed and the owner explicitly picked `travel_ota`; a sandbox eSIM only takes the sandbox plan.
+ */
+export function checkFirstyOrder(planId: string, requested: EsimVariant | undefined, liveAllowed: boolean): { ok: true; variant: EsimVariant } | { ok: false; error: string } {
+  if (requested === "travel_ota") return liveAllowed ? { ok: true, variant: "travel_ota" } : { ok: false, error: FIRSTY_LIVE_BLOCKED };
+  if (planId !== FIRSTY_SANDBOX_PLAN_ID) return { ok: false, error: FIRSTY_SANDBOX_WARNING };
+  return { ok: true, variant: "sandbox" };
+}
 
 /** Surcharge on the purchase cost; the result is rounded up to a whole euro like the number offers. */
 export const ESIM_MARKUP_PERCENT = 100;
@@ -47,14 +77,68 @@ function planRegion(plan: ProviderPlan): EsimRegion | null {
   return null;
 }
 
-/** The one shape a tariff ID may have: the price list, the URL (`tarif`) and the checkout all use it. */
+/** The one shape a tariff ID may have: the price list, the URL (`tarif`) and the checkout all use it.
+ *  It covers both providers' IDs (the second provider's upper-case codes such as `SG050GB030DGLN` included). */
 export const ESIM_PLAN_ID_PATTERN = /^[\w.:-]{1,100}$/;
 export function isEsimPlanId(value: unknown): value is string {
   return typeof value === "string" && ESIM_PLAN_ID_PATTERN.test(value);
 }
 
-/** Reads one provider plan; returns null for plans outside the shop's regions or with unusable values. */
-export function parseProviderPlan(plan: ProviderPlan): EsimPlanCost | null {
+/** A plan of the second provider as the owner sees it; not limited to the shop's regions. */
+export interface FirstyPlan {
+  id: string;
+  name: string;
+  /** ISO country code from the plan ID, lower case. */
+  country: string;
+  days: number | null;
+  gb: number | null;
+  /** Purchase cost in cents and its currency, when the price list names them. */
+  costCents: number | null;
+  currency: string | null;
+  /** The shop region this plan would be sold under, or null when it is outside the shop's regions. */
+  region: EsimRegion | null;
+}
+
+function nested(plan: ProviderPlan, key: string): Record<string, unknown> {
+  const value = plan[key];
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** Reads one plan of the second provider. Country, volume and days fall back to what the plan ID encodes. */
+export function parseFirstyPlan(plan: ProviderPlan): FirstyPlan | null {
+  const id = [plan["planReference"], plan["reference"], plan["id"], plan["planId"], plan["code"]].map(text).find((value) => FIRSTY_PLAN_ID_PATTERN.test(value));
+  if (!id) return null;
+  const coded = /^([A-Z]{2})(\d{3})GB(\d{3})D/.exec(id);
+  const positive = (...values: unknown[]): number | null => {
+    for (const value of values) { const number = Number(text(value)); if (text(value) !== "" && Number.isFinite(number) && number > 0) return number; }
+    return null;
+  };
+  const price = nested(plan, "price");
+  const amount = positive(price["amount"], price["value"], plan["price"], plan["priceAmount"], plan["cost"]);
+  const currency = text(price["currency"]) || text(plan["currency"]) || text(plan["priceCurrency"]);
+  const megabytes = positive(plan["dataMb"], plan["dataAllowanceMb"], plan["dataMB"]);
+  const country = (coded?.[1] ?? id.slice(0, 2)).toLowerCase();
+  return {
+    id,
+    name: text(plan["name"]) || text(plan["title"]) || text(plan["displayName"]) || id,
+    country,
+    days: positive(plan["validityDays"], plan["durationDays"], plan["days"], nested(plan, "validity")["days"]) ?? (coded ? Number(coded[3]) : null),
+    gb: positive(plan["dataGb"], plan["dataAllowanceGb"], plan["dataGB"]) ?? (megabytes ? megabytes / 1024 : null) ?? (coded ? Number(coded[2]) : null),
+    costCents: amount === null ? null : Math.round(amount * 100),
+    currency: currency ? currency.toUpperCase() : null,
+    region: country === "de" ? "de" : country === "eu" ? "eu" : null,
+  };
+}
+
+/** Reads one provider plan; returns null for plans outside the shop's regions or with unusable values.
+ *  Without `provider` the legacy partner's format is read, exactly as before. */
+export function parseProviderPlan(plan: ProviderPlan, provider: ProviderId = "legacy"): EsimPlanCost | null {
+  if (provider === "firsty") {
+    // Sold only with a stated euro price, whole days and a shop region; anything unclear is not offered.
+    const parsed = parseFirstyPlan(plan);
+    if (!parsed || !isEsimPlanId(parsed.id) || !parsed.region || parsed.currency !== "EUR" || !parsed.costCents || !parsed.gb || !parsed.days || !Number.isInteger(parsed.days)) return null;
+    return { id: parsed.id, region: parsed.region, days: parsed.days, gb: parsed.gb, costCents: parsed.costCents };
+  }
   const id = text(plan["id"]);
   if (!isEsimPlanId(id)) return null;
   // Prices are sold as euros and volumes shown as GB: a plan that names another unit is not offered.
@@ -89,6 +173,8 @@ export interface EsimPlanSetting {
   hidden: boolean;
   /** The owner's own sale price; null keeps the standard price. */
   priceCents: number | null;
+  /** The provider recorded when the setting was first saved. */
+  provider?: ProviderId;
 }
 
 /** What the shop shows for a plan: nothing when the owner hid it, and the owner's own price before the standard one. */
@@ -112,8 +198,10 @@ export function filterEsimPlans(plans: EsimPlan[], filters: EsimFilters): EsimPl
       || a.days - b.days || (a.gb ?? Infinity) - (b.gb ?? Infinity));
 }
 
-/** A real eSIM can be sold only with live tariffs and a working payment method; example tariffs are never sold. */
-export function esimBookable(state: { demo: boolean; paymentAvailable: boolean }): boolean {
+/** A real eSIM can be sold only with live tariffs and a working payment method; example tariffs are never sold.
+ *  A sandbox eSIM of the second provider cannot be installed, so it is never sold while real eSIMs are locked. */
+export function esimBookable(state: { demo: boolean; paymentAvailable: boolean; provider?: ProviderId; variant?: EsimVariant }): boolean {
+  if (state.provider === "firsty" && state.variant === "sandbox" && !firstyLiveAllowed()) return false;
   return !state.demo && state.paymentAvailable;
 }
 

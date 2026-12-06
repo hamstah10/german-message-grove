@@ -4,15 +4,21 @@ import { Check, Loader2, RotateCcw } from "lucide-react";
 import { useState } from "react";
 
 import { Flag } from "@/components/flag";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { AdminEsimPlan } from "@/lib/esim-admin.server";
-import { getAdminEsim, setEsimPlanHiddenFn, setEsimPlanPriceFn } from "@/lib/esim.functions";
-import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, volumeLabel, type EsimRegion } from "@/lib/esim-rules";
+import type { AdminEsim, AdminEsimPlan } from "@/lib/esim-admin.server";
+import { getAdminEsim, orderFirstyEsimFn, setEsimPlanHiddenFn, setEsimPlanPriceFn } from "@/lib/esim.functions";
+import type { EsimVariant } from "@/lib/esim-providers/types";
+import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, FIRSTY_SANDBOX_PLAN_ID, volumeLabel, type EsimRegion, type FirstyPlan } from "@/lib/esim-rules";
 import { formatMoney, offerMargin, parsePriceToCents } from "@/lib/sms-rules";
 
+import { ProviderBadge, SandboxWarning, VariantSelect } from "./provider-badge";
 import { useAdminAction } from "./use-admin-action";
 
 /** The owner's eSIM area: connection state, every tariff with cost, sale price, margin and shop visibility. */
@@ -106,6 +112,7 @@ export function EsimTab() {
                     <TableRow>
                       <TableHead>Datenvolumen</TableHead>
                       <TableHead>Laufzeit</TableHead>
+                      <TableHead>Provider</TableHead>
                       <TableHead>Einkauf</TableHead>
                       <TableHead>Verkauf in €</TableHead>
                       <TableHead>Marge</TableHead>
@@ -128,6 +135,7 @@ export function EsimTab() {
             )}
           </section>
 
+          <FirstySection firsty={data.firsty} />
         </>
       )}
     </div>
@@ -173,6 +181,7 @@ function PlanRow({
     <TableRow className={plan.hidden ? "opacity-60" : undefined}>
       <TableCell data-label="Datenvolumen" className="font-medium">{volumeLabel(plan.gb)}</TableCell>
       <TableCell data-label="Laufzeit">{plan.days === 1 ? "1 Tag" : `${plan.days} Tage`}</TableCell>
+      <TableCell data-label="Provider"><ProviderBadge provider={plan.provider} /></TableCell>
       <TableCell data-label="Einkauf">{formatMoney(plan.costCents, "eur")}</TableCell>
       <TableCell data-label="Verkauf in €">
         <form
@@ -227,5 +236,81 @@ function PlanRow({
         <Switch checked={!plan.hidden} aria-label={`${name} im Shop anzeigen`} onCheckedChange={(on) => onHidden(!on)} />
       </TableCell>
     </TableRow>
+  );
+}
+
+/** The second provider's catalogue for the owner, with the order dialog. Nothing here is shown in the shop. */
+function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
+  const [order, setOrder] = useState<FirstyPlan | null>(null);
+  const [variant, setVariant] = useState<EsimVariant>("sandbox");
+  const place = useAdminAction(useServerFn(orderFirstyEsimFn), { success: "Firsty-eSIM bestellt", onDone: () => setOrder(null) });
+  const sandboxOnly = firsty.demo || !firsty.liveAllowed;
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-labelledby="firsty-heading">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="firsty-heading" className="text-xl font-semibold">Zweiter Provider</h2>
+        <ProviderBadge provider="firsty" variant={firsty.liveAllowed ? null : "sandbox"} />
+      </div>
+      {sandboxOnly && <SandboxWarning className="mt-3" />}
+      {firsty.demo && <p className="mt-3 text-sm text-muted-foreground">Firsty ist noch nicht verbunden: Du siehst nur den Sandbox-Tarif als Beispiel, eine Bestellung ist noch nicht möglich.</p>}
+      {firsty.unavailable && <p role="alert" className="mt-3 text-sm text-destructive">Die Tarifliste von Firsty konnte nicht geladen werden.</p>}
+      {!firsty.unavailable && firsty.plans.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Firsty meldet keine Tarife.</p>}
+      {firsty.plans.length > 0 && (
+        <div className="stack-table-wrap mt-3 overflow-x-auto">
+          <Table className="stack-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tarif</TableHead><TableHead>Tarif-ID</TableHead><TableHead>Datenvolumen</TableHead><TableHead>Laufzeit</TableHead>
+                <TableHead>Einkauf</TableHead><TableHead>Provider</TableHead><TableHead className="text-right">Aktionen</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {firsty.plans.map((plan) => (
+                <TableRow key={plan.id}>
+                  <TableCell data-label="Tarif" className="font-medium">{plan.name}</TableCell>
+                  <TableCell data-label="Tarif-ID" className="break-all font-mono text-xs">{plan.id}</TableCell>
+                  <TableCell data-label="Datenvolumen">{plan.gb === null ? "–" : volumeLabel(plan.gb)}</TableCell>
+                  <TableCell data-label="Laufzeit">{plan.days === null ? "–" : `${plan.days} Tage`}</TableCell>
+                  <TableCell data-label="Einkauf">{plan.costCents === null ? "–" : `${(plan.costCents / 100).toFixed(2).replace(".", ",")} ${plan.currency ?? ""}`}</TableCell>
+                  <TableCell data-label="Provider"><ProviderBadge provider="firsty" variant={plan.id === FIRSTY_SANDBOX_PLAN_ID ? "sandbox" : null} /></TableCell>
+                  <TableCell className="stack-actions">
+                    <div className="flex justify-end">
+                      <Button size="sm" variant="outline" disabled={firsty.demo || place.isPending} onClick={() => { setVariant("sandbox"); setOrder(plan); }}>eSIM bestellen</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      <AlertDialog open={order !== null} onOpenChange={(open) => !open && setOrder(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>eSIM bei Firsty bestellen?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Für {order ? `„${order.name}“ (${order.id})` : "diesen Tarif"} wird eine eSIM angelegt und das Paket gebucht. Das ist kein Shop-Verkauf; die eSIM erscheint danach im Partnerkonto.
+              {variant === "travel_ota" ? " travel_ota ist eine echte eSIM und belastet dein Firsty-Guthaben." : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <VariantSelect id="firsty-order-variant" value={variant} onChange={setVariant} liveAllowed={firsty.liveAllowed} />
+            {variant === "sandbox" && <SandboxWarning />}
+            {variant === "sandbox" && order && order.id !== FIRSTY_SANDBOX_PLAN_ID && <p role="alert" className="text-sm text-destructive">Eine Sandbox-eSIM nimmt nur den Tarif {FIRSTY_SANDBOX_PLAN_ID} an.</p>}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={place.isPending || (variant === "sandbox" && order?.id !== FIRSTY_SANDBOX_PLAN_ID)}
+              onClick={(event) => { event.preventDefault(); if (order) place.mutate({ data: { planId: order.id, variant, confirmOrder: true } }); }}
+            >
+              eSIM bestellen
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   );
 }

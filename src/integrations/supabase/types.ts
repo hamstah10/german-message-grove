@@ -396,6 +396,8 @@ export type Database = {
           id: string
           note: string | null
           plan_label: string | null
+          provider: string
+          provider_ref: Json | null
           valid_until: string | null
         }
         ComputedFields: never
@@ -408,6 +410,8 @@ export type Database = {
           id?: string
           note?: string | null
           plan_label?: string | null
+          provider?: string
+          provider_ref?: Json | null
           valid_until?: string | null
         }
         Update: {
@@ -419,6 +423,8 @@ export type Database = {
           id?: string
           note?: string | null
           plan_label?: string | null
+          provider?: string
+          provider_ref?: Json | null
           valid_until?: string | null
         }
         Relationships: [
@@ -490,6 +496,8 @@ export type Database = {
           payment_status: string
           plan_id: string
           price_cents: number
+          provider: string
+          provider_ref: Json | null
           rampex_link_id: string | null
           region: string
           terms_accepted_at: string
@@ -514,6 +522,8 @@ export type Database = {
           payment_status?: string
           plan_id: string
           price_cents: number
+          provider?: string
+          provider_ref?: Json | null
           rampex_link_id?: string | null
           region: string
           terms_accepted_at: string
@@ -537,6 +547,8 @@ export type Database = {
           payment_status?: string
           plan_id?: string
           price_cents?: number
+          provider?: string
+          provider_ref?: Json | null
           rampex_link_id?: string | null
           region?: string
           terms_accepted_at?: string
@@ -549,6 +561,7 @@ export type Database = {
           hidden: boolean
           plan_id: string
           price_cents: number | null
+          provider: string
           updated_at: string
         }
         ComputedFields: never
@@ -556,13 +569,37 @@ export type Database = {
           hidden?: boolean
           plan_id: string
           price_cents?: number | null
+          provider?: string
           updated_at?: string
         }
         Update: {
           hidden?: boolean
           plan_id?: string
           price_cents?: number | null
+          provider?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      firsty_payment_refs: {
+        Row: {
+          created_at: string
+          esim_reference: string
+          payment_id: string
+          profile_reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          esim_reference: string
+          payment_id: string
+          profile_reference: string
+        }
+        Update: {
+          created_at?: string
+          esim_reference?: string
+          payment_id?: string
+          profile_reference?: string
         }
         Relationships: []
       }

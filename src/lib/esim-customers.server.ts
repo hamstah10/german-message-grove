@@ -66,10 +66,15 @@ export async function deleteTopupIncome(supabase: Client, id: string): Promise<R
   return error ? failed("could not delete topup income", error) : { ok: true };
 }
 
+function simVariant(ref: unknown): "sandbox" | "travel_ota" | null {
+  const variant = ref && typeof ref === "object" && !Array.isArray(ref) ? (ref as Record<string, unknown>)["esimVariant"] : null;
+  return variant === "sandbox" || variant === "travel_ota" ? variant : null;
+}
+
 export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]> {
   const { data, error } = await supabase
     .from("esim_customers")
-    .select("id, name, email, note, credit_cents, installfux_id, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, code, redeemed_at, created_at)")
+    .select("id, name, email, note, credit_cents, installfux_id, created_at, access_token_hash, access_created_at, esim_customer_sims(id, iccid, plan_label, valid_until, note, created_at, customer_request, customer_requested_at, provider, provider_ref), customer_numbers(id, phone_number, plan_label, valid_until, note, created_at, customer_request, customer_requested_at), esim_customer_orders(id, kind, item_label, price_cents, note, created_at), customer_credit_entries(id, amount_cents, balance_after_cents, request, target, item_label, created_at), customer_topups(id, code, amount_cents, created_at), customer_topup_income(id, customer_id, customer_name, amount_cents, stated_cents, code_end, code, redeemed_at, created_at)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "esim_customer_sims", ascending: false })
     .order("created_at", { referencedTable: "customer_numbers", ascending: false })
@@ -98,6 +103,9 @@ export async function loadOwnCustomers(supabase: Client): Promise<OwnCustomer[]>
       id: sim.id, iccid: sim.iccid, planLabel: sim.plan_label, validUntil: sim.valid_until, note: sim.note, createdAt: sim.created_at,
       request: isCustomerRequest(sim.customer_request) ? sim.customer_request : null,
       requestedAt: sim.customer_requested_at,
+      // Owner-only: this list is never sent to a customer's profile link.
+      provider: sim.provider === "firsty" ? "firsty" as const : "legacy" as const,
+      variant: simVariant(sim.provider_ref),
     })),
     numbers: row.customer_numbers.map((number) => ({
       id: number.id, phoneNumber: number.phone_number, planLabel: number.plan_label, validUntil: number.valid_until, note: number.note, createdAt: number.created_at,

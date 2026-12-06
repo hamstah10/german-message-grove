@@ -14,17 +14,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { manualEsimSaleSchema, type ManualEsimSaleForm } from "@/lib/esim-account";
-import { addManualEsimSaleFn, deleteManualEsimSaleFn, getAdminEsimSales, retryEsimOrderFn } from "@/lib/esim.functions";
+import { addManualEsimSaleFn, deleteManualEsimSaleFn, getAdminEsim, getAdminEsimSales, retryEsimOrderFn } from "@/lib/esim.functions";
+import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
 import type { AdminEsimSale } from "@/lib/esim-orders.server";
 import { esimPlanLabel, esimRetryAllowed } from "@/lib/esim-rules";
 import { formatDateTime } from "@/lib/format";
 import { formatMoney } from "@/lib/sms-rules";
 
+import { ProviderBadge, ProviderFilter, SandboxWarning, VariantSelect } from "./provider-badge";
 import { useAdminAction } from "./use-admin-action";
 
 /** eSIM sales made in the shop: payment, issue state and the owner's way to start a stuck issue again. */
-export function EsimSales() {
+export function EsimSales({ provider }: { provider: ProviderId | undefined }) {
   const load = useServerFn(getAdminEsimSales);
+  const loadEsim = useServerFn(getAdminEsim);
+  // Same cached read as the tariff section; only tells whether real eSIMs of the second provider may be ordered.
+  const esim = useQuery({ queryKey: ["admin", "esim"], queryFn: () => loadEsim() });
+  const liveAllowed = esim.data?.firsty.liveAllowed ?? false;
+  const [variant, setVariant] = useState<EsimVariant>("sandbox");
   const sales = useQuery({ queryKey: ["admin", "esim-sales"], queryFn: () => load() });
   const [confirm, setConfirm] = useState<AdminEsimSale | null>(null);
   const retry = useAdminAction(useServerFn(retryEsimOrderFn), { success: "eSIM bereitgestellt" });
@@ -35,7 +42,8 @@ export function EsimSales() {
   const [removal, setRemoval] = useState<AdminEsimSale | null>(null);
   const add = useAdminAction((input: ManualEsimSaleForm) => addFn({ data: input }), { success: "Verkauf eingetragen.", onDone: () => { form.current?.reset(); setAdding(false); } });
   const remove = useAdminAction((id: string) => deleteFn({ data: { id } }), { success: "Verkauf gelöscht.", onDone: () => setRemoval(null) });
-  const rows = sales.data ?? [];
+  const all = sales.data ?? [];
+  const rows = provider ? all.filter((sale) => sale.provider === provider) : all;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -78,7 +86,9 @@ export function EsimSales() {
       )}
       {sales.isPending && <p role="status" className="text-sm text-muted-foreground">Verkäufe werden geladen …</p>}
       {sales.isError && <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">Die Verkäufe konnten nicht geladen werden. Bitte aktualisiere die Seite.</p>}
-      {sales.data && rows.length === 0 && (
+      {all.length > 0 && <ProviderFilter id="esim-sales-provider" value={provider} />}
+      {all.length > 0 && rows.length === 0 && <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Keine Verkäufe für diesen Provider.</p>}
+      {sales.data && all.length === 0 && (
         <div className="rounded-xl border border-dashed border-input bg-card p-10 text-center">
           <h2 className="text-lg font-semibold">Noch keine eSIM-Verkäufe</h2>
           <p className="mt-1 text-sm text-muted-foreground">Sobald jemand im Shop eine eSIM bucht, erscheint der Verkauf hier. Verkäufe außerhalb des Shops trägst du oben selbst ein.</p>
@@ -90,7 +100,7 @@ export function EsimSales() {
             <Table className="stack-table">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Datum</TableHead><TableHead>Käufer</TableHead><TableHead>Tarif</TableHead>
+                  <TableHead>Datum</TableHead><TableHead>Käufer</TableHead><TableHead>Tarif</TableHead><TableHead>Provider</TableHead>
                   <TableHead>Zahlung</TableHead><TableHead>eSIM</TableHead><TableHead className="text-right">Aktionen</TableHead>
                 </TableRow>
               </TableHeader>
@@ -107,6 +117,7 @@ export function EsimSales() {
                         {sale.manual && <p className="mt-1 break-normal text-xs text-muted-foreground">Von Hand eingetragen</p>}
                       </TableCell>
                       <TableCell data-label="Tarif">{esimPlanLabel(sale)}</TableCell>
+                      <TableCell data-label="Provider">{sale.manual ? <span className="text-xs text-muted-foreground">–</span> : <ProviderBadge provider={sale.provider} variant={sale.variant} />}</TableCell>
                       <TableCell data-label="Zahlung">
                         <p className="font-medium">{formatMoney(sale.priceCents, "eur")}</p>
                         <p className="text-xs text-muted-foreground">Einkauf {formatMoney(sale.costCents, "eur")}</p>
@@ -116,10 +127,11 @@ export function EsimSales() {
                         {sale.fulfillmentStatus !== "none" && <StatusBadge tone={fulfillment.tone}>{fulfillment.label}</StatusBadge>}
                         {sale.iccid && <p className="mt-1 break-all font-mono text-xs">{sale.iccid}</p>}
                         {sale.errorMessage && sale.fulfillmentStatus === "needs_review" && <p className="mt-1 max-w-56 text-xs text-destructive">{sale.errorMessage}</p>}
+                        {sale.provider === "firsty" && sale.variant === "sandbox" && sale.fulfillmentStatus === "ready" && <SandboxWarning className="mt-2 max-w-72 text-xs" />}
                       </TableCell>
                       <TableCell className="stack-actions">
                         <div className="flex flex-wrap justify-end gap-2">
-                          {canRetry && <Button size="sm" disabled={retry.isPending} onClick={() => setConfirm(sale)}>Bereitstellen</Button>}
+                          {canRetry && <Button size="sm" disabled={retry.isPending} onClick={() => { setVariant("sandbox"); setConfirm(sale); }}>Bereitstellen</Button>}
                           {sale.manual && <Button size="sm" variant="ghost" onClick={() => setRemoval(sale)}><Trash2 /> Löschen</Button>}
                         </div>
                       </TableCell>
@@ -157,9 +169,15 @@ export function EsimSales() {
               {confirm ? ` ${formatMoney(confirm.costCents, "eur")}` : ""} belastet.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {confirm?.provider === "firsty" && (
+            <div className="space-y-3">
+              <VariantSelect id="esim-retry-variant" value={variant} onChange={setVariant} liveAllowed={liveAllowed} />
+              {variant === "sandbox" && <SandboxWarning />}
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (confirm) retry.mutate({ data: { orderId: confirm.id, confirmRealPurchase: true } }); setConfirm(null); }}>
+            <AlertDialogAction onClick={() => { if (confirm) retry.mutate({ data: { orderId: confirm.id, confirmRealPurchase: true, ...(confirm.provider === "firsty" ? { variant } : {}) } }); setConfirm(null); }}>
               eSIM ausgeben
             </AlertDialogAction>
           </AlertDialogFooter>

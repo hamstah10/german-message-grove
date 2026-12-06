@@ -79,6 +79,8 @@ interface AdminSearch {
   kunde?: string;
   ansicht?: string;
   alias?: string;
+  /** Owner-only filter of the eSIM lists. */
+  provider?: "legacy" | "firsty";
 }
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -92,6 +94,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
       ...(Number.isInteger(nummer) && nummer > 0 ? { nummer } : {}),
       ...(typeof search["kunde"] === "string" ? { kunde: search["kunde"] } : {}),
       ...(typeof search["ansicht"] === "string" ? { ansicht: search["ansicht"] } : {}),
+      ...(search["provider"] === "legacy" || search["provider"] === "firsty" ? { provider: search["provider"] } : {}),
       ...(typeof search["alias"] === "string" && /^[0-9a-f-]{36}$/i.test(search["alias"]) ? { alias: search["alias"] } : {}),
     };
   },
@@ -371,9 +374,9 @@ function AdminPage() {
             </div>
           )}
           {data && section === "esim" && <EsimTab />}
-          {data && section === "esim-bestellungen" && <EsimSales />}
+          {data && section === "esim-bestellungen" && <EsimSales provider={search.provider} />}
           {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} numbers={data.numbers} numbersError={data.numbersError} />}
-          {data && section === "esim-kunden" && <EsimAccounts />}
+          {data && section === "esim-kunden" && <EsimAccounts provider={search.provider} />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "email-aliases" && <AliasTab aliasId={search.alias ?? null} />}
           {data && section === "whitelabel" && <WhitelabelTab />}

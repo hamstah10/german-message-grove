@@ -137,7 +137,7 @@ export type ManualEsimSaleForm = Record<keyof ManualEsimSale, string>;
 /** Shape of a private-link token (32 random bytes, base64url). */
 export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
+export interface OwnEsim { id: string; iccid: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null; /** Owner-only. */ provider?: "legacy" | "firsty"; variant?: "sandbox" | "travel_ota" | null }
 export interface OwnNumber { id: string; phoneNumber: string; planLabel: string | null; validUntil: string | null; note: string | null; createdAt: string; request: CustomerRequest | null; requestedAt: string | null }
 export interface CreditEntry { id: string; amountCents: number; balanceAfterCents: number; request: CustomerRequest; target: CustomerRequestTarget; itemLabel: string; createdAt: string }
 /** A paysafe code a customer handed in. Only the owner sees the full code. */
@@ -165,7 +165,7 @@ export type EsimOrder = z.infer<typeof esimOrderSchema>;
 export type EsimLookup = z.infer<typeof esimLookupSchema>;
 export type EsimLookupResult =
   | { ok: true; demo: boolean; kind: "customer"; customer: EsimCustomer }
-  | { ok: true; demo: boolean; kind: "esim"; esim: EsimInfo }
+  | { ok: true; demo: boolean; kind: "esim"; esim: EsimInfo; /** Owner-only note for a sandbox eSIM. */ warning?: string }
   | { ok: false; error: string };
 
 export function esimStatus(status: string | null): string {
