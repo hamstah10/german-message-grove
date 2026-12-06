@@ -5,11 +5,10 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import type { ManualEsimSale } from "@/lib/esim-account";
-import { loadEsimSettings } from "@/lib/esim-admin.server";
+import { loadShopEsimSettings } from "@/lib/esim-admin.server";
 import { EsimProviderError, esimProviderConfigured, findIssuedEsim, getEsimInfo, issueEsim, listProviderPlans } from "@/lib/esim-provider.server";
 import { esimPlanLabel, issuedIccid, parseProviderPlan, resolveEsimLinkState, shopEsimPlan, ESIM_RETRY_AFTER_MS, type EsimLinkState } from "@/lib/esim-rules";
 import { createRampexLink, getRampexStatus, isRampexConfigured } from "@/lib/rampex.server";
-import { createPublicClient } from "@/lib/shop.server";
 import { rampexPaymentMatches } from "@/lib/sms-rules";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens.server";
 
@@ -27,7 +26,7 @@ export async function startEsimCheckout(input: { planId: string; email: string }
   let plan;
   let priceCents: number;
   try {
-    const [{ plans }, settings] = await Promise.all([listProviderPlans(), loadEsimSettings(createPublicClient())]);
+    const [{ plans }, settings] = await Promise.all([listProviderPlans(), loadShopEsimSettings()]);
     plan = plans.flatMap((entry) => parseProviderPlan(entry) ?? []).find((entry) => entry.id === input.planId);
     const shown = plan && shopEsimPlan(plan, settings.get(plan.id));
     if (!plan || !shown) return { error: "Dieser Tarif ist nicht mehr verfügbar." };

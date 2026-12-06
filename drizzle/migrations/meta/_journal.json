@@ -155,6 +155,13 @@
       "when": 1796516492699,
       "tag": "0021_create_whitelabel_inquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796523597392,
+      "tag": "0022_restrict_esim_plan_settings_read",
+      "breakpoints": true
     }
   ]
 }

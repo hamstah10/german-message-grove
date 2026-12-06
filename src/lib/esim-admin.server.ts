@@ -8,11 +8,17 @@ import { esimSalePriceCents, parseProviderPlan, type EsimPlanCost, type EsimPlan
 type Client = SupabaseClient<Database>;
 export type EsimActionResult = { ok: true } | { ok: false; error: string };
 
-/** The owner's settings per plan ID; readable by the public client because they hold no purchase cost. */
+/** Private owner settings; caller is an authorized admin or the server-side catalogue filter. */
 export async function loadEsimSettings(supabase: Client): Promise<Map<string, EsimPlanSetting>> {
   const { data, error } = await supabase.from("esim_plan_settings").select("plan_id, hidden, price_cents");
   if (error) throw new Error(`Could not load eSIM settings: ${error.message}`);
   return new Map((data ?? []).map((row) => [row.plan_id, { hidden: row.hidden, priceCents: row.price_cents }]));
+}
+
+/** Internal configuration for filtering/pricing only. Never return this map to a visitor. */
+export async function loadShopEsimSettings(): Promise<Map<string, EsimPlanSetting>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return loadEsimSettings(supabaseAdmin);
 }
 
 /** One plan as the owner sees it, including the private purchase cost. */

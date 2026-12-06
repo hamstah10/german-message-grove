@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
-import { loadAdminEsim, loadEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
+import { loadAdminEsim, loadShopEsimSettings, setEsimPlanHidden, setEsimPlanPrice } from "@/lib/esim-admin.server";
 import { EsimProviderError, listEsimOrders, listProviderPlans, readEsimCustomer, readEsimDetails } from "@/lib/esim-provider.server";
 import { customerOrderSchema, manualEsimSaleSchema, customerRequestSchema, esimLookupSchema, esimQuestionSchema, CUSTOMER_REQUEST_TARGETS, ownCustomerSchema, ownEsimSchema, ownNumberSchema, type EsimAnswer, type EsimLookupResult } from "@/lib/esim-account";
 import { addOwnEsim, addOwnNumber, removeOwnNumber, clearCustomerOrder, clearEsimRequest, settleCustomerWish, createCustomerLink, createOwnCustomer, deleteOwnCustomer, fetchCustomerProfile, loadOwnCustomers, placeCustomerOrder, removeOwnEsim, requestEsimChange, revokeCustomerLink, setCustomerCredit, withdrawCustomerOrder, withdrawEsimRequest } from "@/lib/esim-customers.server";
@@ -14,7 +14,6 @@ import { answerEsimQuestion } from "@/lib/esim-assistant.server";
 import { addManualEsimSale, deleteManualEsimSale, fetchPrivateEsim, loadEsimSales, retryEsimOrder, startEsimCheckout } from "@/lib/esim-orders.server";
 import { ESIM_PLAN_ID_PATTERN, esimBookable, parseProviderPlan, shopEsimPlan, type EsimPlan } from "@/lib/esim-rules";
 import { isRampexConfigured } from "@/lib/rampex.server";
-import { createPublicClient } from "@/lib/shop.server";
 import { MIN_PRICE_CENTS } from "@/lib/sms-rules";
 
 export interface EsimCatalogue {
@@ -30,7 +29,7 @@ export interface EsimCatalogue {
 export const getEsimCatalogue = createServerFn({ method: "GET" }).handler(async (): Promise<EsimCatalogue> => {
   try {
     // Without the owner's settings nothing is shown: a hidden plan or a standard price must not slip out.
-    const [{ plans, demo }, settings] = await Promise.all([listProviderPlans(), loadEsimSettings(createPublicClient())]);
+    const [{ plans, demo }, settings] = await Promise.all([listProviderPlans(), loadShopEsimSettings()]);
     return {
       plans: plans.flatMap((plan) => {
         const parsed = parseProviderPlan(plan);

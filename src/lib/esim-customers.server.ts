@@ -5,11 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { ACCESS_TOKEN_PATTERN, canPlaceCustomerOrder, isCustomerOrderKind, isCustomerRequest, MAX_OPEN_CUSTOMER_ORDERS, type CustomerOrder, type CustomerOrderInput, type CustomerProfile, type CustomerRequest, type CustomerRequestTarget, type OwnNumberInput, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type ProfileEsim, type TopupIncome } from "@/lib/esim-account";
-import { loadEsimSettings } from "@/lib/esim-admin.server";
+import { loadShopEsimSettings } from "@/lib/esim-admin.server";
 import { esimProviderConfigured, listProviderPlans, readEsimDetails } from "@/lib/esim-provider.server";
 import { esimPlanLabel, parseProviderPlan, shopEsimPlan } from "@/lib/esim-rules";
 import { countryLabel } from "@/lib/format";
-import { createPublicClient, fetchOffer } from "@/lib/shop.server";
+import { fetchOffer } from "@/lib/shop.server";
 import { durationLabel, numberTypeLabel } from "@/lib/sms-rules";
 import { generateAccessToken, hashAccessToken } from "@/lib/tokens.server";
 import { canAddTopup, MAX_OPEN_TOPUPS, type BookTopupInput, type CustomerCreditInput, type SettleWishInput, type TopupInput } from "@/lib/customer-credit";
@@ -307,7 +307,7 @@ async function catalogueItem(kind: CustomerOrderInput["kind"], itemId: string): 
     if (!offer) return null;
     return { label: `SMS Nummer ${countryLabel(offer.countryCode, offer.countryName)} · ${numberTypeLabel(offer.numberType)} · ${durationLabel(offer.duration)}`, priceCents: offer.priceCents };
   }
-  const [{ plans, demo }, settings] = await Promise.all([listProviderPlans(), loadEsimSettings(createPublicClient())]);
+  const [{ plans, demo }, settings] = await Promise.all([listProviderPlans(), loadShopEsimSettings()]);
   const plan = plans.flatMap((entry) => parseProviderPlan(entry) ?? []).find((entry) => entry.id === itemId);
   const shown = plan && shopEsimPlan(plan, settings.get(plan.id));
   if (!shown) return null;

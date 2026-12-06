@@ -1,5 +1,11 @@
 # Aktuelle Aufgaben
 
+## Ausgewählte Sicherheitsbefunde (6. Dez.)
+- [x] Manipulierte KI-Antworten aus dem übermittelten Verlauf nicht als eigene Antworten verwenden (Regressionstest und Frage im Betreiberbereich geprüft)
+- [x] eSIM-Tarifeinstellungen nur für Betreiber direkt lesbar machen; öffentliche Preise serverseitig filtern und prüfen (Zugriffsregeln, Shop und Betreiberbereich geprüft)
+- [ ] SMS-Gastbestellung: E-Mail-Bestätigung vor Kauf klären (wartet auf Zustimmung des Betreibers)
+- [ ] eSIM-Gastbestellung: E-Mail-Bestätigung vor Kauf klären (wartet auf Zustimmung des Betreibers)
+
 ## Hero und Berater
 - [x] Hero-Inhalt am Anfang des Logos und Ende der Navigation ausrichten
 - [x] Berater auf der Seite und in der Desktop-Navigation als reinen Icon-Button zeigen und prüfen
