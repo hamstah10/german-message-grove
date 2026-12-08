@@ -6,7 +6,18 @@ WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile
 COPY . .
-# VITE_* Werte (öffentlich) kommen aus der eingecheckten .env und werden beim Build eingebacken.
+# VITE_* Werte (öffentlich) werden beim Build eingebacken. Ohne Build-Args gelten die
+# Werte aus der eingecheckten .env (Lovable Cloud); mit Build-Args die eigene Supabase.
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+ARG VITE_SUPABASE_PROJECT_ID
+ARG VITE_PAYMENTS_CLIENT_TOKEN
+ARG VITE_HIDE_OAUTH_LOGIN
+RUN : > .env.production.local; \
+    for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_SUPABASE_PROJECT_ID VITE_PAYMENTS_CLIENT_TOKEN VITE_HIDE_OAUTH_LOGIN; do \
+      value=$(printenv "$name" || true); \
+      if [ -n "$value" ]; then echo "$name=$value" >> .env.production.local; fi; \
+    done
 ENV NITRO_PRESET=node-server
 RUN bun run build
 

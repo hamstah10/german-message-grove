@@ -33,3 +33,4 @@ dist-ssr
 
 # VPS-Geheimnisse
 deploy/.env.production
+deploy/.env

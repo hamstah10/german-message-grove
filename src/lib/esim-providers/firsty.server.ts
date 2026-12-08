@@ -1,12 +1,12 @@
-// Second eSIM provider (Firsty) through the Lovable connector gateway. Server only.
+// Second eSIM provider (Firsty), directly (FIRSTY_CLIENT_ID + FIRSTY_CLIENT_SECRET) or through the Lovable connector gateway. Server only.
 // Orders go out as `sandbox` unless real eSIMs are allowed and the owner explicitly picked `travel_ota`.
 import { esimInfoSchema, esimOrderSchema, type EsimInfo } from "@/lib/esim-account";
 import { checkFirstyOrder, firstyLiveAllowed, FIRSTY_SANDBOX_PLAN_ID, FIRSTY_SANDBOX_WARNING, type ProviderPlan } from "@/lib/esim-rules";
 
+import { firstyConfigured, firstyConnection } from "@/lib/direct-connection.server";
+
 import { EsimProviderError, type BuyerEsim, type EsimProvider, type EsimVariant, type ProviderOrder, type ProviderRef } from "./types";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_firsty";
-const CONNECTION_KEY_ENV = "UDC_FIRSTY_API_KEY";
 const ORDER_LIMIT = 200;
 /** Longest wait honoured for one Retry-After, so a server request never hangs. */
 const MAX_RETRY_WAIT_MS = 10_000;
@@ -14,7 +14,7 @@ const MAX_RETRY_WAIT_MS = 10_000;
 type Json = Record<string, unknown>;
 
 function configured(): boolean {
-  return Boolean(process.env["LOVABLE_API_KEY"] && process.env[CONNECTION_KEY_ENV]);
+  return firstyConfigured();
 }
 
 function record(value: unknown): Json {
@@ -49,15 +49,19 @@ function megabytes(source: Json, mb: string[], bytes: string[]): number | null {
 
 /** One call to Firsty. Each call carries its own fresh idempotency key; a 429 is retried once after Retry-After. */
 async function request(method: "GET" | "POST", path: string, body?: Json): Promise<unknown> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env[CONNECTION_KEY_ENV];
-  if (!lovableKey || !connectionKey) throw new EsimProviderError(0, "Firsty ist nicht verbunden");
+  let connection: Awaited<ReturnType<typeof firstyConnection>>;
+  try {
+    connection = await firstyConnection();
+  } catch (error) {
+    console.error("[firsty] sign-in failed", error);
+    throw new EsimProviderError(401, "Firsty-Anmeldung fehlgeschlagen");
+  }
+  if (!connection) throw new EsimProviderError(0, "Firsty ist nicht verbunden");
 
   const init: RequestInit = {
     method,
     headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connectionKey,
+      ...connection.headers,
       "X-Idempotency-Key": crypto.randomUUID(),
       Accept: "application/json",
       ...(body ? { "Content-Type": "application/json" } : {}),
@@ -68,7 +72,7 @@ async function request(method: "GET" | "POST", path: string, body?: Json): Promi
   let response: Response | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      response = await fetch(GATEWAY_URL + path, { ...init, signal: AbortSignal.timeout(20_000) });
+      response = await fetch(connection.baseUrl + path, { ...init, signal: AbortSignal.timeout(20_000) });
     } catch (error) {
       console.error(`[firsty] ${method} ${path} network failure`, error);
       throw new EsimProviderError(0, "Firsty ist nicht erreichbar");

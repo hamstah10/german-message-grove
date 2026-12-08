@@ -102,6 +102,43 @@ function failure(error: unknown): EsimAnswer {
   return { ok: false, error: "Die Frage konnte nicht beantwortet werden. Bitte erneut versuchen." };
 }
 
+/** On the own VPS the model is called directly at OpenAI with OPENAI_API_KEY instead of the Lovable AI gateway. */
+function openAiDirect(): string | undefined {
+  return process.env["OPENAI_API_KEY"]?.trim() || undefined;
+}
+
+/** One non-streaming Responses API round at OpenAI; returns the answer text and any lookup calls. */
+async function openAiRound(input: InputItem[], toolChoice: "none" | "auto") {
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${openAiDirect()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: process.env["OPENAI_MODEL"]?.trim() || "gpt-5.1",
+      instructions: INSTRUCTIONS,
+      input,
+      tools: TOOLS,
+      tool_choice: toolChoice,
+      reasoning: { effort: "low" },
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const body = (await response.json().catch(() => null)) as { output?: unknown[] } | null;
+  if (!response.ok || !body) {
+    throw new Error(`OpenAI request failed [${response.status}]: ${JSON.stringify(body).slice(0, 300)}`);
+  }
+  let text = "";
+  const calls: { call_id: string; name: string; arguments: string }[] = [];
+  for (const raw of body.output ?? []) {
+    const item = raw as { type?: string; content?: { type?: string; text?: string }[]; call_id?: string; name?: string; arguments?: string };
+    if (item.type === "message") {
+      for (const part of item.content ?? []) if (part.type === "output_text" && part.text) text += part.text;
+    } else if (item.type === "function_call" && item.call_id && item.name) {
+      calls.push({ call_id: item.call_id, name: item.name, arguments: item.arguments ?? "{}" });
+    }
+  }
+  return { text, calls };
+}
+
 /** Answers one owner question from the account data. Caller has already checked the admin role. */
 export async function answerEsimQuestion({ question, history }: EsimQuestion): Promise<EsimAnswer> {
   const state: LookupState = { lookups: 0, demo: false };
@@ -115,20 +152,25 @@ export async function answerEsimQuestion({ question, history }: EsimQuestion): P
 
   try {
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
-      const stream = await streamResponse({
-        model: "openai/gpt-6.1-sol",
-        instructions: INSTRUCTIONS,
-        input,
-        tools: TOOLS,
-        // The last round must answer with what it has instead of asking for more data.
-        tool_choice: round === MAX_ROUNDS - 1 ? "none" : "auto",
-        reasoning: { effort: "low" },
-      });
+      // The last round must answer with what it has instead of asking for more data.
+      const toolChoice = round === MAX_ROUNDS - 1 ? "none" : "auto";
       let text = "";
-      const calls: { call_id: string; name: string; arguments: string }[] = [];
-      for await (const event of stream) {
-        if (event.type === "response.output_text.delta") text += event.delta;
-        else if (event.type === "response.output_item.done" && event.item.type === "function_call") calls.push(event.item);
+      let calls: { call_id: string; name: string; arguments: string }[] = [];
+      if (openAiDirect()) {
+        ({ text, calls } = await openAiRound(input, toolChoice));
+      } else {
+        const stream = await streamResponse({
+          model: "openai/gpt-6.1-sol",
+          instructions: INSTRUCTIONS,
+          input,
+          tools: TOOLS,
+          tool_choice: toolChoice,
+          reasoning: { effort: "low" },
+        });
+        for await (const event of stream) {
+          if (event.type === "response.output_text.delta") text += event.delta;
+          else if (event.type === "response.output_item.done" && event.item.type === "function_call") calls.push(event.item);
+        }
       }
       if (calls.length === 0) {
         const answer = text.trim();

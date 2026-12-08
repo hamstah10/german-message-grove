@@ -1,6 +1,7 @@
 # smsFUX auf dem Hostinger-VPS hinter dem vorhandenen Traefik.
 # Traefik läuft dort im Host-Netz und findet Container über ihre Labels,
 # deshalb braucht es kein gemeinsames Docker-Netz.
+# Öffentliche Build-Werte (VITE_*) kommen aus deploy/.env, Geheimnisse aus deploy/.env.production.
 # Start:  cd deploy && docker compose up -d --build
 name: smsfux-web
 
@@ -9,6 +10,12 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
+        VITE_SUPABASE_PROJECT_ID: ${VITE_SUPABASE_PROJECT_ID:-}
+        VITE_PAYMENTS_CLIENT_TOKEN: ${VITE_PAYMENTS_CLIENT_TOKEN:-}
+        VITE_HIDE_OAUTH_LOGIN: ${VITE_HIDE_OAUTH_LOGIN:-}
     image: smsfux-web:latest
     container_name: smsfux-web
     restart: unless-stopped
@@ -22,3 +29,20 @@ services:
       - traefik.http.routers.smsfux-web.tls=true
       - traefik.http.routers.smsfux-web.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
       - traefik.http.services.smsfux-web.loadbalancer.server.port=3000
+
+  # Ersetzt den Lovable-Cron: löscht täglich um 04:15 abgelaufene Alias-Adressen.
+  smsfux-cron:
+    image: alpine:3
+    container_name: smsfux-cron
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    depends_on:
+      - smsfux-web
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache curl >/dev/null
+        echo "15 4 * * * curl -fsS -X POST -H 'Authorization: Bearer $$LOVABLE_CRON_SECRET' http://smsfux-web:3000/api/public/jobs/cleanup-expired-aliases" > /etc/crontabs/root
+        exec crond -f -l 6
