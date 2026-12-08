@@ -1,40 +1,30 @@
 # smsFUX auf dem Hostinger-VPS (Docker + Traefik)
 
-Die App läuft als eigener Container `smsfux` hinter deinem vorhandenen Traefik.
+Die App läuft als eigener Container `smsfux-web` hinter dem vorhandenen Traefik (`/docker/traefik`, Host-Netz, Entrypoint `websecure`, Resolver `letsencrypt`).
 Datenbank, Anmeldung, Zahlungen und KI bleiben bei Lovable Cloud. Lovable baut und hostet weiter wie bisher.
 
 ## Einmalig einrichten
 
 1. **DNS**: A-Eintrag `sms` für `safealias.xyz` auf die IP des VPS.
-2. **Traefik-Werte nachsehen** (aus deiner bestehenden Traefik-Konfiguration):
-   - Name des Docker-Netzes, in dem Traefik hängt (`docker network ls`), Standard hier: `proxy`
-   - Name des HTTPS-Entrypoints, Standard hier: `websecure`
-   - Name des Zertifikats-Resolvers, Standard hier: `letsencrypt`
-
-   Weichen sie ab, lege `deploy/.env` an, z. B.:
-   ```
-   TRAEFIK_NETWORK=traefik
-   TRAEFIK_ENTRYPOINT=https
-   TRAEFIK_CERTRESOLVER=myresolver
-   ```
+2. **Traefik**: nichts zu tun. Die Labels im Compose-File passen zur Traefik-Konfiguration auf dem VPS.
 3. **Code holen**:
    ```
-   git clone https://github.com/hamstah10/german-message-grove.git smsfux
-   cd smsfux/deploy
+   git clone https://github.com/hamstah10/german-message-grove.git /docker/smsfux-web
+   cd /docker/smsfux-web/deploy
    cp .env.production.example .env.production
    nano .env.production   # Schlüssel aus Lovable (Cloud > Secrets) eintragen
    ```
 4. **Starten**:
    ```
    docker compose up -d --build
-   docker compose logs -f smsfux
+   docker compose logs -f smsfux-web
    ```
    Danach ist die App unter https://sms.safealias.xyz erreichbar.
 
 ## Aktualisieren
 
 ```
-./deploy/update.sh
+/docker/smsfux-web/deploy/update.sh
 ```
 Holt `main` von GitHub, baut neu und startet den Container neu.
 
