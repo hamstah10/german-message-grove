@@ -6,7 +6,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { ACCESS_TOKEN_PATTERN, canPlaceCustomerOrder, isCustomerOrderKind, isCustomerRequest, MAX_OPEN_CUSTOMER_ORDERS, type CustomerOrder, type CustomerOrderInput, type CustomerProfile, type CustomerRequest, type CustomerRequestTarget, type OwnNumberInput, type OwnCustomer, type OwnCustomerInput, type OwnEsimInput, type ProfileEsim, type TopupIncome } from "@/lib/esim-account";
 import { loadShopEsimSettings } from "@/lib/esim-admin.server";
-import { esimProviderConfigured, listProviderPlans, readEsimDetails } from "@/lib/esim-provider.server";
+import { esimProviderConfigured, getEsimInfo, listProviderPlans } from "@/lib/esim-provider.server";
+import type { ProviderRef } from "@/lib/esim-providers/types";
 import { esimPlanLabel, parseProviderPlan, shopEsimPlan } from "@/lib/esim-rules";
 import { countryLabel } from "@/lib/format";
 import { fetchOffer } from "@/lib/shop.server";
@@ -228,10 +229,10 @@ export async function customerIdForToken(token: string): Promise<{ id: string; n
   return data;
 }
 
-async function liveFigures(iccid: string): Promise<ProfileEsim["live"]> {
+async function liveFigures(ref: ProviderRef): Promise<ProfileEsim["live"]> {
   try {
-    const { esim } = await readEsimDetails(iccid);
-    return { status: esim.status_qr, expiresAt: esim.plan_expired_at, packageMb: esim.data_package_mb, usedMb: esim.data_used_mb, leftMb: esim.data_left_mb };
+    const esim = await getEsimInfo(ref);
+    return { status: esim.status_qr, activatedAt: esim.plan_activated_at, expiresAt: esim.plan_expired_at, packageMb: esim.data_package_mb, usedMb: esim.data_used_mb, leftMb: esim.data_left_mb };
   } catch (error) {
     console.error("[esim-customers] live read failed", error);
     return null;
@@ -243,20 +244,27 @@ export async function fetchCustomerProfile(token: string): Promise<CustomerProfi
   if (!customer) return { state: "not_found" };
   const { data, error } = await supabaseAdmin
     .from("esim_customer_sims")
-    .select("id, iccid, plan_label, valid_until, customer_request, customer_requested_at")
+    .select("id, iccid, plan_label, valid_until, customer_request, customer_requested_at, provider, provider_ref")
     .eq("customer_id", customer.id)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Could not load profile: ${error.message}`);
   const orders = await supabaseAdmin.from("esim_customer_orders").select(ORDER_COLUMNS).eq("customer_id", customer.id).order("created_at", { ascending: false });
   if (orders.error) throw new Error(`Could not load profile orders: ${orders.error.message}`);
   // Example data must never be shown to a customer as their own eSIM, so live figures need the real partner access.
-  const live = esimProviderConfigured();
-  const esims = await Promise.all((data ?? []).map(async (sim, index): Promise<ProfileEsim> => ({
-    id: sim.id, iccid: sim.iccid, planLabel: sim.plan_label, validUntil: sim.valid_until,
-    request: isCustomerRequest(sim.customer_request) ? sim.customer_request : null,
-    requestedAt: sim.customer_requested_at,
-    live: live && index < MAX_LIVE_READS ? await liveFigures(sim.iccid) : null,
-  })));
+  const esims = await Promise.all((data ?? []).map(async (sim, index): Promise<ProfileEsim> => {
+    const provider = sim.provider === "firsty" ? "firsty" : "legacy";
+    const stored = sim.provider_ref && typeof sim.provider_ref === "object" && !Array.isArray(sim.provider_ref) ? sim.provider_ref : {};
+    const ref: ProviderRef = { provider, iccid: sim.iccid };
+    if (typeof stored["profileReference"] === "string") ref.profileReference = stored["profileReference"];
+    if (typeof stored["esimReference"] === "string") ref.esimReference = stored["esimReference"];
+    const readable = provider === "legacy" || Boolean(ref.profileReference && ref.esimReference);
+    return {
+      id: sim.id, iccid: sim.iccid, planLabel: sim.plan_label, validUntil: sim.valid_until,
+      request: isCustomerRequest(sim.customer_request) ? sim.customer_request : null,
+      requestedAt: sim.customer_requested_at,
+      live: readable && esimProviderConfigured(provider) && index < MAX_LIVE_READS ? await liveFigures(ref) : null,
+    };
+  }));
   const numbers = await supabaseAdmin
     .from("customer_numbers")
     .select("id, phone_number, plan_label, valid_until, customer_request, customer_requested_at")

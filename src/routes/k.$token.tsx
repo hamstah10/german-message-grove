@@ -17,6 +17,7 @@ import {
 import { useRef, useState, type FormEvent } from "react";
 
 import { cn } from "@/lib/utils";
+import { profileEsimStatus } from "@/lib/profile-esim-status";
 import { toast } from "sonner";
 
 import {
@@ -35,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { canPlaceCustomerOrder, canRequestEsimChange, customerOrderKindLabel, customerOrderSchema, customerRequestLabel, esimStatus, formatEsimDate, formatEsimMb, type CustomerOrderInput, type CustomerOrderKind, type CustomerRequest, type CustomerRequestTarget } from "@/lib/esim-account";
+import { canPlaceCustomerOrder, canRequestEsimChange, customerOrderKindLabel, customerOrderSchema, customerRequestLabel, formatEsimDate, formatEsimMb, type CustomerOrderInput, type CustomerOrderKind, type CustomerRequest, type CustomerRequestTarget } from "@/lib/esim-account";
 import type { ProfileAlias } from "@/lib/alias-email";
 import { getProfileAliasInboxFn, getProfileAliasMailFn } from "@/lib/alias-email.functions";
 import { formatDateTime } from "@/lib/format";
@@ -192,7 +193,9 @@ function ProfilePage() {
             <div id="esims-heading"><SectionHeading icon={Smartphone} title="Deine eSIMs" description="Laufzeit, Status und Datenvolumen deiner hinterlegten eSIMs." count={view.esims.length} /></div>
             {view.esims.length === 0 ? <div className="mt-4"><EmptyState>Für dich ist noch keine eSIM hinterlegt.</EmptyState></div> : (
               <ul className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-                {view.esims.map((esim) => (
+                {view.esims.map((esim) => {
+                  const lifecycle = profileEsimStatus(esim);
+                  return (
                   <li key={esim.id} className="min-w-0">
                     <article className="lift flex h-full flex-col rounded-xl border border-border bg-card p-5 shadow-card sm:p-6" aria-label={`eSIM ${esim.iccid}`}>
                       <div className="flex items-start justify-between gap-3">
@@ -200,7 +203,7 @@ function ProfilePage() {
                           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">eSIM</p>
                           <h3 className="mt-1 break-words text-lg font-semibold">{esim.planLabel ?? "eSIM"}</h3>
                         </div>
-                        {esim.live && <span className="shrink-0 rounded-full bg-signal-soft px-2.5 py-1 text-xs font-semibold text-signal-strong">{esimStatus(esim.live.status)}</span>}
+                        <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-primary">{lifecycle.activation}</span>
                       </div>
                       <div className="mt-4 rounded-lg bg-muted/70 px-3 py-2.5">
                         <p className="text-[0.68rem] font-semibold uppercase tracking-wider text-muted-foreground">ICCID</p>
@@ -209,13 +212,20 @@ function ProfilePage() {
                       <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
                         <div className="min-w-0">
                           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" aria-hidden="true" />Gültig bis</dt>
-                          <dd className="mt-1.5 font-medium">{esim.live?.expiresAt ? formatEsimDate(esim.live.expiresAt) : day(esim.validUntil)}</dd>
+                          <dd className="mt-1.5 font-medium">{lifecycle.expiry ? (lifecycle.liveExpiry ? formatEsimDate(lifecycle.expiry) : day(lifecycle.expiry)) : "Nicht bekannt"}</dd>
+                          <dd className="mt-1 text-xs text-muted-foreground">{lifecycle.validity}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Smartphone className="size-3.5" aria-hidden="true" />Aktivierung</dt>
+                          <dd className="mt-1.5 font-medium">{lifecycle.activation}</dd>
+                          {esim.live?.activatedAt && <dd className="mt-1 text-xs text-muted-foreground">Aktiviert am {formatEsimDate(esim.live.activatedAt)}</dd>}
                         </div>
                         {esim.live && <div className="min-w-0">
                           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Database className="size-3.5" aria-hidden="true" />Datenvolumen</dt>
                           <dd className="mt-1.5 font-medium">{formatEsimMb(esim.live.leftMb)} <span className="font-normal text-muted-foreground">übrig</span></dd>
                         </div>}
                       </dl>
+                      {!esim.live && <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Aktivierung und aktuelle Laufzeit sind derzeit nicht abrufbar. Ein hinterlegtes Gültigkeitsdatum wird angezeigt, sofern vorhanden.</p>}
 
                       <div className="mt-auto pt-5">
                         {esim.request ? (
@@ -233,7 +243,8 @@ function ProfilePage() {
                       </div>
                     </article>
                   </li>
-                ))}
+                );
+                })}
               </ul>
             )}
           </section>

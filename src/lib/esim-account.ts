@@ -153,7 +153,7 @@ export interface ProfileEsim {
   id: string; iccid: string; planLabel: string | null; validUntil: string | null;
   request: CustomerRequest | null; requestedAt: string | null;
   /** Live figures from the partner; null when they are not available. */
-  live: { status: string | null; expiresAt: string | null; packageMb: number | null; usedMb: number | null; leftMb: number | null } | null;
+  live: { status: string | null; activatedAt: string | null; expiresAt: string | null; packageMb: number | null; usedMb: number | null; leftMb: number | null } | null;
 }
 /** A customer's SMS number in their own view: without the owner's note. */
 export interface ProfileNumber { id: string; phoneNumber: string; planLabel: string | null; validUntil: string | null; request: CustomerRequest | null; requestedAt: string | null }

@@ -18,6 +18,7 @@
 - [ ] E-Mail-Benachrichtigung an den Betreiber aktivieren (wartet auf die Einrichtung der Absenderdomain)
 
 ## Kundendetails
+- [x] eSIM-Aktivierung, Aktivierungsdatum und Restlaufzeit im Kundenprofil anzeigen; beide Anbindungen sowie Desktop und Handy mit Testdaten geprüft
 - [x] Guthaben beim Erledigen von Verlängerung/Kündigung abziehen, Abbuchungen anzeigen
 - [x] Guthaben je Kunde manuell in Euro speichern und ändern
 - [x] Aktive Nummern aus „Meine Nummern“ im Kundenformular auswählen und zuordnen
