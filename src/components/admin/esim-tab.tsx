@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { AdminEsim, AdminEsimPlan } from "@/lib/esim-admin.server";
+import type { AdminEsim, AdminEsimPlan, AdminFirstyPlan } from "@/lib/esim-admin.server";
 import { getAdminEsim, orderFirstyEsimFn, setEsimPlanHiddenFn, setEsimPlanPriceFn } from "@/lib/esim.functions";
 import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
 import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, FIRSTY_SANDBOX_PLAN_ID, volumeLabel, type EsimRegion, type FirstyPlan } from "@/lib/esim-rules";
@@ -256,6 +256,40 @@ function PlanRow({
   );
 }
 
+/** The owner's own sale price for one Firsty plan; Firsty's price list (API v3) names no purchase price. */
+function FirstyPrice({ plan, saving, onPrice }: { plan: AdminFirstyPlan; saving: boolean; onPrice: (priceCents: number | null) => void }) {
+  const [price, setPrice] = useState(plan.ownPriceCents == null ? "" : euros(plan.ownPriceCents));
+  const cents = price.trim() === "" ? null : parsePriceToCents(price);
+  const changed = price.trim() !== "" && cents != null && cents !== plan.ownPriceCents;
+  return (
+    <form
+      className="flex items-center gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed && cents != null) onPrice(cents);
+      }}
+    >
+      <Input
+        aria-label={`Verkaufspreis ${plan.name}`}
+        inputMode="decimal"
+        placeholder="Preis"
+        className="h-8 w-24"
+        value={price}
+        onChange={(event) => setPrice(event.target.value)}
+        aria-invalid={price.trim() !== "" && cents == null}
+      />
+      <Button type="submit" size="icon" variant={changed ? "default" : "ghost"} className="size-8" aria-label={`Preis speichern ${plan.name}`} disabled={!changed || saving}>
+        <Check />
+      </Button>
+      {plan.ownPriceCents != null && (
+        <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={`Preis entfernen ${plan.name}`} title="Eigenen Preis entfernen" disabled={saving} onClick={() => onPrice(null)}>
+          <RotateCcw />
+        </Button>
+      )}
+    </form>
+  );
+}
+
 /** Rows shown at once; Firsty's catalogue has thousands of plans. */
 const FIRSTY_SHOWN_PLANS = 200;
 
@@ -264,6 +298,10 @@ function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
   const [order, setOrder] = useState<FirstyPlan | null>(null);
   const [variant, setVariant] = useState<EsimVariant>("sandbox");
   const place = useAdminAction(useServerFn(orderFirstyEsimFn), { success: "Firsty-eSIM bestellt", onDone: () => setOrder(null) });
+  const queryClient = useQueryClient();
+  const onSaved = () => void queryClient.invalidateQueries({ queryKey: ["esim-catalogue"] });
+  const setPrice = useAdminAction(useServerFn(setEsimPlanPriceFn), { success: "Preis gespeichert", onDone: onSaved });
+  const setHidden = useAdminAction(useServerFn(setEsimPlanHiddenFn), { success: "Tarif geändert", onDone: onSaved });
   const sandboxOnly = firsty.demo || !firsty.liveAllowed;
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
@@ -301,19 +339,34 @@ function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
           <Table className="stack-table">
             <TableHeader>
               <TableRow>
-                <TableHead>Tarif</TableHead><TableHead>Tarif-ID</TableHead><TableHead>Datenvolumen</TableHead><TableHead>Laufzeit</TableHead>
-                <TableHead>Einkauf</TableHead><TableHead>Provider</TableHead><TableHead className="text-right">Aktionen</TableHead>
+                <TableHead>Tarif</TableHead><TableHead>Gebiet</TableHead><TableHead>Datenvolumen</TableHead><TableHead>Laufzeit</TableHead>
+                <TableHead>Einkauf</TableHead><TableHead>Verkauf in €</TableHead><TableHead>Im Shop</TableHead><TableHead className="text-right">Aktionen</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {shownPlans.map((plan) => (
-                <TableRow key={plan.id}>
-                  <TableCell data-label="Tarif" className="font-medium">{plan.name}</TableCell>
-                  <TableCell data-label="Tarif-ID" className="break-all font-mono text-xs">{plan.id}</TableCell>
+                <TableRow key={plan.id} className={plan.hidden ? "opacity-70" : undefined}>
+                  <TableCell data-label="Tarif" className="font-medium">
+                    {plan.name}
+                    <span className="block break-all font-mono text-xs font-normal text-muted-foreground">{plan.id}</span>
+                    {plan.id === FIRSTY_SANDBOX_PLAN_ID && <ProviderBadge provider="firsty" variant="sandbox" />}
+                  </TableCell>
+                  <TableCell data-label="Gebiet">{plan.coverage ?? plan.country.toUpperCase()}</TableCell>
                   <TableCell data-label="Datenvolumen">{plan.gb === null ? "–" : volumeLabel(plan.gb)}</TableCell>
                   <TableCell data-label="Laufzeit">{plan.days === null ? "–" : `${plan.days} Tage`}</TableCell>
                   <TableCell data-label="Einkauf">{plan.costCents === null ? "–" : `${(plan.costCents / 100).toFixed(2).replace(".", ",")} ${plan.currency ?? ""}`}</TableCell>
-                  <TableCell data-label="Provider"><ProviderBadge provider="firsty" variant={plan.id === FIRSTY_SANDBOX_PLAN_ID ? "sandbox" : null} /></TableCell>
+                  <TableCell data-label="Verkauf in €">
+                    <FirstyPrice key={`${plan.id}-${plan.ownPriceCents ?? "n"}`} plan={plan} saving={setPrice.isPending} onPrice={(priceCents) => setPrice.mutate({ data: { planId: plan.id, priceCents } })} />
+                  </TableCell>
+                  <TableCell data-label="Im Shop">
+                    <Switch
+                      checked={!plan.hidden}
+                      disabled={!plan.shopable || plan.ownPriceCents == null || setHidden.isPending}
+                      title={!plan.shopable ? "Der Shop verkauft nur Tarife für Deutschland oder Europa." : plan.ownPriceCents == null ? "Lege zuerst deinen Verkaufspreis fest." : undefined}
+                      aria-label={`${plan.name} im Shop anzeigen`}
+                      onCheckedChange={(on) => setHidden.mutate({ data: { planId: plan.id, hidden: !on } })}
+                    />
+                  </TableCell>
                   <TableCell className="stack-actions">
                     <div className="flex justify-end">
                       <Button size="sm" variant="outline" disabled={firsty.demo || place.isPending} onClick={() => { setVariant("sandbox"); setOrder(plan); }}>eSIM bestellen</Button>

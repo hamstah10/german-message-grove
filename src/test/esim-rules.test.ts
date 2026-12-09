@@ -140,5 +140,14 @@ describe("second eSIM provider rules", () => {
     expect(parseProviderPlan({ planReference: "SG050GB030DGLN", price: { amount: 5, currency: "EUR" } }, "firsty")).toBeNull();
     expect(parseProviderPlan({ planReference: "DE010GB030DGLN", price: { amount: 5, currency: "USD" } }, "firsty")).toBeNull();
     expect(parseProviderPlan({ planReference: "DE010GB030DGLN", price: { amount: 5, currency: "EUR" } }, "firsty")).toEqual({ id: "DE010GB030DGLN", region: "de", days: 30, gb: 10, costCents: 500 });
+  });  it("reads API v3 plans, which carry no purchase price", async () => {
+    const { parseFirstyPlan, parseProviderPlan, providerForPlanId } = await import("@/lib/esim-rules");
+    const de = { planReference: "LBKC9EPPU3JNYN", name: "DE 10GB", allowance: { unit: "mb", count: 10000 }, validity: { unit: "day", count: 30 }, coverage: { regionName: "Germany", countryCodes: ["DE"] } };
+    expect(providerForPlanId("LBKC9EPPU3JNYN")).toBe("firsty");
+    expect(parseFirstyPlan(de)).toMatchObject({ id: "LBKC9EPPU3JNYN", country: "de", gb: 10, days: 30, region: "de", costCents: null, coverage: "Germany" });
+    expect(parseProviderPlan(de, "firsty")).toEqual({ id: "LBKC9EPPU3JNYN", region: "de", days: 30, gb: 10, costCents: 0 });
+    const europe = { ...de, planReference: "QW3ERTY7UIOP2A", coverage: { regionName: "Europe", countryCodes: ["DE", "FR", "IT"] } };
+    expect(parseFirstyPlan(europe)).toMatchObject({ region: "eu" });
+    expect(parseFirstyPlan({ ...de, coverage: { regionName: "Andorra", countryCodes: ["AD"] } })).toMatchObject({ country: "ad", region: null });
   });
 });
