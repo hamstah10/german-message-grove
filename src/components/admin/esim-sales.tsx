@@ -25,7 +25,8 @@ import { ProviderBadge, ProviderFilter, SandboxWarning, VariantSelect } from "./
 import { useAdminAction } from "./use-admin-action";
 
 /** eSIM sales made in the shop: payment, issue state and the owner's way to start a stuck issue again. */
-export function EsimSales({ provider }: { provider: ProviderId | undefined }) {
+/** With `locked`, the section belongs to one provider and the provider filter is hidden. */
+export function EsimSales({ provider, locked = false }: { provider: ProviderId | undefined; locked?: boolean }) {
   const load = useServerFn(getAdminEsimSales);
   const loadEsim = useServerFn(getAdminEsim);
   // Same cached read as the tariff section; only tells whether real eSIMs of the second provider may be ordered.
@@ -86,7 +87,7 @@ export function EsimSales({ provider }: { provider: ProviderId | undefined }) {
       )}
       {sales.isPending && <p role="status" className="text-sm text-muted-foreground">Verkäufe werden geladen …</p>}
       {sales.isError && <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">Die Verkäufe konnten nicht geladen werden. Bitte aktualisiere die Seite.</p>}
-      {all.length > 0 && <ProviderFilter id="esim-sales-provider" value={provider} />}
+      {!locked && all.length > 0 && <ProviderFilter id="esim-sales-provider" value={provider} />}
       {all.length > 0 && rows.length === 0 && <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Keine Verkäufe für diesen Provider.</p>}
       {sales.data && all.length === 0 && (
         <div className="rounded-xl border border-dashed border-input bg-card p-10 text-center">

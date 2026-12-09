@@ -14,7 +14,8 @@ import { ProviderBadge, ProviderFilter, SandboxWarning } from "./provider-badge"
 type FirstyLookup = { kind: "firsty"; profileReference: string; esimReference: string; variant: EsimVariant | null };
 import { formatMoney } from "@/lib/sms-rules";
 
-export function EsimAccounts({ provider }: { provider: ProviderId | undefined }) {
+/** With `locked`, the section belongs to one provider and the provider filter is hidden. */
+export function EsimAccounts({ provider, locked = false }: { provider: ProviderId | undefined; locked?: boolean }) {
   const load = useServerFn(getAdminEsimOrders);
   const lookup = useServerFn(lookupAdminEsim);
   const lookupFirsty = useServerFn(lookupAdminFirstyEsim);
@@ -61,7 +62,7 @@ export function EsimAccounts({ provider }: { provider: ProviderId | undefined })
     {data?.ok && <>
       <h2 className="text-xl font-semibold">Bestellungen im Partnerkonto</h2>
       {data.truncated && <p className="text-sm text-muted-foreground">Die neuesten 200 Einträge werden angezeigt. Weitere Kunden und eSIMs kannst du oben direkt abfragen.</p>}
-      <ProviderFilter id="esim-accounts-provider" value={provider} />
+      {!locked && <ProviderFilter id="esim-accounts-provider" value={provider} />}
       {data.firstyDemo && provider !== "legacy" && <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Firsty ist noch nicht verbunden; von dort werden keine Bestellungen angezeigt.</p>}
       {data.failedProviders.length > 0 && <p role="alert" className="rounded-lg border border-destructive/30 bg-card p-4 text-sm text-destructive">Nicht abrufbar: {data.failedProviders.map((entry) => (entry === "legacy" ? "Legacy" : "Firsty")).join(", ")}. Die Liste ist deshalb unvollständig.</p>}
       {shownOrders.some((order) => order.variant === "sandbox") && <SandboxWarning />}

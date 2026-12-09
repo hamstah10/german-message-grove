@@ -64,10 +64,13 @@ const SECTIONS = [
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
   { key: "kunden", label: "Kunden", group: "Kunden", icon: Users },
-  { key: "esim", label: "Tarife & Preise", group: "eSIM", icon: Smartphone },
-  { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM", icon: Receipt },
-  { key: "esim-kunden", label: "Partnerkonto", group: "eSIM", icon: Search },
-  { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM", icon: Sparkles },
+  { key: "esim", label: "Tarife & Preise", group: "eSIM · Legacy", icon: Smartphone },
+  { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM · Legacy", icon: Receipt },
+  { key: "esim-kunden", label: "Partnerkonto", group: "eSIM · Legacy", icon: Search },
+  { key: "esim-assistent", label: "Fragen-Assistent", group: "eSIM · Legacy", icon: Sparkles },
+  { key: "firsty", label: "Tarife & Bestellen", group: "eSIM · Firsty", icon: Smartphone },
+  { key: "firsty-bestellungen", label: "Verkäufe", group: "eSIM · Firsty", icon: Receipt },
+  { key: "firsty-konto", label: "Partnerkonto", group: "eSIM · Firsty", icon: Search },
   { key: "email-aliases", label: "E-Mail-Aliases", group: "Alias E-Mail", icon: AtSign },
   { key: "whitelabel", label: "Whitelabel-Anfragen", group: "Secrets", icon: LockKeyhole },
 ] as const;
@@ -313,7 +316,7 @@ function AdminPage() {
               {account}
             </SheetContent>
           </Sheet>
-          <p className="min-w-0 flex-1 truncate font-semibold">{current ? (current.group === "eSIM" ? `eSIM · ${current.label}` : current.label) : "Dashboard"}</p>
+          <p className="min-w-0 flex-1 truncate font-semibold">{current ? (current.group.startsWith("eSIM") ? `${current.group} · ${current.label}` : current.label) : "Dashboard"}</p>
           <div className="flex shrink-0 items-center gap-2">
             {data?.balance && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-1.5 text-sm font-semibold sm:gap-2 sm:px-3">
@@ -373,10 +376,13 @@ function AdminPage() {
               <OrdersTab orders={data.orders} rate={data.usdToEur} />
             </div>
           )}
-          {data && section === "esim" && <EsimTab />}
-          {data && section === "esim-bestellungen" && <EsimSales provider={search.provider} />}
+          {data && section === "esim" && <EsimTab provider="legacy" />}
+          {data && section === "esim-bestellungen" && <EsimSales provider="legacy" locked />}
+          {data && section === "firsty" && <EsimTab provider="firsty" />}
+          {data && section === "firsty-bestellungen" && <EsimSales provider="firsty" locked />}
+          {data && section === "firsty-konto" && <EsimAccounts provider="firsty" locked />}
           {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} numbers={data.numbers} numbersError={data.numbersError} />}
-          {data && section === "esim-kunden" && <EsimAccounts provider={search.provider} />}
+          {data && section === "esim-kunden" && <EsimAccounts provider="legacy" locked />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "email-aliases" && <AliasTab aliasId={search.alias ?? null} />}
           {data && section === "whitelabel" && <WhitelabelTab />}

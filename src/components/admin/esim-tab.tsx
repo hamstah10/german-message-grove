@@ -14,15 +14,15 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AdminEsim, AdminEsimPlan } from "@/lib/esim-admin.server";
 import { getAdminEsim, orderFirstyEsimFn, setEsimPlanHiddenFn, setEsimPlanPriceFn } from "@/lib/esim.functions";
-import type { EsimVariant } from "@/lib/esim-providers/types";
+import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
 import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, FIRSTY_SANDBOX_PLAN_ID, volumeLabel, type EsimRegion, type FirstyPlan } from "@/lib/esim-rules";
 import { formatMoney, offerMargin, parsePriceToCents } from "@/lib/sms-rules";
 
 import { ProviderBadge, SandboxWarning, VariantSelect } from "./provider-badge";
 import { useAdminAction } from "./use-admin-action";
 
-/** The owner's eSIM area: connection state, every tariff with cost, sale price, margin and shop visibility. */
-export function EsimTab() {
+/** The owner's eSIM area for one provider: connection state, every tariff with cost, sale price, margin and shop visibility. */
+export function EsimTab({ provider }: { provider: ProviderId }) {
   const queryClient = useQueryClient();
   const load = useServerFn(getAdminEsim);
   const query = useQuery({ queryKey: ["admin", "esim"], queryFn: () => load() });
@@ -41,9 +41,28 @@ export function EsimTab() {
   const visible = plans.filter((plan) => !plan.hidden);
   const ownPrices = plans.filter((plan) => plan.ownPriceCents != null).length;
 
+  if (provider === "firsty") {
+    return (
+      <div className="space-y-5">
+        <h1 className="text-2xl font-bold sm:text-3xl">Firsty-Tarife</h1>
+        {query.isLoading && (
+          <div className="flex justify-center py-16">
+            <Loader2 className="size-6 animate-spin text-ink-soft" />
+          </div>
+        )}
+        {query.isError && (
+          <p role="alert" className="rounded-md bg-destructive/10 p-4 text-sm text-destructive">
+            Die Firsty-Tarife konnten nicht geladen werden. Bitte aktualisiere die Seite.
+          </p>
+        )}
+        {data && <FirstySection firsty={data.firsty} />}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold sm:text-3xl">eSIM-Tarife</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Legacy-Tarife</h1>
 
       {query.isLoading && (
         <div className="flex justify-center py-16">
@@ -134,8 +153,6 @@ export function EsimTab() {
               </div>
             )}
           </section>
-
-          <FirstySection firsty={data.firsty} />
         </>
       )}
     </div>
@@ -239,23 +256,46 @@ function PlanRow({
   );
 }
 
+/** Rows shown at once; Firsty's catalogue has thousands of plans. */
+const FIRSTY_SHOWN_PLANS = 200;
+
 /** The second provider's catalogue for the owner, with the order dialog. Nothing here is shown in the shop. */
 function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
   const [order, setOrder] = useState<FirstyPlan | null>(null);
   const [variant, setVariant] = useState<EsimVariant>("sandbox");
   const place = useAdminAction(useServerFn(orderFirstyEsimFn), { success: "Firsty-eSIM bestellt", onDone: () => setOrder(null) });
   const sandboxOnly = firsty.demo || !firsty.liveAllowed;
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLowerCase();
+  const matching = needle ? firsty.plans.filter((plan) => `${plan.name} ${plan.id}`.toLowerCase().includes(needle)) : firsty.plans;
+  const shownPlans = matching.slice(0, FIRSTY_SHOWN_PLANS);
 
   return (
     <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-labelledby="firsty-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="firsty-heading" className="text-xl font-semibold">Zweiter Provider</h2>
+        <h2 id="firsty-heading" className="text-xl font-semibold">Tarife</h2>
         <ProviderBadge provider="firsty" variant={firsty.liveAllowed ? null : "sandbox"} />
       </div>
       {sandboxOnly && <SandboxWarning className="mt-3" />}
       {firsty.demo && <p className="mt-3 text-sm text-muted-foreground">Firsty ist noch nicht verbunden: Du siehst nur den Sandbox-Tarif als Beispiel, eine Bestellung ist noch nicht möglich.</p>}
       {firsty.unavailable && <p role="alert" className="mt-3 text-sm text-destructive">Die Tarifliste von Firsty konnte nicht geladen werden.</p>}
       {!firsty.unavailable && firsty.plans.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Firsty meldet keine Tarife.</p>}
+      {firsty.plans.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Input
+            aria-label="Tarife suchen"
+            placeholder="Suchen, z. B. DE 10GB oder Tarif-ID"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="max-w-sm"
+          />
+          <p className="text-sm text-muted-foreground">
+            {matching.length > FIRSTY_SHOWN_PLANS
+              ? `${FIRSTY_SHOWN_PLANS} von ${matching.length} Tarifen angezeigt, grenze die Suche ein.`
+              : `${matching.length} von ${firsty.plans.length} Tarifen`}
+          </p>
+        </div>
+      )}
       {firsty.plans.length > 0 && (
         <div className="stack-table-wrap mt-3 overflow-x-auto">
           <Table className="stack-table">
@@ -266,7 +306,7 @@ function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {firsty.plans.map((plan) => (
+              {shownPlans.map((plan) => (
                 <TableRow key={plan.id}>
                   <TableCell data-label="Tarif" className="font-medium">{plan.name}</TableCell>
                   <TableCell data-label="Tarif-ID" className="break-all font-mono text-xs">{plan.id}</TableCell>
