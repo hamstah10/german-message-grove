@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Loader2, RotateCcw } from "lucide-react";
+import { Check, ChevronsUpDown, Globe, Loader2, RotateCcw } from "lucide-react";
 import { useState } from "react";
 
 import { Flag } from "@/components/flag";
@@ -9,13 +9,16 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AdminEsim, AdminEsimPlan, AdminFirstyPlan } from "@/lib/esim-admin.server";
 import { getAdminEsim, orderFirstyEsimFn, setEsimPlanHiddenFn, setEsimPlanPriceFn } from "@/lib/esim.functions";
 import type { EsimVariant, ProviderId } from "@/lib/esim-providers/types";
 import { ESIM_MARKUP_PERCENT, ESIM_REGION_NAMES, ESIM_REGIONS, FIRSTY_SANDBOX_PLAN_ID, volumeLabel, type EsimRegion, type FirstyPlan } from "@/lib/esim-rules";
+import { countryLabel } from "@/lib/format";
 import { formatMoney, offerMargin, parsePriceToCents } from "@/lib/sms-rules";
 
 import { ProviderBadge, SandboxWarning, VariantSelect } from "./provider-badge";
@@ -256,6 +259,66 @@ function PlanRow({
   );
 }
 
+/** Country picker with flags for the Firsty catalogue; "xx" collects plans that cover several countries. */
+function CountryFilter({ plans, value, onChange }: { plans: AdminFirstyPlan[]; value: string; onChange: (country: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const counts = new Map<string, number>();
+  for (const plan of plans) counts.set(plan.country, (counts.get(plan.country) ?? 0) + 1);
+  const countries = [...counts.entries()]
+    .filter(([code]) => code !== "xx" && /^[a-z]{2}$/.test(code))
+    .map(([code, count]) => ({ code, count, name: countryLabel(code, code.toUpperCase()) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
+  const multi = counts.get("xx") ?? 0;
+  const label = value === "all" ? "Alle Länder" : value === "xx" ? "Mehrere Länder" : countryLabel(value, value.toUpperCase());
+  const pick = (next: string) => {
+    onChange(next);
+    setOpen(false);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" role="combobox" aria-expanded={open} className="h-9 min-w-56 justify-between gap-2">
+          <span className="inline-flex items-center gap-2 truncate">
+            {value === "all" || value === "xx" ? <Globe className="size-4 text-muted-foreground" aria-hidden="true" /> : <Flag code={value} />}
+            {label}
+          </span>
+          <ChevronsUpDown className="size-4 opacity-50" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-0" align="start">
+        <Command>
+          <CommandInput placeholder="Land suchen" />
+          <CommandList className="max-h-80">
+            <CommandEmpty>Kein Land gefunden.</CommandEmpty>
+            <CommandGroup>
+              <CommandItem value="alle länder" onSelect={() => pick("all")}>
+                <Globe className="size-4 text-muted-foreground" aria-hidden="true" /> Alle Länder
+                <span className="ml-auto text-xs text-muted-foreground">{plans.length}</span>
+              </CommandItem>
+              {multi > 0 && (
+                <CommandItem value="mehrere länder regionen" onSelect={() => pick("xx")}>
+                  <Globe className="size-4 text-muted-foreground" aria-hidden="true" /> Mehrere Länder
+                  <span className="ml-auto text-xs text-muted-foreground">{multi}</span>
+                </CommandItem>
+              )}
+            </CommandGroup>
+            <CommandGroup heading="Länder">
+              {countries.map((entry) => (
+                <CommandItem key={entry.code} value={`${entry.name} ${entry.code}`} onSelect={() => pick(entry.code)}>
+                  <Flag code={entry.code} /> {entry.name}
+                  {value === entry.code && <Check className="size-4" aria-hidden="true" />}
+                  <span className="ml-auto text-xs text-muted-foreground">{entry.count}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** The owner's own sale price for one Firsty plan; Firsty's price list (API v3) names no purchase price. */
 function FirstyPrice({ plan, saving, onPrice }: { plan: AdminFirstyPlan; saving: boolean; onPrice: (priceCents: number | null) => void }) {
   const [price, setPrice] = useState(plan.ownPriceCents == null ? "" : euros(plan.ownPriceCents));
@@ -304,8 +367,11 @@ function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
   const setHidden = useAdminAction(useServerFn(setEsimPlanHiddenFn), { success: "Tarif geändert", onDone: onSaved });
   const sandboxOnly = firsty.demo || !firsty.liveAllowed;
   const [filter, setFilter] = useState("");
+  const [country, setCountry] = useState<string>("all");
   const needle = filter.trim().toLowerCase();
-  const matching = needle ? firsty.plans.filter((plan) => `${plan.name} ${plan.id}`.toLowerCase().includes(needle)) : firsty.plans;
+  const matching = firsty.plans
+    .filter((plan) => country === "all" || plan.country === country)
+    .filter((plan) => !needle || `${plan.name} ${plan.id} ${plan.coverage ?? ""}`.toLowerCase().includes(needle));
   const shownPlans = matching.slice(0, FIRSTY_SHOWN_PLANS);
 
   return (
@@ -320,6 +386,7 @@ function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
       {!firsty.unavailable && firsty.plans.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Firsty meldet keine Tarife.</p>}
       {firsty.plans.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
+          <CountryFilter plans={firsty.plans} value={country} onChange={setCountry} />
           <Input
             aria-label="Tarife suchen"
             placeholder="Suchen, z. B. DE 10GB oder Tarif-ID"
@@ -351,7 +418,12 @@ function FirstySection({ firsty }: { firsty: AdminEsim["firsty"] }) {
                     <span className="block break-all font-mono text-xs font-normal text-muted-foreground">{plan.id}</span>
                     {plan.id === FIRSTY_SANDBOX_PLAN_ID && <ProviderBadge provider="firsty" variant="sandbox" />}
                   </TableCell>
-                  <TableCell data-label="Gebiet">{plan.coverage ?? plan.country.toUpperCase()}</TableCell>
+                  <TableCell data-label="Gebiet">
+                    <span className="inline-flex items-center gap-2">
+                      {/^[a-z]{2}$/.test(plan.country) && plan.country !== "xx" ? <Flag code={plan.country} /> : <Globe className="size-4 text-muted-foreground" aria-hidden="true" />}
+                      {plan.country === "xx" ? plan.coverage ?? "Mehrere Länder" : countryLabel(plan.country, plan.coverage ?? plan.country.toUpperCase())}
+                    </span>
+                  </TableCell>
                   <TableCell data-label="Datenvolumen">{plan.gb === null ? "–" : volumeLabel(plan.gb)}</TableCell>
                   <TableCell data-label="Laufzeit">{plan.days === null ? "–" : `${plan.days} Tage`}</TableCell>
                   <TableCell data-label="Einkauf">{plan.costCents === null ? "–" : `${(plan.costCents / 100).toFixed(2).replace(".", ",")} ${plan.currency ?? ""}`}</TableCell>
