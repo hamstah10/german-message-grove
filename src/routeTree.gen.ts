@@ -21,6 +21,7 @@ import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as RegelnRouteImport } from './routes/regeln'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SecretsRouteImport } from './routes/secrets'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as ATokenRouteImport } from './routes/a.$token'
 import { Route as BeraterSmsNummerRouteImport } from './routes/berater_.sms-nummer'
@@ -91,6 +92,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SecretsRoute = SecretsRouteImport.update({
   id: '/secrets',
   path: '/secrets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/secrets': typeof SecretsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/a/$token': typeof ATokenRoute
   '/berater/sms-nummer': typeof BeraterSmsNummerRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/secrets': typeof SecretsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/a/$token': typeof ATokenRoute
   '/berater/sms-nummer': typeof BeraterSmsNummerRoute
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/secrets': typeof SecretsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/a/$token': typeof ATokenRoute
   '/berater_/sms-nummer': typeof BeraterSmsNummerRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/secrets'
+    | '/sitemap.xml'
     | '/admin'
     | '/a/$token'
     | '/berater/sms-nummer'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/secrets'
+    | '/sitemap.xml'
     | '/admin'
     | '/a/$token'
     | '/berater/sms-nummer'
@@ -299,6 +310,7 @@ export interface FileRouteTypes {
     | '/regeln'
     | '/reset-password'
     | '/secrets'
+    | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/a/$token'
     | '/berater_/sms-nummer'
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   RegelnRoute: typeof RegelnRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SecretsRoute: typeof SecretsRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ATokenRoute: typeof ATokenRoute
   BeraterSmsNummerRoute: typeof BeraterSmsNummerRoute
   ETokenRoute: typeof ETokenRoute
@@ -423,6 +436,13 @@ declare module '@tanstack/react-router' {
       path: '/secrets'
       fullPath: '/secrets'
       preLoaderRoute: typeof SecretsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -536,6 +556,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegelnRoute: RegelnRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SecretsRoute: SecretsRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   ATokenRoute: ATokenRoute,
   BeraterSmsNummerRoute: BeraterSmsNummerRoute,
   ETokenRoute: ETokenRoute,

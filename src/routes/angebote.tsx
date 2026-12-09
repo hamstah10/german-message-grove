@@ -19,6 +19,7 @@ import { countryLabel } from "@/lib/format";
 import { DURATIONS, durationLabel, formatMoney } from "@/lib/sms-rules";
 import { catalogQuery } from "@/lib/shop-queries";
 import type { PublicOffer } from "@/lib/shop.server";
+import { pageSeo } from "@/lib/seo";
 
 // The number catalogue ships no og:image, so serve-time hosting can inject the
 // project's social preview (explicit og:image or latest screenshot).
@@ -66,7 +67,9 @@ export const Route = createFileRoute("/angebote")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/angebote").meta,
     ],
+    links: pageSeo("/angebote").links,
   }),
   component: Index,
   errorComponent: CatalogError,

@@ -25,10 +25,32 @@ import { Button } from "@/components/ui/button";
 import { ESIM_REGION_NAMES, featuredEsimPlan, volumeLabel } from "@/lib/esim-rules";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
 import { formatMoney } from "@/lib/sms-rules";
+import { pageSeo, SITE_URL } from "@/lib/seo";
 
 const title = "smsFUX – SMS Nummer, eSIM, Alias E-Mail & Secrets";
 const description =
   "SMS Nummern, eSIM-Datenpakete, E-Mail-Adressen auf Zeit und smsFUX Secrets: Einmal-Geheimnisse mit Whitelabel-Abo und eigener Domain.";
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "smsFUX",
+      url: `${SITE_URL}/`,
+      logo: `${SITE_URL}/smsfux-icon-512.png`,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "smsFUX",
+      url: `${SITE_URL}/`,
+      inLanguage: "de-DE",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ],
+};
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { produkt?: "esim" | "alias" | "secrets" } =>
@@ -41,7 +63,10 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/").meta,
     ],
+    links: pageSeo("/").links,
+    scripts: [{ type: "application/ld+json", children: JSON.stringify(structuredData) }],
   }),
   component: LandingPage,
   notFoundComponent: () => <p className="p-8 text-center">Seite nicht gefunden.</p>,

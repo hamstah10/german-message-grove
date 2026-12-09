@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Check, Globe2, Link2, LockKeyhole, Palette, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WhitelabelInquiryForm } from "@/components/whitelabel-inquiry-form";
+import { pageSeo } from "@/lib/seo";
 
 const title = "smsFUX Secrets – One-Time-Secret mit eigener Domain";
 const description = "Vertrauliche Informationen einmalig per Link teilen. smsFUX Secrets gibt es auch als Whitelabel-Lösung im Abo mit eigener Domain.";
@@ -15,7 +16,8 @@ export const Route = createFileRoute("/secrets")({
     { property: "og:description", content: description },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
-  ] }),
+    ...pageSeo("/secrets").meta,
+  ], links: pageSeo("/secrets").links }),
   component: SecretsPage,
 });
 

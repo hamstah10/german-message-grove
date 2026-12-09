@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { LegalPage, LegalSection, OperatorAddress, OperatorEmail } from "@/components/legal-page";
 import { CARD_PAYMENTS_ENABLED } from "@/lib/sms-rules";
+import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/datenschutz")({
   head: () => ({
@@ -19,7 +20,9 @@ export const Route = createFileRoute("/datenschutz")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/datenschutz").meta,
     ],
+    links: pageSeo("/datenschutz").links,
   }),
   component: PrivacyPage,
 });
