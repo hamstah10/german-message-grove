@@ -3,7 +3,7 @@
 import { esimInfoSchema, esimOrderSchema, type EsimInfo } from "@/lib/esim-account";
 import { checkFirstyOrder, firstyLiveAllowed, FIRSTY_SANDBOX_PLAN_ID, FIRSTY_SANDBOX_WARNING, type ProviderPlan } from "@/lib/esim-rules";
 
-import { firstyConfigured, firstyConnection } from "@/lib/direct-connection.server";
+import { firstyConfigured, firstyConnection, firstyDirectMode } from "@/lib/direct-connection.server";
 
 import { EsimProviderError, type BuyerEsim, type EsimProvider, type EsimVariant, type ProviderOrder, type ProviderRef } from "./types";
 
@@ -137,6 +137,20 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
+/** API v3 has no account-wide eSIM list: walk the profiles and collect their eSIMs, capped at ORDER_LIMIT + 1. */
+async function directEsimList(): Promise<{ data: unknown[]; hasMore: boolean }> {
+  const profiles = list(await request("GET", `/profiles?limit=${ORDER_LIMIT}`), "data", "items", "profiles").map(record);
+  const rows: unknown[] = [];
+  for (const profile of profiles) {
+    const profileReference = pick(profile, "profileReference", "reference", "id");
+    if (!profileReference) continue;
+    const esims = list(await request("GET", `/profiles/${encodeURIComponent(profileReference)}/esims?limit=${ORDER_LIMIT}`), "data", "items", "esims");
+    for (const esim of esims) rows.push({ profileReference, ...record(esim) });
+    if (rows.length > ORDER_LIMIT) break;
+  }
+  return { data: rows, hasMore: rows.length > ORDER_LIMIT || profiles.length >= ORDER_LIMIT };
+}
+
 export const firstyProvider: EsimProvider = {
   id: "firsty",
   configured,
@@ -147,7 +161,8 @@ export const firstyProvider: EsimProvider = {
       const example: ProviderPlan = { planReference: FIRSTY_SANDBOX_PLAN_ID, name: "Singapur 50 GB · 30 Tage (Beispiel)" };
       return { plans: [example], demo: true };
     }
-    const answer = await request("GET", "/catalog/package-plans");
+    // API v3 (direct) names the catalogue /catalog/packages; the Lovable gateway keeps /catalog/package-plans.
+    const answer = await request("GET", firstyDirectMode() ? "/catalog/packages" : "/catalog/package-plans");
     const plans = list(answer, "data", "items", "packagePlans", "plans");
     if (plans.length === 0 && !Array.isArray(answer) && !record(answer)["data"]) throw new EsimProviderError(200, "Firsty hat eine unerwartete Tarifliste gesendet");
     return { plans: plans.map(record), demo: false };
@@ -205,7 +220,7 @@ export const firstyProvider: EsimProvider = {
 
   async listOrders(): Promise<{ orders: ProviderOrder[]; demo: boolean; truncated: boolean }> {
     if (!configured()) return { orders: [], demo: true, truncated: false };
-    const answer = await request("GET", `/esims?limit=${ORDER_LIMIT}`);
+    const answer = firstyDirectMode() ? await directEsimList() : await request("GET", `/esims?limit=${ORDER_LIMIT}`);
     const rows = list(answer, "data", "items", "esims").map(record);
     const root = record(answer);
     const paging = { ...record(root["pagination"]), ...record(root["meta"]) };

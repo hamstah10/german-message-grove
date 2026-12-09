@@ -109,6 +109,11 @@ function firstyDirect(): { baseUrl: string; clientId: string; clientSecret: stri
   };
 }
 
+/** True when Firsty is reached directly (API v3) instead of through the Lovable gateway. */
+export function firstyDirectMode(): boolean {
+  return Boolean(firstyDirect());
+}
+
 export function firstyConfigured(): boolean {
   return Boolean(firstyDirect() || (env("LOVABLE_API_KEY") && env("UDC_FIRSTY_API_KEY")));
 }
