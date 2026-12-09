@@ -152,6 +152,16 @@ async function allPages(path: string, max: number): Promise<unknown[]> {
   return rows;
 }
 
+/** The v3 catalogue takes ~30 page calls; it changes rarely, so it is kept for a few minutes per server process. */
+const CATALOGUE_TTL_MS = 10 * 60_000;
+let catalogueCache: { rows: unknown[]; at: number } | null = null;
+async function cachedCatalogue(): Promise<unknown[]> {
+  if (catalogueCache && Date.now() - catalogueCache.at < CATALOGUE_TTL_MS) return catalogueCache.rows;
+  const rows = await allPages("/catalog/packages", 5_000);
+  catalogueCache = { rows, at: Date.now() };
+  return rows;
+}
+
 /** API v3 has no account-wide eSIM list: walk the profiles and collect their eSIMs, capped at ORDER_LIMIT + 1. */
 async function directEsimList(): Promise<{ data: unknown[]; hasMore: boolean }> {
   const profiles = (await allPages("/profiles", ORDER_LIMIT + 1)).map(record);
@@ -177,7 +187,7 @@ export const firstyProvider: EsimProvider = {
       return { plans: [example], demo: true };
     }
     // API v3 (direct) names the catalogue /catalog/packages; the Lovable gateway keeps /catalog/package-plans.
-    const answer = firstyDirectMode() ? { data: await allPages("/catalog/packages", 5_000) } : await request("GET", "/catalog/package-plans");
+    const answer = firstyDirectMode() ? { data: await cachedCatalogue() } : await request("GET", "/catalog/package-plans");
     const plans = list(answer, "data", "items", "packagePlans", "plans");
     if (plans.length === 0 && !Array.isArray(answer) && !record(answer)["data"]) throw new EsimProviderError(200, "Firsty hat eine unerwartete Tarifliste gesendet");
     return { plans: plans.map(record), demo: false };
