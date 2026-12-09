@@ -9,7 +9,8 @@ export const FIRSTY_SANDBOX_WARNING = "Sandbox-eSIM von Firsty — kann nicht au
 /** The only plan a sandbox eSIM accepts. */
 export const FIRSTY_SANDBOX_PLAN_ID = "SG050GB030DGLN";
 export const FIRSTY_LIVE_BLOCKED = "Firsty travel_ota ist in dieser Umgebung gesperrt";
-export const FIRSTY_PLAN_ID_PATTERN = /^[A-Z]{2}\d{3,}[A-Z]{2,}\d*[A-Z]*$/;
+// Coded IDs such as `SG050GB030DGLN`, or the opaque plan references of API v3 such as `LBKC9EPPU3JNYN`.
+export const FIRSTY_PLAN_ID_PATTERN = /^(?:[A-Z]{2}\d{3,}[A-Z]{2,}\d*[A-Z]*|(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12,16})$/;
 
 /** The provider a tariff belongs to, read from the shape of its ID (for example `SG050GB030DGLN`). */
 export function providerForPlanId(planId: string): ProviderId {
@@ -97,6 +98,8 @@ export interface FirstyPlan {
   currency: string | null;
   /** The shop region this plan would be sold under, or null when it is outside the shop's regions. */
   region: EsimRegion | null;
+  /** Coverage name from the price list (API v3), e.g. "Andorra" or "Europe". */
+  coverage?: string | null;
 }
 
 function nested(plan: ProviderPlan, key: string): Record<string, unknown> {
@@ -117,16 +120,25 @@ export function parseFirstyPlan(plan: ProviderPlan): FirstyPlan | null {
   const amount = positive(price["amount"], price["value"], plan["price"], plan["priceAmount"], plan["cost"]);
   const currency = text(price["currency"]) || text(plan["currency"]) || text(plan["priceCurrency"]);
   const megabytes = positive(plan["dataMb"], plan["dataAllowanceMb"], plan["dataMB"]);
-  const country = (coded?.[1] ?? id.slice(0, 2)).toLowerCase();
+  // API v3: { allowance: { unit: "mb", count }, validity: { unit: "day", count }, coverage: { regionName, countryCodes } }.
+  const allowance = nested(plan, "allowance");
+  const validity = nested(plan, "validity");
+  const coverage = nested(plan, "coverage");
+  const allowanceMb = text(allowance["unit"]).toLowerCase() === "mb" ? positive(allowance["count"]) : text(allowance["unit"]).toLowerCase() === "gb" ? (positive(allowance["count"]) ?? 0) * 1000 || null : null;
+  const validityDays = text(validity["unit"]).toLowerCase().startsWith("day") ? positive(validity["count"]) : null;
+  const codes = Array.isArray(coverage["countryCodes"]) ? coverage["countryCodes"].map(text).filter((code) => /^[A-Z]{2}$/i.test(code)) : [];
+  const regionName = text(coverage["regionName"]);
+  const country = ((codes.length === 1 ? codes[0] : undefined) ?? coded?.[1] ?? (codes.length > 1 ? "xx" : id.slice(0, 2))).toLowerCase();
   return {
     id,
     name: text(plan["name"]) || text(plan["title"]) || text(plan["displayName"]) || id,
     country,
-    days: positive(plan["validityDays"], plan["durationDays"], plan["days"], nested(plan, "validity")["days"]) ?? (coded ? Number(coded[3]) : null),
-    gb: positive(plan["dataGb"], plan["dataAllowanceGb"], plan["dataGB"]) ?? (megabytes ? megabytes / 1024 : null) ?? (coded ? Number(coded[2]) : null),
+    days: positive(plan["validityDays"], plan["durationDays"], plan["days"], validity["days"]) ?? validityDays ?? (coded ? Number(coded[3]) : null),
+    gb: positive(plan["dataGb"], plan["dataAllowanceGb"], plan["dataGB"]) ?? (megabytes ? megabytes / 1024 : null) ?? (allowanceMb ? allowanceMb / 1000 : null) ?? (coded ? Number(coded[2]) : null),
+    coverage: regionName || null,
     costCents: amount === null ? null : Math.round(amount * 100),
     currency: currency ? currency.toUpperCase() : null,
-    region: country === "de" ? "de" : country === "eu" ? "eu" : null,
+    region: country === "de" ? "de" : country === "eu" || /\beurop/i.test(regionName) ? "eu" : null,
   };
 }
 
@@ -134,10 +146,12 @@ export function parseFirstyPlan(plan: ProviderPlan): FirstyPlan | null {
  *  Without `provider` the legacy partner's format is read, exactly as before. */
 export function parseProviderPlan(plan: ProviderPlan, provider: ProviderId = "legacy"): EsimPlanCost | null {
   if (provider === "firsty") {
-    // Sold only with a stated euro price, whole days and a shop region; anything unclear is not offered.
+    // Sold only with whole days, a volume and a shop region. API v3 states no purchase price: then the cost is 0
+    // and the shop sells the plan only at the owner's own price (see loadShopCatalogue).
     const parsed = parseFirstyPlan(plan);
-    if (!parsed || !isEsimPlanId(parsed.id) || !parsed.region || parsed.currency !== "EUR" || !parsed.costCents || !parsed.gb || !parsed.days || !Number.isInteger(parsed.days)) return null;
-    return { id: parsed.id, region: parsed.region, days: parsed.days, gb: parsed.gb, costCents: parsed.costCents };
+    if (!parsed || !isEsimPlanId(parsed.id) || !parsed.region || !parsed.gb || !parsed.days || !Number.isInteger(parsed.days)) return null;
+    if (parsed.costCents !== null && parsed.currency !== "EUR") return null;
+    return { id: parsed.id, region: parsed.region, days: parsed.days, gb: parsed.gb, costCents: parsed.costCents ?? 0 };
   }
   const id = text(plan["id"]);
   if (!isEsimPlanId(id)) return null;

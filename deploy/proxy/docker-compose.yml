@@ -1,0 +1,19 @@
+# Variante "Weiterleitung": sms.safealias.xyz -> Lovable-App.
+# Lovable hostet App, Datenbank und alle Schnittstellen; der VPS liefert nur die Domain aus.
+# Start:  cd deploy/proxy && docker compose up -d
+name: smsfux-web
+
+services:
+  smsfux-proxy:
+    image: caddy:2-alpine
+    container_name: smsfux-proxy
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.smsfux-web.rule=Host(`${SMSFUX_DOMAIN:-sms.safealias.xyz}`)
+      - traefik.http.routers.smsfux-web.entrypoints=websecure
+      - traefik.http.routers.smsfux-web.tls=true
+      - traefik.http.routers.smsfux-web.tls.certresolver=letsencrypt
+      - traefik.http.services.smsfux-web.loadbalancer.server.port=80

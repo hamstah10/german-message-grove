@@ -1,6 +1,6 @@
-// Temp Number REST API through the Lovable connector gateway. Server only.
+// Temp Number REST API, directly with TEMP_NUMBER_API_KEY or through the Lovable connector gateway. Server only.
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_temp_number";
+import { resolveConnection, TEMP_NUMBER } from "@/lib/direct-connection.server";
 
 export class TempNumberError extends Error {
   readonly status: number;
@@ -78,9 +78,8 @@ interface CallOptions {
 }
 
 async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env["UDC_TEMP_NUMBER_API_KEY"];
-  if (!lovableKey || !connectionKey) {
+  const connection = resolveConnection(TEMP_NUMBER);
+  if (!connection) {
     throw new TempNumberError({
       status: 0,
       code: "not_configured",
@@ -88,14 +87,13 @@ async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
     });
   }
 
-  const url = new URL(GATEWAY_URL + path);
+  const url = new URL(connection.baseUrl + path);
   for (const [key, value] of Object.entries(options.query ?? {})) {
     url.searchParams.set(key, value);
   }
 
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${lovableKey}`,
-    "X-Connection-Api-Key": connectionKey,
+    ...connection.headers,
     Accept: "application/json",
   };
   if (options.body) headers["Content-Type"] = "application/json";

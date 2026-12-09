@@ -40,8 +40,9 @@ export async function loadShopCatalogue(): Promise<{ entries: ShopEsimEntry[]; d
       for (const raw of (await listProviderPlans("firsty")).plans) {
         const plan = parseProviderPlan(raw, "firsty");
         const setting = plan && settings.get(plan.id);
-        // Opt-in: a plan of the second provider is sold only after the owner saved a setting for it.
-        const shown = plan && setting && shopEsimPlan(plan, setting);
+        // Opt-in: a plan of the second provider is sold only after the owner saved a setting for it,
+        // and without a stated purchase price only at the owner's own price.
+        const shown = plan && setting && (plan.costCents > 0 || setting.priceCents != null) && shopEsimPlan(plan, setting);
         if (plan && shown && !entries.some((entry) => entry.plan.id === plan.id)) entries.push({ plan, shown, provider: "firsty" });
       }
     } catch (error) {
@@ -59,21 +60,34 @@ export interface AdminEsimPlan extends EsimPlanCost {
   hidden: boolean;
 }
 
+/** A plan of the second provider with the owner's settings: own sale price, shop visibility, and whether the shop can show it at all. */
+export interface AdminFirstyPlan extends FirstyPlan {
+  ownPriceCents: number | null;
+  hidden: boolean;
+  /** True when the plan fits a shop region with whole days and a volume, so it can appear in the shop. */
+  shopable: boolean;
+}
+
 export interface AdminEsim {
   plans: AdminEsimPlan[];
   /** True while the list is example data because no provider access is connected yet. */
   demo: boolean;
   unavailable: boolean;
   /** The second provider's catalogue for the owner; `liveAllowed` says whether real (travel_ota) eSIMs may be ordered. */
-  firsty: { plans: FirstyPlan[]; demo: boolean; unavailable: boolean; liveAllowed: boolean };
+  firsty: { plans: AdminFirstyPlan[]; demo: boolean; unavailable: boolean; liveAllowed: boolean };
 }
 
-async function loadFirstyCatalogue(): Promise<AdminEsim["firsty"] & { shopPlans: EsimPlanCost[] }> {
+async function loadFirstyCatalogue(settings: Map<string, EsimPlanSetting>): Promise<AdminEsim["firsty"] & { shopPlans: EsimPlanCost[] }> {
   const liveAllowed = firstyLiveAllowed();
   try {
     const { plans, demo } = await listProviderPlans("firsty");
     return {
-      plans: plans.flatMap((plan) => parseFirstyPlan(plan) ?? []),
+      plans: plans.flatMap((plan) => {
+        const parsed = parseFirstyPlan(plan);
+        if (!parsed) return [];
+        const setting = settings.get(parsed.id);
+        return [{ ...parsed, ownPriceCents: setting?.priceCents ?? null, hidden: setting?.hidden ?? true, shopable: parseProviderPlan(plan, "firsty") !== null }];
+      }),
       shopPlans: demo ? [] : plans.flatMap((plan) => parseProviderPlan(plan, "firsty") ?? []),
       demo, unavailable: false, liveAllowed,
     };
@@ -85,7 +99,7 @@ async function loadFirstyCatalogue(): Promise<AdminEsim["firsty"] & { shopPlans:
 
 export async function loadAdminEsim(supabase: Client): Promise<AdminEsim> {
   const settings = await loadEsimSettings(supabase);
-  const { shopPlans, ...firsty } = await loadFirstyCatalogue();
+  const { shopPlans, ...firsty } = await loadFirstyCatalogue(settings);
   const row = (parsed: EsimPlanCost, provider: ProviderId): AdminEsimPlan => {
     const setting = settings.get(parsed.id);
     return {

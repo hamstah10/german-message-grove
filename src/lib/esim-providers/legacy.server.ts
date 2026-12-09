@@ -5,28 +5,27 @@ import { z } from "zod";
 import { esimCustomerSchema, esimInfoSchema, esimOrderSchema, type EsimCustomer, type EsimInfo, type EsimOrder } from "@/lib/esim-account";
 import { issuedIccid, type ProviderPlan } from "@/lib/esim-rules";
 
+import { ESIM_PARTNER, resolveConnection } from "@/lib/direct-connection.server";
+
 import { EsimProviderError, NO_ESIM_ISSUED_STATUS, type BuyerEsim, type EsimProvider, type ProviderRef } from "./types";
 
-// Slug of the custom connector that holds the partner token (sent as the `token` query parameter).
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_esim_partner";
-const CONNECTION_KEY_ENV = "UDC_ESIM_PARTNER_API_KEY";
+// Partner token: on the gateway the custom connector `udc_esim_partner` adds it; directly it is ESIM_PARTNER_API_KEY.
 
 function configured(): boolean {
-  return Boolean(process.env["LOVABLE_API_KEY"] && process.env[CONNECTION_KEY_ENV]);
+  return Boolean(resolveConnection(ESIM_PARTNER));
 }
 
 async function call<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env[CONNECTION_KEY_ENV];
-  if (!lovableKey || !connectionKey) throw new EsimProviderError(0, "eSIM provider is not configured");
+  const connection = resolveConnection(ESIM_PARTNER);
+  if (!connection) throw new EsimProviderError(0, "eSIM provider is not configured");
 
-  const url = new URL(GATEWAY_URL + path);
+  const url = new URL(connection.baseUrl + path);
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": connectionKey, Accept: "application/json" },
+      headers: { ...connection.headers, Accept: "application/json" },
       signal: AbortSignal.timeout(20_000),
     });
   } catch (error) {

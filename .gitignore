@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# VPS-Geheimnisse
+deploy/.env.production
+deploy/.env

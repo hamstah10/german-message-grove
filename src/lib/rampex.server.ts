@@ -1,6 +1,6 @@
-// Rampex Merchant API through the Lovable connector gateway, plus webhook signature check. Server only.
+// Rampex Merchant API, directly (RAMPEX_API_URL + RAMPEX_API_KEY) or through the Lovable connector gateway, plus webhook signature check. Server only.
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_rampex";
+import { RAMPEX, resolveConnection } from "@/lib/direct-connection.server";
 
 export interface RampexLink {
   linkId: string;
@@ -15,23 +15,17 @@ export interface RampexStatus {
 
 /** Rampex is offered only when links can be created and payments can be confirmed. */
 export function isRampexConfigured(): boolean {
-  return Boolean(
-    process.env["LOVABLE_API_KEY"] &&
-    process.env["UDC_RAMPEX_API_KEY"] &&
-    process.env["RAMPEX_WEBHOOK_SECRET"],
-  );
+  return Boolean(resolveConnection(RAMPEX) && process.env["RAMPEX_WEBHOOK_SECRET"]);
 }
 
 async function call(path: string, init: { method: "GET" | "POST"; body?: unknown }) {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env["UDC_RAMPEX_API_KEY"];
-  if (!lovableKey || !connectionKey) throw new Error("Rampex connection is not configured");
+  const connection = resolveConnection(RAMPEX);
+  if (!connection) throw new Error("Rampex connection is not configured");
 
-  const response = await fetch(GATEWAY_URL + path, {
+  const response = await fetch(connection.baseUrl + path, {
     method: init.method,
     headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connectionKey,
+      ...connection.headers,
       Accept: "application/json",
       ...(init.body ? { "Content-Type": "application/json" } : {}),
     },
