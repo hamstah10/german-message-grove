@@ -97,6 +97,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      // Google Search Console ownership verification
+      { name: "google-site-verification", content: "ApI9iPBpytZiQg2XPLqe0lyJSdQhj-FR8ONUQOGlG2I" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
