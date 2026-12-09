@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, MessageSquareText } from "lucide-react";
 import { ProductAdvisor } from "@/components/product-advisor";
 import { SmsCodeExample } from "@/components/sms-code-example";
+import { pageSeo } from "@/lib/seo";
 
 const title = "SMS Nummer selbst auswählen – smsFUX Berater";
 const description = "Wähle Schritt für Schritt Dienst, Land, Nummerntyp und Laufzeit deiner privaten SMS Nummer für OTP und Bestätigungscodes.";
@@ -15,7 +16,9 @@ export const Route = createFileRoute("/berater_/sms-nummer")({
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/berater/sms-nummer").meta,
     ],
+    links: pageSeo("/berater/sms-nummer").links,
   }),
   component: SmsNumberPage,
 });

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/regeln")({
   head: () => ({
@@ -16,7 +17,9 @@ export const Route = createFileRoute("/regeln")({
       },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/regeln").meta,
     ],
+    links: pageSeo("/regeln").links,
   }),
   component: RulesPage,
 });

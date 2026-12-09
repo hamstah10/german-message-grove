@@ -97,6 +97,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      // Google Search Console ownership verification
+      { name: "google-site-verification", content: "ApI9iPBpytZiQg2XPLqe0lyJSdQhj-FR8ONUQOGlG2I" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -107,6 +109,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap",
+      },
+    ],
+    scripts: [
+      // Google Tag Manager
+      { src: "https://www.googletagmanager.com/gtm.js?id=GTM-5WZBNS45", async: true },
+      {
+        children:
+          "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());",
       },
     ],
   }),

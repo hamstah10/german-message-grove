@@ -6,6 +6,7 @@ import { EsimWizard, type EsimSearch } from "@/components/esim-wizard";
 import { isEsimPlanId } from "@/lib/esim-rules";
 import { formatMoney } from "@/lib/sms-rules";
 import { esimCatalogueQuery } from "@/lib/shop-queries";
+import { pageSeo } from "@/lib/seo";
 
 const title = "eSIM für Deutschland und Europa – smsFUX";
 const description = "smsFUX eSIM: mobiles Internet für Deutschland und Europa. Datenpakete nach Volumen und Laufzeit vergleichen.";
@@ -30,7 +31,9 @@ export const Route = createFileRoute("/esim")({
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/esim").meta,
     ],
+    links: pageSeo("/esim").links,
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(esimCatalogueQuery),
   errorComponent: EsimError,

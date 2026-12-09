@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { LegalPage, LegalSection, OperatorAddress, OperatorEmail } from "@/components/legal-page";
 import { OPERATOR } from "@/lib/legal";
+import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/impressum")({
   head: () => ({
@@ -12,7 +13,9 @@ export const Route = createFileRoute("/impressum")({
       { property: "og:description", content: "Anbieter und Kontakt von smsFUX." },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/impressum").meta,
     ],
+    links: pageSeo("/impressum").links,
   }),
   component: ImprintPage,
 });

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Compass, ShieldCheck } from "lucide-react";
 import { ProductAdvisor } from "@/components/product-advisor";
 import { SmsCodeExample } from "@/components/sms-code-example";
+import { pageSeo } from "@/lib/seo";
 
 const title = "SMS-OTP und eSIM Berater – smsFUX";
 const description = "Finde deine private SMS Nummer für OTP und SMS-Bestätigungscodes, zum Beispiel für WhatsApp, Telegram und Google, oder dein passendes eSIM-Datenpaket.";
@@ -15,7 +16,9 @@ export const Route = createFileRoute("/berater")({
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/berater").meta,
     ],
+    links: pageSeo("/berater").links,
   }),
   component: AdvisorPage,
 });

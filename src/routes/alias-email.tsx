@@ -7,6 +7,7 @@ import { AliasExample } from "@/components/alias-example";
 import { ALIAS_DURATIONS } from "@/lib/alias-email";
 import { OPERATOR } from "@/lib/legal";
 import { aliasShopQuery } from "@/lib/shop-queries";
+import { pageSeo } from "@/lib/seo";
 
 const title = "Alias E-Mail – E-Mail-Adresse auf Zeit | smsFUX";
 const description =
@@ -28,7 +29,9 @@ export const Route = createFileRoute("/alias-email")({
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...pageSeo("/alias-email").meta,
     ],
+    links: pageSeo("/alias-email").links,
   }),
   component: AliasEmailPage,
 });
