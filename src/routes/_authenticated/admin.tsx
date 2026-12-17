@@ -11,6 +11,7 @@ import {
   Mail,
   Menu,
   MessageSquareText,
+  Package,
   Phone,
   Receipt,
   RefreshCw,
@@ -36,6 +37,7 @@ import { EsimSales } from "@/components/admin/esim-sales";
 import { EsimTab } from "@/components/admin/esim-tab";
 import { EmailTab } from "@/components/admin/email-tab";
 import { InboxTab } from "@/components/admin/inbox-tab";
+import { MiniAppTab } from "@/components/admin/mini-app-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
@@ -63,6 +65,7 @@ const SECTIONS = [
   { key: "email", label: "Private E-Mail", group: "Nummern", icon: Mail },
   { key: "bestellungen", label: "Bestellungen", group: "Shop", icon: Receipt },
   { key: "angebote", label: "Angebote", group: "Shop", icon: Tag },
+  { key: "mini-app", label: "Leistungen & Pakete", group: "Telegram-Mini-App", icon: Package },
   { key: "kunden", label: "Kunden", group: "Kunden", icon: Users },
   { key: "esim", label: "Tarife & Preise", group: "eSIM · Legacy", icon: Smartphone },
   { key: "esim-bestellungen", label: "Verkäufe", group: "eSIM · Legacy", icon: Receipt },
@@ -385,6 +388,7 @@ function AdminPage() {
           {data && section === "esim-kunden" && <EsimAccounts provider="legacy" locked />}
           {data && section === "esim-assistent" && <EsimAssistant />}
           {data && section === "email-aliases" && <AliasTab aliasId={search.alias ?? null} />}
+          {data && section === "mini-app" && <MiniAppTab />}
           {data && section === "whitelabel" && <WhitelabelTab />}
           {data && section === "angebote" && (
             <div className="space-y-5">
