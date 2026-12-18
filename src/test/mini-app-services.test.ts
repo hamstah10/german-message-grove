@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { AdminEsim } from "@/lib/esim-admin.server";
 import {
   applyCustomerPrices,
+  esimItemOptions,
+  miniAppServiceSchema,
   normalizePhone,
   parseCustomerPricesForm,
   parseMiniAppServiceForm,
+  searchItemOptions,
+  serviceItemOptions,
+  type MiniAppService,
 } from "@/lib/mini-app-services";
 
 const form = (price: string, name = "Paket") =>
@@ -66,5 +72,117 @@ describe("own prices per phone number", () => {
     expect(applyCustomerPrices(services, { a: 700, b: 900 }).map((s) => s.priceCents)).toEqual([
       700, 900, 300,
     ]);
+  });
+});
+
+describe("package contents", () => {
+  const firsty = (id: string, country: string, gb: number, coverage: string | null = null) => ({
+    id,
+    name: `Firsty ${id}`,
+    country,
+    days: 30,
+    gb,
+    costCents: null,
+    currency: null,
+    region: country === "de" ? ("de" as const) : null,
+    coverage,
+    ownPriceCents: null,
+    hidden: true,
+    shopable: false,
+  });
+  const esim: AdminEsim = {
+    plans: [
+      {
+        id: "de-5",
+        region: "de",
+        days: 7,
+        gb: null,
+        costCents: 300,
+        provider: "legacy",
+        standardPriceCents: 600,
+        ownPriceCents: null,
+        hidden: false,
+      },
+      // The shop list repeats plans of the second provider; they must not appear twice.
+      {
+        id: "DE050GB030DGLN",
+        region: "de",
+        days: 30,
+        gb: 5,
+        costCents: 0,
+        provider: "firsty",
+        standardPriceCents: 0,
+        ownPriceCents: null,
+        hidden: true,
+      },
+    ],
+    demo: false,
+    unavailable: false,
+    firsty: {
+      plans: [
+        firsty("DE050GB030DGLN", "de", 5),
+        firsty("ES150GB030DGLN", "es", 15),
+        firsty("ES050GB030DGLN", "es", 5),
+        firsty("LBKC9EPPU3JNYN", "xx", 1, "Balkan"),
+      ],
+      demo: false,
+      unavailable: false,
+      liveAllowed: false,
+    },
+  };
+  const labels = (options: { item: { label: string } }[]) => options.map((o) => o.item.label);
+
+  it("lists the tariffs of every provider once, without naming the provider to customers", () => {
+    expect(labels(esimItemOptions(esim))).toEqual([
+      "eSIM Deutschland, Unbegrenzt, 7 Tage",
+      "eSIM Deutschland, 5 GB, 30 Tage",
+      "eSIM Spanien, 15 GB, 30 Tage",
+      "eSIM Spanien, 5 GB, 30 Tage",
+      "eSIM Balkan, 1 GB, 30 Tage",
+    ]);
+  });
+  it("leaves out example tariffs of a provider that is not connected", () => {
+    const options = esimItemOptions({ ...esim, demo: true });
+    expect(options.every((o) => o.source === "firsty")).toBe(true);
+    expect(
+      esimItemOptions({ ...esim, demo: true, firsty: { ...esim.firsty, demo: true } }),
+    ).toEqual([]);
+  });
+  it("finds tariffs by country, volume, plan ID and provider", () => {
+    const options = esimItemOptions(esim);
+    for (const query of ["spanien 5 GB", "5gb Spanien", "es050"])
+      expect(labels(searchItemOptions(options, query, "all"))).toEqual([
+        "eSIM Spanien, 5 GB, 30 Tage",
+      ]);
+    expect(searchItemOptions(options, "", "legacy")).toHaveLength(1);
+    expect(searchItemOptions(options, "mond", "all")).toEqual([]);
+  });
+  it("offers other single services, never the package itself or another package", () => {
+    const service = (id: string, items: MiniAppService["items"] = []): MiniAppService => ({
+      id,
+      name: id,
+      description: "",
+      priceCents: null,
+      active: true,
+      items,
+    });
+    const part = { type: "service" as const, id: "a", label: "a" };
+    expect(
+      labels(serviceItemOptions([service("a"), service("b"), service("c", [part])], "b")),
+    ).toEqual(["a"]);
+  });
+  it("refuses invalid contents", () => {
+    const parse = (items: unknown[]) =>
+      miniAppServiceSchema.safeParse({
+        name: "P",
+        description: "",
+        priceCents: null,
+        active: true,
+        items,
+      }).success;
+    expect(parse([{ type: "esim", id: "ES050GB030DGLN", label: "eSIM" }])).toBe(true);
+    expect(parse([{ type: "esim", id: "a b", label: "eSIM" }])).toBe(false);
+    expect(parse([{ type: "service", id: "x", label: "VPN" }])).toBe(false);
+    expect(parse(Array(21).fill({ type: "esim", id: "a", label: "eSIM" }))).toBe(false);
   });
 });

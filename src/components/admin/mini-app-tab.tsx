@@ -23,10 +23,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { parseMiniAppServiceForm, type MiniAppService } from "@/lib/mini-app-services";
+import {
+  parseMiniAppServiceForm,
+  type MiniAppItem,
+  type MiniAppService,
+} from "@/lib/mini-app-services";
 import { getMiniAppServicesFn, saveMiniAppServiceFn } from "@/lib/mini-app-services.functions";
 import { formatMoney } from "@/lib/sms-rules";
 
+import { MiniAppItemPicker } from "./mini-app-item-picker";
 import { MiniAppCustomerPricesCard } from "./mini-app-customer-prices";
 import { useAdminAction } from "./use-admin-action";
 
@@ -40,6 +45,11 @@ export function MiniAppTab() {
     onDone: () => setEditing(null),
   });
   const current = editing === "new" ? null : editing;
+  const [items, setItems] = useState<MiniAppItem[]>([]);
+  function edit(service: MiniAppService | "new") {
+    setItems(service === "new" ? [] : service.items);
+    setEditing(service);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,7 +66,12 @@ export function MiniAppTab() {
     }
     const { ok: _ok, ...values } = parsed;
     save.mutate({
-      data: { ...(current ? { id: current.id } : {}), ...values, active: current?.active ?? true },
+      data: {
+        ...(current ? { id: current.id } : {}),
+        ...values,
+        active: current?.active ?? true,
+        items,
+      },
     });
   }
 
@@ -75,7 +90,7 @@ export function MiniAppTab() {
               Aktive Einträge können Kunden in der Telegram-Mini-App buchen.
             </p>
           </div>
-          <Button size="sm" onClick={() => setEditing("new")}>
+          <Button size="sm" onClick={() => edit("new")}>
             <Plus /> Neue Leistung
           </Button>
         </div>
@@ -117,6 +132,13 @@ export function MiniAppTab() {
                       {service.description && (
                         <p className="mt-0.5 text-sm text-ink-soft">{service.description}</p>
                       )}
+                      {service.items.length > 0 && (
+                        <ul className="mt-1 list-disc pl-5 text-sm text-ink-soft">
+                          {service.items.map((item) => (
+                            <li key={`${item.type}-${item.id}`}>{item.label}</li>
+                          ))}
+                        </ul>
+                      )}
                     </TableCell>
                     <TableCell data-label="Preis" className="whitespace-nowrap">
                       {service.priceCents === null
@@ -138,7 +160,7 @@ export function MiniAppTab() {
                     </TableCell>
                     <TableCell className="stack-actions">
                       <div className="flex justify-end">
-                        <Button size="sm" variant="outline" onClick={() => setEditing(service)}>
+                        <Button size="sm" variant="outline" onClick={() => edit(service)}>
                           <Pencil /> Bearbeiten
                         </Button>
                       </div>
@@ -156,7 +178,7 @@ export function MiniAppTab() {
             if (!open) setEditing(null);
           }}
         >
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{current ? "Leistung bearbeiten" : "Neue Leistung"}</DialogTitle>
               <DialogDescription>Ein neuer Preis gilt nur für neue Buchungen.</DialogDescription>
@@ -182,6 +204,12 @@ export function MiniAppTab() {
                   className="mt-1"
                 />
               </label>
+              <MiniAppItemPicker
+                services={services.data ?? []}
+                currentId={current?.id}
+                items={items}
+                onChange={setItems}
+              />
               <label className="block text-sm font-medium">
                 Preis in Euro (leer = auf Anfrage)
                 <Input

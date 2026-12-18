@@ -1,6 +1,26 @@
 import { z } from "zod";
 
+import type { AdminEsim } from "@/lib/esim-admin.server";
+import type { ProviderId } from "@/lib/esim-providers/types";
+import { ESIM_PLAN_ID_PATTERN, ESIM_REGION_NAMES, volumeLabel } from "@/lib/esim-rules";
+import { countryLabel } from "@/lib/format";
 import { parsePriceToCents } from "@/lib/sms-rules";
+
+/** One part of a package: an eSIM tariff (id = plan ID) or another service (id = service ID). Customers read `label`. */
+export const miniAppItemSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("esim"),
+    id: z.string().regex(ESIM_PLAN_ID_PATTERN),
+    label: z.string().trim().min(1).max(150),
+  }),
+  z.object({
+    type: z.literal("service"),
+    id: z.string().uuid(),
+    label: z.string().trim().min(1).max(150),
+  }),
+]);
+export type MiniAppItem = z.infer<typeof miniAppItemSchema>;
+export const MINI_APP_MAX_ITEMS = 20;
 
 /** A service or package customers can book in the Telegram Mini App. A null price means "auf Anfrage". */
 export interface MiniAppService {
@@ -9,6 +29,8 @@ export interface MiniAppService {
   description: string;
   priceCents: number | null;
   active: boolean;
+  /** Package contents; empty for a single service. */
+  items: MiniAppItem[];
 }
 
 export const miniAppServiceSchema = z.object({
@@ -18,6 +40,7 @@ export const miniAppServiceSchema = z.object({
   description: z.string().trim().max(500),
   priceCents: z.number().int().min(50).max(9_999_999).nullable(),
   active: z.boolean(),
+  items: z.array(miniAppItemSchema).max(MINI_APP_MAX_ITEMS),
 });
 export type MiniAppServiceInput = z.infer<typeof miniAppServiceSchema>;
 
@@ -99,4 +122,91 @@ export function applyCustomerPrices<T extends { id: string; priceCents: number |
     ...service,
     priceCents: prices[service.id] ?? service.priceCents,
   }));
+}
+
+/** One entry of the owner's list for package contents; `source` and `hint` stay in the admin area. */
+export interface MiniAppItemOption {
+  item: MiniAppItem;
+  source: "service" | ProviderId;
+  hint: string;
+}
+
+const esimLabel = (area: string, gb: number | null, days: number | null) =>
+  [
+    "eSIM " + area,
+    gb !== null && volumeLabel(Math.round(gb * 100) / 100),
+    days !== null && `${days} Tage`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+/** The real tariffs of every connected provider. Example tariffs of a provider that is not connected are left out. */
+export function esimItemOptions(esim: AdminEsim): MiniAppItemOption[] {
+  const option = (source: ProviderId, id: string, label: string): MiniAppItemOption => ({
+    item: { type: "esim", id, label: label.slice(0, 150) },
+    source,
+    hint: id,
+  });
+  return [
+    ...(esim.demo
+      ? []
+      : esim.plans
+          .filter((plan) => plan.provider === "legacy")
+          .map((plan) =>
+            option(
+              "legacy",
+              plan.id,
+              [
+                "eSIM " + ESIM_REGION_NAMES[plan.region],
+                volumeLabel(plan.gb),
+                `${plan.days} Tage`,
+              ].join(", "),
+            ),
+          )),
+    ...(esim.firsty.demo
+      ? []
+      : esim.firsty.plans.map((plan) => {
+          const area =
+            plan.region === "eu"
+              ? ESIM_REGION_NAMES.eu
+              : plan.country === "xx"
+                ? plan.coverage || "Mehrere Länder"
+                : countryLabel(plan.country, plan.coverage || plan.country.toUpperCase());
+          return option("firsty", plan.id, esimLabel(area, plan.gb, plan.days));
+        })),
+  ];
+}
+
+/** Other services that can be part of a package; a package cannot contain packages or itself. */
+export function serviceItemOptions(
+  services: MiniAppService[],
+  currentId: string | undefined,
+): MiniAppItemOption[] {
+  return services
+    .filter((service) => service.id !== currentId && service.items.length === 0)
+    .map((service) => ({
+      item: { type: "service", id: service.id, label: service.name },
+      source: "service",
+      hint: service.active ? "" : "einzeln nicht buchbar",
+    }));
+}
+
+/** Every typed word must start a word of the entry, so "spanien 5gb" finds 5 GB but not 15 GB. */
+export function searchItemOptions(
+  options: MiniAppItemOption[],
+  query: string,
+  source: MiniAppItemOption["source"] | "all",
+): MiniAppItemOption[] {
+  const words = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/(\d)\s*gb\b/g, "$1gb")
+      .split(/[\s,]+/)
+      .filter(Boolean);
+  const terms = words(query);
+  return options.filter((option) => {
+    if (source !== "all" && option.source !== source) return false;
+    const found = words(`${option.item.label} ${option.hint}`);
+    return terms.every((term) => found.some((word) => word.startsWith(term)));
+  });
 }
