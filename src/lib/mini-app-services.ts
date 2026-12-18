@@ -1,16 +1,33 @@
 import { z } from "zod";
 
+import type { AdminOffer } from "@/lib/admin.server";
+import { ALIAS_DURATIONS } from "@/lib/alias-email";
 import type { AdminEsim } from "@/lib/esim-admin.server";
 import type { ProviderId } from "@/lib/esim-providers/types";
 import { ESIM_PLAN_ID_PATTERN, ESIM_REGION_NAMES, volumeLabel } from "@/lib/esim-rules";
 import { countryLabel } from "@/lib/format";
-import { parsePriceToCents } from "@/lib/sms-rules";
+import { durationLabel, formatMoney, numberTypeLabel, parsePriceToCents } from "@/lib/sms-rules";
 
-/** One part of a package: an eSIM tariff (id = plan ID) or another service (id = service ID). Customers read `label`. */
+/**
+ * One part of a package. `id` is the plan ID of an eSIM tariff, the offer ID of an SMS number, the run time in hours of
+ * an alias address, or the ID of another service. Customers read `label`.
+ */
 export const miniAppItemSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("esim"),
     id: z.string().regex(ESIM_PLAN_ID_PATTERN),
+    label: z.string().trim().min(1).max(150),
+  }),
+  z.object({
+    type: z.literal("sms"),
+    id: z.string().uuid(),
+    label: z.string().trim().min(1).max(150),
+  }),
+  z.object({
+    type: z.literal("email"),
+    id: z
+      .string()
+      .refine((id) => ALIAS_DURATIONS.some((duration) => String(duration.hours) === id)),
     label: z.string().trim().min(1).max(150),
   }),
   z.object({
@@ -130,15 +147,56 @@ export function applyCustomerPrices<T extends { id: string; priceCents: number |
 /** One entry of the owner's list for package contents; `source` and `hint` stay in the admin area. */
 export interface MiniAppItemOption {
   item: MiniAppItem;
-  source: "service" | ProviderId;
+  source: "service" | "sms" | "email" | ProviderId;
   hint: string;
 }
+
+/** The groups of the owner's article list, in display order. */
+export const ITEM_SOURCES: { key: MiniAppItemOption["source"]; label: string }[] = [
+  { key: "service", label: "Eigene Artikel" },
+  { key: "sms", label: "SMS Nummern" },
+  { key: "email", label: "Alias E-Mail" },
+  { key: "firsty", label: "eSIM · Firsty" },
+  { key: "legacy", label: "eSIM · Legacy" },
+];
+
+/** The SMS numbers of the shop's offers, also those switched off there. */
+export function smsItemOptions(offers: AdminOffer[]): MiniAppItemOption[] {
+  return offers.map((offer) => ({
+    item: {
+      type: "sms",
+      id: offer.id,
+      label: [
+        "SMS Nummer " + countryLabel(offer.countryCode, offer.countryName),
+        numberTypeLabel(offer.numberType),
+        durationLabel(offer.duration),
+      ]
+        .join(", ")
+        .slice(0, 150),
+    },
+    source: "sms",
+    hint: offer.active
+      ? `einzeln ${formatMoney(offer.priceCents, offer.currency)}`
+      : "im Shop nicht aktiv",
+  }));
+}
+
+/** Every run time of an alias address the owner can create. */
+export function emailItemOptions(): MiniAppItemOption[] {
+  return ALIAS_DURATIONS.map(({ hours, label }) => ({
+    item: { type: "email", id: String(hours), label: `Alias E-Mail, ${label}` },
+    source: "email",
+    hint: "",
+  }));
+}
+
+const daysLabel = (days: number) => (days === 1 ? "1 Tag" : `${days} Tage`);
 
 const esimLabel = (area: string, gb: number | null, days: number | null) =>
   [
     "eSIM " + area,
     gb !== null && volumeLabel(Math.round(gb * 100) / 100),
-    days !== null && `${days} Tage`,
+    days !== null && daysLabel(days),
   ]
     .filter(Boolean)
     .join(", ");
@@ -162,7 +220,7 @@ export function esimItemOptions(esim: AdminEsim): MiniAppItemOption[] {
               [
                 "eSIM " + ESIM_REGION_NAMES[plan.region],
                 volumeLabel(plan.gb),
-                `${plan.days} Tage`,
+                daysLabel(plan.days),
               ].join(", "),
             ),
           )),

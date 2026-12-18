@@ -69,7 +69,7 @@ export async function saveMiniAppService(
   supabase: Client,
   userId: string,
   input: MiniAppServiceInput,
-): Promise<ActionResult> {
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   await assertAdmin(supabase, userId);
   const values = {
     name: input.name,
@@ -86,7 +86,7 @@ export async function saveMiniAppService(
     console.error("[mini-app] could not store service", error);
     return { ok: false, error: "Die Leistung konnte nicht gespeichert werden." };
   }
-  return { ok: true };
+  return { ok: true, id: (data[0] as { id: string }).id };
 }
 
 /** What the Mini App may offer: active services only. Package contents carry no plan ID and no provider. */

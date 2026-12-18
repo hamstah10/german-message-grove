@@ -91,7 +91,7 @@ export function MiniAppTab() {
             </p>
           </div>
           <Button size="sm" onClick={() => edit("new")}>
-            <Plus /> Neue Leistung
+            <Plus /> Neue Leistung oder Paket
           </Button>
         </div>
 
@@ -180,8 +180,13 @@ export function MiniAppTab() {
         >
           <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{current ? "Leistung bearbeiten" : "Neue Leistung"}</DialogTitle>
-              <DialogDescription>Ein neuer Preis gilt nur für neue Buchungen.</DialogDescription>
+              <DialogTitle>
+                {current ? "Leistung oder Paket bearbeiten" : "Neue Leistung oder Paket"}
+              </DialogTitle>
+              <DialogDescription>
+                Für ein Paket wählst du unten die Artikel aus. Ein neuer Preis gilt nur für neue
+                Buchungen.
+              </DialogDescription>
             </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <label className="block text-sm font-medium">

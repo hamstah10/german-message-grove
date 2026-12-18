@@ -6,7 +6,9 @@ import {
   findMiniAppCustomer,
   miniAppAllowListSchema,
   releasedNumbers,
+  emailItemOptions,
   esimItemOptions,
+  miniAppItemSchema,
   miniAppOrdersSchema,
   miniAppServiceSchema,
   normalizePhone,
@@ -14,6 +16,7 @@ import {
   parseMiniAppServiceForm,
   searchItemOptions,
   serviceItemOptions,
+  smsItemOptions,
   type MiniAppService,
 } from "@/lib/mini-app-services";
 
@@ -174,6 +177,30 @@ describe("package contents", () => {
     expect(
       labels(serviceItemOptions([service("a"), service("b"), service("c", [part])], "b")),
     ).toEqual(["a"]);
+  });
+  it("offers SMS numbers and alias addresses, and accepts both as contents", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const offer = {
+      id,
+      countryCode: "US",
+      countryName: "United States",
+      numberType: "voip",
+      duration: "oneMonth",
+      costUsd: 3,
+      priceCents: 499,
+      currency: "eur",
+      active: true,
+    };
+    const sms = smsItemOptions([offer, { ...offer, active: false }]);
+    expect(sms[0]?.item.label).toBe("SMS Nummer Vereinigte Staaten, VoIP, 1 Monat");
+    expect(sms[1]?.hint).toBe("im Shop nicht aktiv");
+    expect(JSON.stringify(sms)).not.toContain("costUsd");
+    const all = [...sms, ...emailItemOptions()];
+    expect(labels(searchItemOptions(all, "30 Tage", "email"))).toEqual(["Alias E-Mail, 30 Tage"]);
+    for (const { item } of all) expect(miniAppItemSchema.safeParse(item).success).toBe(true);
+    expect(
+      miniAppItemSchema.safeParse({ type: "email", id: "2", label: "Alias E-Mail" }).success,
+    ).toBe(false);
   });
   it("refuses invalid contents", () => {
     const parse = (items: unknown[]) =>
