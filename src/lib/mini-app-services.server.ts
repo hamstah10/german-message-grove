@@ -6,9 +6,11 @@ import { assertAdmin } from "@/lib/admin.server";
 import { providerForPlanId } from "@/lib/esim-rules";
 import {
   applyCustomerPrices,
+  miniAppOrdersSchema,
   type MiniAppCustomerPrices,
   type MiniAppCustomerPricesInput,
   type MiniAppItem,
+  type MiniAppOrder,
   type MiniAppService,
   type MiniAppServiceInput,
 } from "@/lib/mini-app-services";
@@ -157,4 +159,21 @@ export async function loadServicesForCustomer(phone: string) {
         : { label },
     ),
   }));
+}
+
+/** Orders live in the Mini App's own storage; its server hands them out to this one with the shared token. */
+export async function loadMiniAppOrders(supabase: Client, userId: string): Promise<MiniAppOrder[]> {
+  await assertAdmin(supabase, userId);
+  const url = process.env["MINI_APP_URL"];
+  const token = process.env["MINI_APP_TOKEN"];
+  if (!url || !token) throw new Error("MINI_APP_URL and MINI_APP_TOKEN must be set");
+  const response = await fetch(new URL("/api/admin/orders", url), {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    console.error("[mini-app] orders could not be read", response.status);
+    throw new Error("Mini App refused the request");
+  }
+  return miniAppOrdersSchema.parse(await response.json());
 }

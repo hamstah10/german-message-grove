@@ -5,6 +5,7 @@ import { miniAppCustomerPricesSchema, miniAppServiceSchema } from "@/lib/mini-ap
 import {
   deleteMiniAppCustomerPrices,
   loadMiniAppCustomerPrices,
+  loadMiniAppOrders,
   loadMiniAppServices,
   saveMiniAppCustomerPrices,
   saveMiniAppService,
@@ -18,6 +19,10 @@ export const saveMiniAppServiceFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => miniAppServiceSchema.parse(data))
   .handler(({ data, context }) => saveMiniAppService(context.supabase, context.userId, data));
+
+export const getMiniAppOrdersFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadMiniAppOrders(context.supabase, context.userId));
 
 export const getMiniAppCustomerPricesFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

@@ -4,6 +4,7 @@ import type { AdminEsim } from "@/lib/esim-admin.server";
 import {
   applyCustomerPrices,
   esimItemOptions,
+  miniAppOrdersSchema,
   miniAppServiceSchema,
   normalizePhone,
   parseCustomerPricesForm,
@@ -184,5 +185,46 @@ describe("package contents", () => {
     expect(parse([{ type: "esim", id: "a b", label: "eSIM" }])).toBe(false);
     expect(parse([{ type: "service", id: "x", label: "VPN" }])).toBe(false);
     expect(parse(Array(21).fill({ type: "esim", id: "a", label: "eSIM" }))).toBe(false);
+  });
+});
+
+describe("orders from the Mini App", () => {
+  it("reads current orders and early ones without price, contents and customer ID", () => {
+    const [current, early] = miniAppOrdersSchema.parse([
+      {
+        id: 1002,
+        userId: 5,
+        username: "max",
+        customerId: "K1",
+        customerName: "Max",
+        subject: "Paket",
+        price: 2490,
+        items: [{ label: "eSIM", ref: "Firsty X" }, { label: "VPN" }],
+        details: "",
+        status: "neu",
+        createdAt: "2026-12-18T10:00:00Z",
+      },
+      {
+        id: 1001,
+        customerNo: 7,
+        name: "Eva",
+        subject: "VPN",
+        details: "Text",
+        status: "erledigt",
+        createdAt: "2026-12-05T10:00:00Z",
+      },
+    ]);
+    expect(current).toMatchObject({
+      customerName: "Max",
+      price: 2490,
+      items: [{ ref: "Firsty X" }, { label: "VPN" }],
+    });
+    expect(early).toMatchObject({
+      customerId: "7",
+      customerName: "Eva",
+      username: "",
+      price: null,
+      items: [],
+    });
   });
 });

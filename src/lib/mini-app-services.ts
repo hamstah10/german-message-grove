@@ -210,3 +210,35 @@ export function searchItemOptions(
     return terms.every((term) => found.some((word) => word.startsWith(term)));
   });
 }
+
+const orderText = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .transform((value) => String(value ?? ""));
+
+/** Orders as the Mini App stores them. Early orders lack price and contents and name the customer in other fields. */
+export const miniAppOrdersSchema = z.array(
+  z
+    .object({
+      id: z.number(),
+      createdAt: orderText,
+      status: orderText,
+      subject: orderText,
+      details: orderText,
+      username: orderText,
+      customerId: orderText,
+      customerName: orderText,
+      customerNo: orderText,
+      name: orderText,
+      price: z.number().nullish(),
+      items: z.array(z.object({ label: z.string(), ref: z.string().optional() })).nullish(),
+    })
+    .transform(({ customerNo, name, price, items, ...order }) => ({
+      ...order,
+      customerId: order.customerId || customerNo,
+      customerName: order.customerName || name,
+      price: price ?? null,
+      items: items ?? [],
+    })),
+);
+export type MiniAppOrder = z.output<typeof miniAppOrdersSchema>[number];
