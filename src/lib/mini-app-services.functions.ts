@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { miniAppCustomerPricesSchema, miniAppServiceSchema } from "@/lib/mini-app-services";
 import {
   deleteMiniAppCustomerPrices,
+  loadMiniAppAllowList,
   loadMiniAppCustomerPrices,
   loadMiniAppOrders,
   loadMiniAppServices,
@@ -23,6 +24,10 @@ export const saveMiniAppServiceFn = createServerFn({ method: "POST" })
 export const getMiniAppOrdersFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(({ context }) => loadMiniAppOrders(context.supabase, context.userId));
+
+export const getMiniAppAllowListFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadMiniAppAllowList(context.supabase, context.userId));
 
 export const getMiniAppCustomerPricesFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

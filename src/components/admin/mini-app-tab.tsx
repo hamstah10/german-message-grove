@@ -232,7 +232,7 @@ export function MiniAppTab() {
           </DialogContent>
         </Dialog>
       </section>
-      <MiniAppCustomerPricesCard services={services.data ?? []} />
+      <MiniAppCustomerPricesCard />
     </div>
   );
 }

@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 const unavailable = () => Response.json({ error: "Leistungen nicht verfügbar" }, { status: 503 });
-const reply = (services: unknown) =>
-  Response.json({ services }, { headers: { "Cache-Control": "no-store" } });
+const reply = (body: object) => Response.json(body, { headers: { "Cache-Control": "no-store" } });
 
 // Only the Mini App's server knows MINI_APP_TOKEN; without it nobody can look up a customer's own prices.
 async function fromMiniApp(request: Request): Promise<boolean> {
@@ -23,13 +22,13 @@ export const Route = createFileRoute("/api/public/mini-app/services")({
         // Server-only module: loaded here so it never reaches the browser bundle.
         const { loadActiveMiniAppServices } = await import("@/lib/mini-app-services.server");
         try {
-          return reply(await loadActiveMiniAppServices());
+          return reply({ services: await loadActiveMiniAppServices() });
         } catch (error) {
           console.error("[mini-app] services could not be read", error);
           return unavailable();
         }
       },
-      // Prices for one customer; the phone number travels in the body so it never lands in access logs.
+      // Customer and prices for one number; the phone number travels in the body so it never lands in access logs.
       POST: async ({ request }) => {
         if (!(await fromMiniApp(request)))
           return Response.json({ error: "Kein Zugriff" }, { status: 401 });

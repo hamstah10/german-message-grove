@@ -6,7 +6,9 @@ import { assertAdmin } from "@/lib/admin.server";
 import { providerForPlanId } from "@/lib/esim-rules";
 import {
   applyCustomerPrices,
+  miniAppAllowListSchema,
   miniAppOrdersSchema,
+  type MiniAppAllowEntry,
   type MiniAppCustomerPrices,
   type MiniAppCustomerPricesInput,
   type MiniAppItem,
@@ -17,6 +19,12 @@ import {
 
 type Client = SupabaseClient<Database>;
 type ActionResult = { ok: true } | { ok: false; error: string };
+type PriceRow = {
+  phone: string;
+  label: string;
+  customer_id?: string | null;
+  prices: Record<string, number>;
+};
 type Row = {
   id: string;
   name: string;
@@ -96,11 +104,14 @@ export async function loadMiniAppCustomerPrices(
   userId: string,
 ): Promise<MiniAppCustomerPrices[]> {
   await assertAdmin(supabase, userId);
-  const { data, error } = await priceTable(supabase)
-    .select("phone, label, prices")
-    .order("created_at");
+  const { data, error } = await priceTable(supabase).select("*").order("created_at");
   if (error) throw error;
-  return data as MiniAppCustomerPrices[];
+  return (data as PriceRow[]).map((row) => ({
+    phone: row.phone,
+    label: row.label,
+    customerId: row.customer_id ?? null,
+    prices: row.prices,
+  }));
 }
 
 export async function saveMiniAppCustomerPrices(
@@ -109,17 +120,20 @@ export async function saveMiniAppCustomerPrices(
   input: MiniAppCustomerPricesInput,
 ): Promise<ActionResult> {
   await assertAdmin(supabase, userId);
-  const values = { label: input.label, prices: input.prices, updated_at: new Date().toISOString() };
+  const values = {
+    customer_id: input.customerId,
+    prices: input.prices,
+    updated_at: new Date().toISOString(),
+  };
   const { data, error } = input.isNew
     ? await priceTable(supabase)
         .insert({ phone: input.phone, ...values })
         .select("phone")
     : await priceTable(supabase).update(values).eq("phone", input.phone).select("phone");
-  if (error?.code === "23505")
-    return { ok: false, error: "Für diese Nummer gibt es schon eigene Preise." };
+  if (error?.code === "23505") return { ok: false, error: "Diese Nummer ist schon eingetragen." };
   if (error || !data?.length) {
     console.error("[mini-app] could not store customer prices", error);
-    return { ok: false, error: "Die Preise konnten nicht gespeichert werden." };
+    return { ok: false, error: "Die Nummer konnte nicht gespeichert werden." };
   }
   return { ok: true };
 }
@@ -139,18 +153,29 @@ export async function deleteMiniAppCustomerPrices(
 }
 
 /**
- * Active services with the prices that apply to this phone number. `ref` names provider and plan ID, so the owner
+ * Active services with the prices that apply to this phone number, and the customer it is released for. `ref` names provider and plan ID, so the owner
  * can fulfil the order; the Mini App's server keeps it to itself.
  */
 export async function loadServicesForCustomer(phone: string) {
   const [services, own] = await Promise.all([
     loadServices(supabaseAdmin),
-    priceTable(supabaseAdmin).select("prices").eq("phone", phone).maybeSingle(),
+    priceTable(supabaseAdmin).select("*").eq("phone", phone).maybeSingle(),
   ]);
   if (own.error) throw own.error;
-  return applyCustomerPrices(
+  const entry = own.data as PriceRow | null;
+  let customer: { id: string; name: string } | null = null;
+  if (entry?.customer_id) {
+    const found = await supabaseAdmin
+      .from("esim_customers")
+      .select("id, name")
+      .eq("id", entry.customer_id)
+      .maybeSingle();
+    if (found.error) throw found.error;
+    customer = found.data;
+  }
+  const priced = applyCustomerPrices(
     services.filter((service) => service.active),
-    (own.data as { prices: Record<string, number> } | null)?.prices ?? {},
+    entry?.prices ?? {},
   ).map(({ active: _active, items, ...service }) => ({
     ...service,
     items: items.map(({ type, id, label }) =>
@@ -159,21 +184,34 @@ export async function loadServicesForCustomer(phone: string) {
         : { label },
     ),
   }));
+  return { services: priced, customer };
 }
 
-/** Orders live in the Mini App's own storage; its server hands them out to this one with the shared token. */
-export async function loadMiniAppOrders(supabase: Client, userId: string): Promise<MiniAppOrder[]> {
-  await assertAdmin(supabase, userId);
+/** Reads from the Mini App's own storage; its server answers only this one, with the shared token. */
+async function readMiniApp(path: string): Promise<unknown> {
   const url = process.env["MINI_APP_URL"];
   const token = process.env["MINI_APP_TOKEN"];
   if (!url || !token) throw new Error("MINI_APP_URL and MINI_APP_TOKEN must be set");
-  const response = await fetch(new URL("/api/admin/orders", url), {
+  const response = await fetch(new URL(path, url), {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
-    console.error("[mini-app] orders could not be read", response.status);
+    console.error(`[mini-app] ${path} could not be read`, response.status);
     throw new Error("Mini App refused the request");
   }
-  return miniAppOrdersSchema.parse(await response.json());
+  return response.json();
+}
+
+export async function loadMiniAppOrders(supabase: Client, userId: string): Promise<MiniAppOrder[]> {
+  await assertAdmin(supabase, userId);
+  return miniAppOrdersSchema.parse(await readMiniApp("/api/admin/orders"));
+}
+
+export async function loadMiniAppAllowList(
+  supabase: Client,
+  userId: string,
+): Promise<MiniAppAllowEntry[]> {
+  await assertAdmin(supabase, userId);
+  return miniAppAllowListSchema.parse(await readMiniApp("/api/admin/allow"));
 }

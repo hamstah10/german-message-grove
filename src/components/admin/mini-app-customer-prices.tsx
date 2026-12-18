@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -32,14 +33,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getOwnEsimCustomers } from "@/lib/esim.functions";
 import {
   parseCustomerPricesForm,
-  type MiniAppCustomerPrices,
+  releasedNumbers,
+  type MiniAppReleasedNumber,
   type MiniAppService,
 } from "@/lib/mini-app-services";
 import {
   deleteMiniAppCustomerPricesFn,
+  getMiniAppAllowListFn,
   getMiniAppCustomerPricesFn,
+  getMiniAppServicesFn,
   saveMiniAppCustomerPricesFn,
 } from "@/lib/mini-app-services.functions";
 import { formatMoney } from "@/lib/sms-rules";
@@ -49,29 +54,58 @@ import { useAdminAction } from "./use-admin-action";
 const standardPrice = (service: MiniAppService) =>
   service.priceCents === null ? "auf Anfrage" : formatMoney(service.priceCents, "eur");
 
-/** Own prices for single phone numbers; every other customer keeps the standard prices. */
-export function MiniAppCustomerPricesCard({ services }: { services: MiniAppService[] }) {
-  const load = useServerFn(getMiniAppCustomerPricesFn);
-  const customers = useQuery({
+/**
+ * Phone numbers that may use the Mini App, each with a customer from the owner's customer list and optional own prices.
+ * With `customerId` only that customer's numbers are shown, for the customer's own page.
+ */
+export function MiniAppCustomerPricesCard({ customerId }: { customerId?: string }) {
+  const loadEntries = useServerFn(getMiniAppCustomerPricesFn);
+  const loadAllowList = useServerFn(getMiniAppAllowListFn);
+  const loadCustomers = useServerFn(getOwnEsimCustomers);
+  const loadServices = useServerFn(getMiniAppServicesFn);
+  const entries = useQuery({
     queryKey: ["admin", "mini-app-customer-prices"],
-    queryFn: () => load(),
+    queryFn: () => loadEntries(),
   });
-  const [editing, setEditing] = useState<MiniAppCustomerPrices | "new" | null>(null);
+  const allowList = useQuery({
+    queryKey: ["admin", "mini-app-allow-list"],
+    queryFn: () => loadAllowList(),
+  });
+  const customers = useQuery({
+    queryKey: ["admin", "esim-own-customers"],
+    queryFn: () => loadCustomers(),
+    refetchOnWindowFocus: false,
+  });
+  const servicesQuery = useQuery({
+    queryKey: ["admin", "mini-app-services"],
+    queryFn: () => loadServices(),
+  });
+  const services = servicesQuery.data ?? [];
+  const [editing, setEditing] = useState<MiniAppReleasedNumber | "new" | null>(null);
   const save = useAdminAction(useServerFn(saveMiniAppCustomerPricesFn), {
-    success: "Preise gespeichert.",
+    success: "Nummer gespeichert.",
     onDone: () => setEditing(null),
   });
   const remove = useAdminAction(useServerFn(deleteMiniAppCustomerPricesFn), {
-    success: "Eintrag gelöscht. Es gelten wieder die Standardpreise.",
+    success: "Eintrag gelöscht.",
   });
   const current = editing === "new" ? null : editing;
+  const loading = entries.isLoading || customers.isLoading || servicesQuery.isLoading;
+  const failed = entries.isError || customers.isError || servicesQuery.isError;
+  const ready = entries.data && customers.data && servicesQuery.data;
+  const names = new Map(customers.data?.map((customer) => [customer.id, customer.name]));
+  const numbers = ready
+    ? releasedNumbers(entries.data, allowList.data ?? [], customers.data).filter(
+        (number) => !customerId || number.customerId === customerId,
+      )
+    : [];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const text = (key: string) => String(form.get(key) ?? "");
     const parsed = parseCustomerPricesForm(
-      { phone: current?.phone ?? text("phone"), label: text("label") },
+      { phone: current?.phone ?? text("phone"), customerId: text("customer") },
       services.map(({ id, name }) => ({ id, name, price: text(`price-${id}`) })),
     );
     if (!parsed.ok) {
@@ -79,7 +113,7 @@ export function MiniAppCustomerPricesCard({ services }: { services: MiniAppServi
       return;
     }
     const { ok: _ok, ...values } = parsed;
-    save.mutate({ data: { ...values, isNew: !current } });
+    save.mutate({ data: { ...values, isNew: !current?.stored } });
   }
 
   return (
@@ -90,105 +124,144 @@ export function MiniAppCustomerPricesCard({ services }: { services: MiniAppServi
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="mini-app-prices-heading" className="text-lg font-bold">
-            Eigene Preise für einzelne Nummern
+            Freigegebene Nummern
           </h2>
           <p className="mt-1 text-sm text-ink-soft">
-            Der Kunde mit dieser Telefonnummer sieht und bucht zu deinen Preisen. Für alle anderen
-            gelten die Standardpreise.
+            Mit diesen Telefonnummern können Kunden die Mini-App nutzen. Auf Wunsch gelten für eine
+            Nummer eigene Preise.
           </p>
         </div>
-        <Button size="sm" disabled={services.length === 0} onClick={() => setEditing("new")}>
-          <Plus /> Nummer hinzufügen
+        <Button size="sm" disabled={!ready} onClick={() => setEditing("new")}>
+          <Plus /> Nummer freigeben
         </Button>
       </div>
 
-      {customers.isLoading && (
+      {loading && (
         <div className="flex justify-center py-12">
           <Loader2 className="size-6 animate-spin text-ink-soft" />
         </div>
       )}
-      {customers.isError && (
+      {failed && (
         <p role="alert" className="mt-5 rounded-md bg-destructive/10 p-4 text-sm text-destructive">
-          Die eigenen Preise konnten nicht geladen werden. Bitte versuche es erneut.
+          Die Nummern konnten nicht geladen werden. Bitte versuche es erneut.
         </p>
       )}
-      {customers.data?.length === 0 && (
+      {allowList.isError && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          Die über installFUX freigegebenen Nummern konnten nicht geladen werden und fehlen hier.
+        </p>
+      )}
+      {ready && !allowList.isLoading && numbers.length === 0 && (
         <p role="status" className="py-8 text-center text-sm text-muted-foreground">
-          Noch keine Nummer mit eigenen Preisen.
+          Noch keine Nummer freigegeben.
         </p>
       )}
-      {customers.data && customers.data.length > 0 && (
+      {numbers.length > 0 && (
         <div className="stack-table-wrap mt-5 overflow-x-auto">
-          <Table className="stack-table" aria-label="Eigene Preise">
+          <Table className="stack-table" aria-label="Freigegebene Nummern">
             <TableHeader>
               <TableRow>
                 <TableHead>Kunde</TableHead>
+                <TableHead>Nummer</TableHead>
                 <TableHead>Eigene Preise</TableHead>
                 <TableHead className="text-right">Aktionen</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {customers.data.map((customer) => (
-                <TableRow key={customer.phone}>
-                  <TableCell data-label="Kunde">
-                    <p className="whitespace-nowrap font-semibold">+{customer.phone}</p>
-                    {customer.label && (
-                      <p className="mt-0.5 text-sm text-ink-soft">{customer.label}</p>
-                    )}
-                  </TableCell>
-                  <TableCell data-label="Eigene Preise">
-                    <ul className="space-y-0.5 text-sm">
-                      {services
-                        .filter((service) => customer.prices[service.id] !== undefined)
-                        .map((service) => (
-                          <li key={service.id}>
-                            {service.name}:{" "}
-                            <strong>{formatMoney(customer.prices[service.id] ?? 0, "eur")}</strong>{" "}
-                            <span className="text-muted-foreground">
-                              (Standard {standardPrice(service)})
-                            </span>
-                          </li>
-                        ))}
-                    </ul>
-                  </TableCell>
-                  <TableCell className="stack-actions">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setEditing(customer)}>
-                        <Pencil /> Bearbeiten
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={remove.isPending}
-                            aria-label={`Eigene Preise für +${customer.phone} löschen`}
-                          >
-                            <Trash2 />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Eigene Preise löschen?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Für +{customer.phone} gelten danach wieder die Standardpreise.
-                              Bisherige Aufträge ändern sich nicht.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => remove.mutate({ data: { phone: customer.phone } })}
-                            >
-                              Löschen
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {numbers.map((number) => {
+                const own = services.filter((service) => number.prices[service.id] !== undefined);
+                return (
+                  <TableRow key={number.phone}>
+                    <TableCell data-label="Kunde">
+                      {number.customerId ? (
+                        <Link
+                          to="/admin"
+                          search={{
+                            bereich: "kunden",
+                            kunde: number.customerId,
+                            ansicht: "mini-app",
+                          }}
+                          className="font-semibold text-primary underline-offset-4 hover:underline"
+                        >
+                          {names.get(number.customerId)}
+                        </Link>
+                      ) : (
+                        <>
+                          <p>{number.label || "–"}</p>
+                          <p className="text-sm text-destructive">
+                            {number.installfux
+                              ? "Kein Kunde zugeordnet"
+                              : "Kein Kunde zugeordnet, daher kein Zugang"}
+                          </p>
+                        </>
+                      )}
+                    </TableCell>
+                    <TableCell data-label="Nummer">
+                      <p className="whitespace-nowrap">+{number.phone}</p>
+                      {number.installfux && (
+                        <p className="text-sm text-ink-soft">über installFUX freigegeben</p>
+                      )}
+                    </TableCell>
+                    <TableCell data-label="Eigene Preise">
+                      {own.length === 0 ? (
+                        <span className="text-sm text-ink-soft">Standardpreise</span>
+                      ) : (
+                        <ul className="space-y-0.5 text-sm">
+                          {own.map((service) => (
+                            <li key={service.id}>
+                              {service.name}:{" "}
+                              <strong>{formatMoney(number.prices[service.id] ?? 0, "eur")}</strong>{" "}
+                              <span className="text-muted-foreground">
+                                (Standard {standardPrice(service)})
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </TableCell>
+                    <TableCell className="stack-actions">
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setEditing(number)}>
+                          <Pencil /> Bearbeiten
+                        </Button>
+                        {number.stored && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={remove.isPending}
+                                aria-label={`+${number.phone} löschen`}
+                              >
+                                <Trash2 />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Eintrag löschen?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  {number.installfux
+                                    ? `Die eigenen Preise für +${number.phone} werden gelöscht. Die Nummer bleibt über installFUX freigegeben.`
+                                    : `+${number.phone} kann die Mini-App danach nicht mehr nutzen. Eigene Preise dieser Nummer werden gelöscht.`}{" "}
+                                  Bisherige Aufträge ändern sich nicht.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => remove.mutate({ data: { phone: number.phone } })}
+                                >
+                                  Löschen
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -200,20 +273,38 @@ export function MiniAppCustomerPricesCard({ services }: { services: MiniAppServi
           if (!open) setEditing(null);
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {current ? `Preise für +${current.phone}` : "Nummer mit eigenen Preisen"}
-            </DialogTitle>
+            <DialogTitle>{current ? `+${current.phone}` : "Nummer freigeben"}</DialogTitle>
             <DialogDescription>
-              Nur ausgefüllte Felder gelten als eigener Preis. Leere Felder behalten den
+              Nur ausgefüllte Preise gelten als eigener Preis. Leere Felder behalten den
               Standardpreis.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="space-y-4">
+            <label className="block text-sm font-medium">
+              Kunde
+              <select
+                name="customer"
+                required
+                defaultValue={current?.customerId ?? customerId ?? ""}
+                className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="" disabled>
+                  Bitte auswählen
+                </option>
+                {[...(customers.data ?? [])]
+                  .sort((a, b) => a.name.localeCompare(b.name, "de"))
+                  .map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.email ? `${customer.name} (${customer.email})` : customer.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
             {!current && (
               <label className="block text-sm font-medium">
-                Telefonnummer des Kunden
+                Telefonnummer in Telegram
                 <Input
                   name="phone"
                   type="tel"
@@ -224,16 +315,6 @@ export function MiniAppCustomerPricesCard({ services }: { services: MiniAppServi
                 />
               </label>
             )}
-            <label className="block text-sm font-medium">
-              Name oder Notiz (optional)
-              <Input
-                name="label"
-                maxLength={100}
-                autoComplete="off"
-                defaultValue={current?.label ?? ""}
-                className="mt-1"
-              />
-            </label>
             {services.map((service) => {
               const own = current?.prices[service.id];
               return (

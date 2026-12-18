@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 
@@ -10,27 +11,46 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getOwnEsimCustomers } from "@/lib/esim.functions";
 import { formatDateTime } from "@/lib/format";
+import { findMiniAppCustomer } from "@/lib/mini-app-services";
 import { getMiniAppOrdersFn } from "@/lib/mini-app-services.functions";
 import { formatMoney } from "@/lib/sms-rules";
 
-/** Orders customers placed in the Telegram Mini App, newest first. The Mini App stores them; this page only reads. */
-export function MiniAppOrdersTab() {
+/** Orders customers placed in the Telegram Mini App, newest first. The Mini App stores them; this page only reads.
+ *  With `customerId` only that customer's orders are shown, for the customer's own page. */
+export function MiniAppOrdersTab({ customerId }: { customerId?: string }) {
   const load = useServerFn(getMiniAppOrdersFn);
   const orders = useQuery({
     queryKey: ["admin", "mini-app-orders"],
     queryFn: () => load(),
     refetchInterval: 30_000,
   });
+  const loadCustomers = useServerFn(getOwnEsimCustomers);
+  const customers = useQuery({
+    queryKey: ["admin", "esim-own-customers"],
+    queryFn: () => loadCustomers(),
+    refetchOnWindowFocus: false,
+  });
+  const rows = orders.data
+    ?.map((order) => ({
+      ...order,
+      customer: findMiniAppCustomer(customers.data ?? [], order.customerId),
+    }))
+    .filter((order) => !customerId || order.customer?.id === customerId);
+  const Heading = customerId ? "h2" : "h1";
 
   return (
     <section
       className="rounded-lg border border-border bg-card p-4 sm:p-5"
       aria-labelledby="mini-app-orders-heading"
     >
-      <h1 id="mini-app-orders-heading" className="text-2xl font-bold sm:text-3xl">
+      <Heading
+        id="mini-app-orders-heading"
+        className={customerId ? "text-lg font-bold" : "text-2xl font-bold sm:text-3xl"}
+      >
         Aufträge
-      </h1>
+      </Heading>
       <p className="mt-1 text-sm text-ink-soft">
         Was Kunden in der Telegram-Mini-App bestellt haben, neueste zuerst.
       </p>
@@ -45,12 +65,12 @@ export function MiniAppOrdersTab() {
           Die Aufträge konnten nicht von der Mini-App geladen werden. Bitte versuche es erneut.
         </p>
       )}
-      {orders.data?.length === 0 && (
+      {rows?.length === 0 && (
         <p role="status" className="py-12 text-center text-sm text-muted-foreground">
           Noch keine Aufträge.
         </p>
       )}
-      {orders.data && orders.data.length > 0 && (
+      {rows && rows.length > 0 && (
         <div className="stack-table-wrap mt-5 overflow-x-auto">
           <Table className="stack-table" aria-label="Aufträge aus der Mini-App">
             <TableHeader>
@@ -63,16 +83,30 @@ export function MiniAppOrdersTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orders.data.map((order) => (
+              {rows.map((order) => (
                 <TableRow key={order.id}>
                   <TableCell data-label="Auftrag" className="whitespace-nowrap">
                     <p className="font-semibold">#{order.id}</p>
                     <p className="text-sm text-ink-soft">{formatDateTime(order.createdAt)}</p>
                   </TableCell>
                   <TableCell data-label="Kunde">
-                    <p>{order.customerName || "–"}</p>
+                    {order.customer ? (
+                      <Link
+                        to="/admin"
+                        search={{
+                          bereich: "kunden",
+                          kunde: order.customer.id,
+                          ansicht: "mini-app",
+                        }}
+                        className="font-semibold text-primary underline-offset-4 hover:underline"
+                      >
+                        {order.customer.name}
+                      </Link>
+                    ) : (
+                      <p>{order.customerName || "–"}</p>
+                    )}
                     <p className="text-sm text-ink-soft">
-                      {[order.customerId, order.username && `@${order.username}`]
+                      {[!order.customer && order.customerId, order.username && `@${order.username}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>

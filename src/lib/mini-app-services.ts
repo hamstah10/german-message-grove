@@ -61,10 +61,14 @@ export function parseMiniAppServiceForm(form: {
   return { ok: true, name, description: form.description.trim(), priceCents };
 }
 
-/** Own prices of one customer. `prices` maps service ID to cents; a missing service keeps the standard price. */
+/**
+ * A phone number the owner entered for the Mini App. With a customer it gives access; `prices` maps service ID to
+ * cents and a missing service keeps the standard price. `label` is only left on entries older than the customer link.
+ */
 export interface MiniAppCustomerPrices {
   phone: string;
   label: string;
+  customerId: string | null;
   prices: Record<string, number>;
 }
 
@@ -81,10 +85,8 @@ export function normalizePhone(input: string): string | null {
 
 export const miniAppCustomerPricesSchema = z.object({
   phone: z.string().regex(/^[1-9]\d{6,14}$/),
-  label: z.string().trim().max(100),
-  prices: z
-    .record(z.string().uuid(), z.number().int().min(50).max(9_999_999))
-    .refine((prices) => Object.keys(prices).length > 0),
+  customerId: z.string().uuid(),
+  prices: z.record(z.string().uuid(), z.number().int().min(50).max(9_999_999)),
   /** A new entry must not overwrite the prices already stored for that number. */
   isNew: z.boolean(),
 });
@@ -92,9 +94,12 @@ export type MiniAppCustomerPricesInput = z.infer<typeof miniAppCustomerPricesSch
 
 /** Checks what the owner typed; an empty price field keeps the standard price. */
 export function parseCustomerPricesForm(
-  form: { phone: string; label: string },
+  form: { phone: string; customerId: string },
   fields: { id: string; name: string; price: string }[],
-): ({ ok: true } & MiniAppCustomerPrices) | { ok: false; error: string } {
+):
+  | { ok: true; phone: string; customerId: string; prices: Record<string, number> }
+  | { ok: false; error: string } {
+  if (!form.customerId) return { ok: false, error: "Bitte einen Kunden auswählen." };
   const phone = normalizePhone(form.phone);
   if (!phone)
     return {
@@ -109,9 +114,7 @@ export function parseCustomerPricesForm(
       return { ok: false, error: `Bitte bei „${field.name}“ einen Preis ab 0,50 € eingeben.` };
     prices[field.id] = cents;
   }
-  if (Object.keys(prices).length === 0)
-    return { ok: false, error: "Bitte mindestens einen eigenen Preis eintragen." };
-  return { ok: true, phone, label: form.label.trim(), prices };
+  return { ok: true, phone, customerId: form.customerId, prices };
 }
 
 export function applyCustomerPrices<T extends { id: string; priceCents: number | null }>(
@@ -242,3 +245,59 @@ export const miniAppOrdersSchema = z.array(
     })),
 );
 export type MiniAppOrder = z.output<typeof miniAppOrdersSchema>[number];
+
+/** Numbers installFUX releases by itself; the owner's Mac sends them to the Mini App. `customerId` is the installFUX ID. */
+export const miniAppAllowListSchema = z.array(
+  z
+    .object({ number: orderText, customerId: orderText, name: orderText })
+    .transform(({ number, ...entry }) => ({ ...entry, phone: number.replace(/\D/g, "") })),
+);
+export type MiniAppAllowEntry = z.output<typeof miniAppAllowListSchema>[number];
+
+type LinkedCustomer = { id: string; installfuxId: string | null };
+
+/** The customer behind an ID stored by the Mini App: our own customer ID, or the installFUX ID of a linked customer. */
+export function findMiniAppCustomer<T extends LinkedCustomer>(
+  customers: T[],
+  id: string | null,
+): T | undefined {
+  if (!id) return undefined;
+  return customers.find((customer) => customer.id === id || customer.installfuxId === id);
+}
+
+export interface MiniAppReleasedNumber extends MiniAppCustomerPrices {
+  /** Stored in this admin area, so it can be edited and deleted here. */
+  stored: boolean;
+  /** Also released by installFUX; deleting it here does not take that access away. */
+  installfux: boolean;
+}
+
+/** Every number with its customer: the owner's entries first, then those only installFUX releases. */
+export function releasedNumbers(
+  entries: MiniAppCustomerPrices[],
+  allowList: MiniAppAllowEntry[],
+  customers: LinkedCustomer[],
+): MiniAppReleasedNumber[] {
+  const allowed = new Map(allowList.map((entry) => [entry.phone, entry]));
+  const linked = (phone: string) =>
+    findMiniAppCustomer(customers, allowed.get(phone)?.customerId ?? null)?.id ?? null;
+  const stored = new Set(entries.map((entry) => entry.phone));
+  return [
+    ...entries.map((entry) => ({
+      ...entry,
+      customerId: entry.customerId ?? linked(entry.phone),
+      stored: true,
+      installfux: allowed.has(entry.phone),
+    })),
+    ...[...allowed.values()]
+      .filter((entry) => !stored.has(entry.phone))
+      .map((entry) => ({
+        phone: entry.phone,
+        label: entry.name,
+        customerId: linked(entry.phone),
+        prices: {},
+        stored: false,
+        installfux: true,
+      })),
+  ];
+}

@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { AdminEsim } from "@/lib/esim-admin.server";
 import {
   applyCustomerPrices,
+  findMiniAppCustomer,
+  miniAppAllowListSchema,
+  releasedNumbers,
   esimItemOptions,
   miniAppOrdersSchema,
   miniAppServiceSchema,
@@ -49,19 +52,19 @@ describe("own prices per phone number", () => {
     expect(normalizePhone("+43 660 1234567")).toBe("436601234567");
     for (const phone of ["", "abc", "123", "@kunde"]) expect(normalizePhone(phone)).toBeNull();
   });
-  it("keeps only filled fields and refuses bad or missing prices", () => {
+  it("keeps only filled fields and refuses bad prices", () => {
     const parse = (...prices: string[]) =>
       parseCustomerPricesForm(
-        { phone: "01701234567", label: " Max " },
+        { phone: "01701234567", customerId: "c1" },
         prices.map((price, i) => ({ id: `s${i}`, name: `S${i}`, price })),
       );
     expect(parse("5", "")).toEqual({
       ok: true,
       phone: "491701234567",
-      label: "Max",
+      customerId: "c1",
       prices: { s0: 500 },
     });
-    expect(parse("", "").ok).toBe(false);
+    expect(parse("", "")).toMatchObject({ ok: true, prices: {} });
     expect(parse("5", "abc").ok).toBe(false);
   });
   it("replaces only the prices set for the customer", () => {
@@ -226,5 +229,54 @@ describe("orders from the Mini App", () => {
       price: null,
       items: [],
     });
+  });
+});
+
+describe("customers behind the Mini App", () => {
+  const customers = [
+    { id: "c1", installfuxId: "k1" },
+    { id: "c2", installfuxId: null },
+  ];
+  const allow = miniAppAllowListSchema.parse([
+    { number: "+49 170 1111111", customerId: "k1", name: "Eva" },
+    { number: "+491702222222", customerId: "k9", name: "Ole" },
+  ]);
+  const entry = (phone: string, customerId: string | null) => ({
+    phone,
+    label: "",
+    customerId,
+    prices: { s: 500 },
+  });
+
+  it("finds a customer by own ID and by installFUX ID, never by an empty ID", () => {
+    expect(findMiniAppCustomer(customers, "c2")?.id).toBe("c2");
+    expect(findMiniAppCustomer(customers, "k1")?.id).toBe("c1");
+    for (const id of ["", null, "x"]) expect(findMiniAppCustomer(customers, id)).toBeUndefined();
+  });
+  it("lists every released number once with its customer", () => {
+    const rows = releasedNumbers(
+      [entry("491701111111", null), entry("491703333333", "c2"), entry("491704444444", null)],
+      allow,
+      customers,
+    );
+    expect(rows.map((r) => [r.phone, r.customerId, r.stored, r.installfux])).toEqual([
+      ["491701111111", "c1", true, true],
+      ["491703333333", "c2", true, false],
+      ["491704444444", null, true, false],
+      ["491702222222", null, false, true],
+    ]);
+    expect(releasedNumbers([], allow, customers)[0]).toMatchObject({
+      customerId: "c1",
+      stored: false,
+      prices: {},
+    });
+  });
+  it("keeps the customer the owner chose over the installFUX one", () => {
+    expect(releasedNumbers([entry("491701111111", "c2")], allow, customers)[0]?.customerId).toBe(
+      "c2",
+    );
+  });
+  it("needs a customer", () => {
+    expect(parseCustomerPricesForm({ phone: "01701234567", customerId: "" }, []).ok).toBe(false);
   });
 });
