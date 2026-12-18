@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Link2, Phone, Plus, Search, Trash2, UserPlus, Receipt, Smartphone, MessageSquareText, MonitorSmartphone } from "lucide-react";
+import { ArrowLeft, Check, Link2, Phone, Plus, Search, Trash2, UserPlus, Receipt, Smartphone, MessageSquareText, MonitorSmartphone, Package } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -21,6 +21,8 @@ import { CustomerDataTable } from "@/components/admin/customer-data-table";
 import { CustomerBookings } from "@/components/admin/customer-bookings";
 import { CustomerNumberForm } from "@/components/admin/customer-number-form";
 import { CustomerInstallfux, InstallfuxSyncButton } from "@/components/admin/customer-installfux";
+import { MiniAppCustomerPricesCard } from "@/components/admin/mini-app-customer-prices";
+import { MiniAppOrdersTab } from "@/components/admin/mini-app-orders";
 import { CustomerCredit } from "@/components/admin/customer-credit";
 import { WishDoneDialog, type OpenWish } from "@/components/admin/wish-done-dialog";
 import type { AdminNumber, AdminOrder } from "@/lib/admin.server";
@@ -91,7 +93,7 @@ export function CustomersTab({ selectedId, view, orders, numbers, numbersError }
           <AlertDialogTitle>{removal?.kind === "customer" ? "Kunde löschen?" : removal?.kind === "number" ? "Nummern-Eintrag löschen?" : "eSIM-Eintrag löschen?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {removal?.kind === "customer"
-              ? `„${removal.label}“ mit allen eingetragenen eSIMs, Nummern und offenen Aufträgen wird aus deiner Verwaltung entfernt.`
+              ? `„${removal.label}“ mit allen eingetragenen eSIMs, Nummern und offenen Aufträgen wird aus deiner Verwaltung entfernt. In der Mini-App für diesen Kunden freigegebene Nummern und deren Preise werden ebenfalls gelöscht.`
               : `Der Eintrag ${removal?.label ?? ""} wird aus deiner Verwaltung entfernt.`} Beim Anbieter bleibt alles unverändert.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -109,6 +111,7 @@ const DETAIL_VIEWS = [
   { key: "esims", label: "eSIMs", icon: Smartphone },
   { key: "nummern", label: "SMS Nummern", icon: Phone },
   { key: "geraete", label: "Geräte & SIMs", icon: MonitorSmartphone },
+  { key: "mini-app", label: "Mini-App", icon: Package },
   { key: "wuensche", label: "Wünsche", icon: MessageSquareText },
   { key: "zugang", label: "Profilzugang", icon: Link2 },
 ] as const;
@@ -126,6 +129,7 @@ function CustomerDetail({ customer, customers, orders, numbers, numbersError, vi
     <CustomerCredit customerId={customer.id} creditCents={customer.creditCents} entries={customer.creditEntries} topups={customer.topups} income={customer.topupIncome} />
     {customer.note && <div className="border-l-2 border-primary pl-4"><h2 className="text-xs font-semibold text-muted-foreground">Interne Notiz</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{customer.note}</p></div>}
     <nav aria-label="Kundenbereiche" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">{DETAIL_VIEWS.map((item) => <Button key={item.key} variant={active === item.key ? "default" : "outline"} className="justify-start" asChild><Link to="/admin" search={{ bereich: "kunden", kunde: customer.id, ansicht: item.key }} aria-current={active === item.key ? "page" : undefined}><item.icon className="size-4 shrink-0" />{item.label}{item.key === "wuensche" && wishes > 0 ? ` (${wishes})` : ""}</Link></Button>)}</nav>
+    {active === "mini-app" && <div className="space-y-5"><MiniAppCustomerPricesCard customerId={customer.id} /><MiniAppOrdersTab customerId={customer.id} /></div>}
     {active === "geraete" && <CustomerInstallfux customer={customer} customers={customers} />}
     {active === "buchungen" && <CustomerBookings customer={customer} customers={customers} orders={orders} />}
     <CustomerCard customer={customer} numbers={numbers} numbersError={numbersError} view={active} onRemove={onRemove} />
