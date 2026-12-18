@@ -27,6 +27,7 @@ import { parseMiniAppServiceForm, type MiniAppService } from "@/lib/mini-app-ser
 import { getMiniAppServicesFn, saveMiniAppServiceFn } from "@/lib/mini-app-services.functions";
 import { formatMoney } from "@/lib/sms-rules";
 
+import { MiniAppCustomerPricesCard } from "./mini-app-customer-prices";
 import { useAdminAction } from "./use-admin-action";
 
 /** Services and packages of the Telegram Mini App; customers see and book only the active ones. */
@@ -60,142 +61,150 @@ export function MiniAppTab() {
   }
 
   return (
-    <section
-      className="rounded-lg border border-border bg-card p-4 sm:p-5"
-      aria-labelledby="mini-app-heading"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 id="mini-app-heading" className="text-2xl font-bold sm:text-3xl">
-            Leistungen &amp; Pakete
-          </h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            Aktive Einträge können Kunden in der Telegram-Mini-App buchen.
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setEditing("new")}>
-          <Plus /> Neue Leistung
-        </Button>
-      </div>
-
-      {services.isLoading && (
-        <div className="flex justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-ink-soft" />
-        </div>
-      )}
-      {services.isError && (
-        <p role="alert" className="mt-5 rounded-md bg-destructive/10 p-4 text-sm text-destructive">
-          Die Leistungen konnten nicht geladen werden. Bitte versuche es erneut.
-        </p>
-      )}
-      {services.data?.length === 0 && (
-        <p role="status" className="py-12 text-center text-sm text-muted-foreground">
-          Noch keine Leistung angelegt.
-        </p>
-      )}
-      {services.data && services.data.length > 0 && (
-        <div className="stack-table-wrap mt-5 overflow-x-auto">
-          <Table className="stack-table" aria-label="Leistungen und Pakete">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Preis</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Aktionen</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {services.data.map((service) => (
-                <TableRow key={service.id}>
-                  <TableCell data-label="Name">
-                    <p className="font-semibold">{service.name}</p>
-                    {service.description && (
-                      <p className="mt-0.5 text-sm text-ink-soft">{service.description}</p>
-                    )}
-                  </TableCell>
-                  <TableCell data-label="Preis" className="whitespace-nowrap">
-                    {service.priceCents === null
-                      ? "auf Anfrage"
-                      : formatMoney(service.priceCents, "eur")}
-                  </TableCell>
-                  <TableCell data-label="Status">
-                    <label className="inline-flex items-center gap-2 text-sm">
-                      <Switch
-                        checked={service.active}
-                        disabled={save.isPending}
-                        aria-label={`${service.name} aktiv`}
-                        onCheckedChange={(active) => save.mutate({ data: { ...service, active } })}
-                      />
-                      {service.active ? "Aktiv" : "Inaktiv"}
-                    </label>
-                  </TableCell>
-                  <TableCell className="stack-actions">
-                    <div className="flex justify-end">
-                      <Button size="sm" variant="outline" onClick={() => setEditing(service)}>
-                        <Pencil /> Bearbeiten
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      <Dialog
-        open={editing !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditing(null);
-        }}
+    <div className="space-y-5">
+      <section
+        className="rounded-lg border border-border bg-card p-4 sm:p-5"
+        aria-labelledby="mini-app-heading"
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{current ? "Leistung bearbeiten" : "Neue Leistung"}</DialogTitle>
-            <DialogDescription>Ein neuer Preis gilt nur für neue Buchungen.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} className="space-y-4">
-            <label className="block text-sm font-medium">
-              Name
-              <Input
-                name="name"
-                required
-                maxLength={100}
-                autoComplete="off"
-                defaultValue={current?.name ?? ""}
-                className="mt-1"
-              />
-            </label>
-            <label className="block text-sm font-medium">
-              Beschreibung (optional)
-              <Textarea
-                name="description"
-                maxLength={500}
-                defaultValue={current?.description ?? ""}
-                className="mt-1"
-              />
-            </label>
-            <label className="block text-sm font-medium">
-              Preis in Euro (leer = auf Anfrage)
-              <Input
-                name="price"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="9,99"
-                className="mt-1"
-                defaultValue={
-                  current?.priceCents == null
-                    ? ""
-                    : (current.priceCents / 100).toFixed(2).replace(".", ",")
-                }
-              />
-            </label>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <Loader2 className="animate-spin" />} Speichern
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </section>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 id="mini-app-heading" className="text-2xl font-bold sm:text-3xl">
+              Leistungen &amp; Pakete
+            </h1>
+            <p className="mt-1 text-sm text-ink-soft">
+              Aktive Einträge können Kunden in der Telegram-Mini-App buchen.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setEditing("new")}>
+            <Plus /> Neue Leistung
+          </Button>
+        </div>
+
+        {services.isLoading && (
+          <div className="flex justify-center py-12">
+            <Loader2 className="size-6 animate-spin text-ink-soft" />
+          </div>
+        )}
+        {services.isError && (
+          <p
+            role="alert"
+            className="mt-5 rounded-md bg-destructive/10 p-4 text-sm text-destructive"
+          >
+            Die Leistungen konnten nicht geladen werden. Bitte versuche es erneut.
+          </p>
+        )}
+        {services.data?.length === 0 && (
+          <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+            Noch keine Leistung angelegt.
+          </p>
+        )}
+        {services.data && services.data.length > 0 && (
+          <div className="stack-table-wrap mt-5 overflow-x-auto">
+            <Table className="stack-table" aria-label="Leistungen und Pakete">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Preis</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Aktionen</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {services.data.map((service) => (
+                  <TableRow key={service.id}>
+                    <TableCell data-label="Name">
+                      <p className="font-semibold">{service.name}</p>
+                      {service.description && (
+                        <p className="mt-0.5 text-sm text-ink-soft">{service.description}</p>
+                      )}
+                    </TableCell>
+                    <TableCell data-label="Preis" className="whitespace-nowrap">
+                      {service.priceCents === null
+                        ? "auf Anfrage"
+                        : formatMoney(service.priceCents, "eur")}
+                    </TableCell>
+                    <TableCell data-label="Status">
+                      <label className="inline-flex items-center gap-2 text-sm">
+                        <Switch
+                          checked={service.active}
+                          disabled={save.isPending}
+                          aria-label={`${service.name} aktiv`}
+                          onCheckedChange={(active) =>
+                            save.mutate({ data: { ...service, active } })
+                          }
+                        />
+                        {service.active ? "Aktiv" : "Inaktiv"}
+                      </label>
+                    </TableCell>
+                    <TableCell className="stack-actions">
+                      <div className="flex justify-end">
+                        <Button size="sm" variant="outline" onClick={() => setEditing(service)}>
+                          <Pencil /> Bearbeiten
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        <Dialog
+          open={editing !== null}
+          onOpenChange={(open) => {
+            if (!open) setEditing(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{current ? "Leistung bearbeiten" : "Neue Leistung"}</DialogTitle>
+              <DialogDescription>Ein neuer Preis gilt nur für neue Buchungen.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submit} className="space-y-4">
+              <label className="block text-sm font-medium">
+                Name
+                <Input
+                  name="name"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                  defaultValue={current?.name ?? ""}
+                  className="mt-1"
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Beschreibung (optional)
+                <Textarea
+                  name="description"
+                  maxLength={500}
+                  defaultValue={current?.description ?? ""}
+                  className="mt-1"
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Preis in Euro (leer = auf Anfrage)
+                <Input
+                  name="price"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="9,99"
+                  className="mt-1"
+                  defaultValue={
+                    current?.priceCents == null
+                      ? ""
+                      : (current.priceCents / 100).toFixed(2).replace(".", ",")
+                  }
+                />
+              </label>
+              <Button type="submit" disabled={save.isPending}>
+                {save.isPending && <Loader2 className="animate-spin" />} Speichern
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </section>
+      <MiniAppCustomerPricesCard services={services.data ?? []} />
+    </div>
   );
 }

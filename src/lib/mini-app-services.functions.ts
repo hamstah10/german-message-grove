@@ -1,8 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { miniAppServiceSchema } from "@/lib/mini-app-services";
-import { loadMiniAppServices, saveMiniAppService } from "@/lib/mini-app-services.server";
+import { miniAppCustomerPricesSchema, miniAppServiceSchema } from "@/lib/mini-app-services";
+import {
+  deleteMiniAppCustomerPrices,
+  loadMiniAppCustomerPrices,
+  loadMiniAppServices,
+  saveMiniAppCustomerPrices,
+  saveMiniAppService,
+} from "@/lib/mini-app-services.server";
 
 export const getMiniAppServicesFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -12,3 +18,21 @@ export const saveMiniAppServiceFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => miniAppServiceSchema.parse(data))
   .handler(({ data, context }) => saveMiniAppService(context.supabase, context.userId, data));
+
+export const getMiniAppCustomerPricesFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadMiniAppCustomerPrices(context.supabase, context.userId));
+
+export const saveMiniAppCustomerPricesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => miniAppCustomerPricesSchema.parse(data))
+  .handler(({ data, context }) =>
+    saveMiniAppCustomerPrices(context.supabase, context.userId, data),
+  );
+
+export const deleteMiniAppCustomerPricesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => miniAppCustomerPricesSchema.pick({ phone: true }).parse(data))
+  .handler(({ data, context }) =>
+    deleteMiniAppCustomerPrices(context.supabase, context.userId, data.phone),
+  );
