@@ -1,4 +1,5 @@
 import { getAliasShopFn, getPrivateAliasFn } from "@/lib/alias-email.functions";
+import { getPrivateProxyFn, getProxyShopFn } from "@/lib/proxy.functions";
 import { queryOptions } from "@tanstack/react-query";
 
 import { getCatalog, getOffer, getPrivateNumber } from "./shop.functions";
@@ -51,4 +52,16 @@ export const privateAliasQuery = (token: string) =>
   queryOptions({
     queryKey: ["private-alias", token],
     queryFn: () => getPrivateAliasFn({ data: { token } }),
+  });
+
+export const proxyShopQuery = queryOptions({
+  queryKey: ["proxy-shop"],
+  queryFn: () => getProxyShopFn(),
+  staleTime: 60_000,
+});
+
+export const privateProxyQuery = (token: string) =>
+  queryOptions({
+    queryKey: ["private-proxy", token],
+    queryFn: () => getPrivateProxyFn({ data: { token } }),
   });

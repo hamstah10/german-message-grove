@@ -1,8 +1,9 @@
-// installFUX API (the owner's Mac system) through the Lovable connector gateway. Server only.
+// installFUX API (the owner's Mac system), directly (INSTALLFUX_API_URL + INSTALLFUX_API_KEY) or through the Lovable connector gateway. Server only.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/integrations/supabase/types";
+import { INSTALLFUX, resolveConnection } from "@/lib/direct-connection.server";
 
 import {
   customersResponseSchema,
@@ -14,7 +15,6 @@ import {
   type InstallfuxTopupInput,
 } from "./installfux";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_installfux";
 
 class InstallfuxError extends Error {
   constructor(readonly status: number | null) {
@@ -23,17 +23,15 @@ class InstallfuxError extends Error {
 }
 
 async function call(path: string, init: { method: "GET" | "POST"; body?: unknown }): Promise<unknown> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env["UDC_INSTALLFUX_API_KEY"];
-  if (!lovableKey || !connectionKey) throw new InstallfuxError(401);
+  const connection = resolveConnection(INSTALLFUX);
+  if (!connection) throw new InstallfuxError(401);
 
   let response: Response;
   try {
-    response = await fetch(GATEWAY_URL + path, {
+    response = await fetch(connection.baseUrl + path, {
       method: init.method,
       headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": connectionKey,
+        ...connection.headers,
         Accept: "application/json",
         ...(init.body ? { "Content-Type": "application/json" } : {}),
       },

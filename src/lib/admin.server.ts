@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { FIRSTY_TOPUP_URL } from "./esim-rules";
 import { loadUsdToEurRate } from "./exchange-rate.server";
 import { retryPaidOrder } from "./fulfillment.server";
 import {
@@ -93,7 +94,28 @@ export interface AdminNumber {
   buyerEmail: string | null;
 }
 
+/** One supplier's prepaid balance. `amountUsd` is null when the supplier offers no balance read. */
+export interface ProviderBalance {
+  key: "temp-number" | "t7proxy" | "firsty" | "legacy-esim";
+  label: string;
+  product: string;
+  amountUsd: number | null;
+  error: string | null;
+  note: string | null;
+  topUpUrl: string | null;
+}
+
+/** Paid shop revenue this calendar month per product, in euro cents (number orders without test payments). */
+export interface MonthSales {
+  sms: { cents: number; count: number };
+  esim: { cents: number; count: number };
+  alias: { cents: number; count: number };
+  proxy: { cents: number; count: number };
+}
+
 export interface AdminDashboard {
+  providerBalances: ProviderBalance[];
+  monthSales: MonthSales;
   balance: { amount: number; currency: string } | null;
   balanceError: string | null;
   numbers: AdminNumber[];
@@ -128,6 +150,7 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     supabase.from("admin_links").select("url").eq("key", SERVICE_VERIFY_KEY).maybeSingle(),
     loadUsdToEurRate(),
   ]);
+  const [t7Balance, monthSales] = await Promise.all([loadT7Balance(), loadMonthSales(supabase)]);
   if (offersResult.error) throw new Error(`Could not load offers: ${offersResult.error.message}`);
   if (ordersResult.error) throw new Error(`Could not load orders: ${ordersResult.error.message}`);
 
@@ -157,7 +180,31 @@ export async function loadDashboard(supabase: UserClient): Promise<AdminDashboar
     orders.filter((o) => o.providerNumberId != null).map((o) => [o.providerNumberId, o]),
   );
 
+  const providerBalances: ProviderBalance[] = [
+    {
+      key: "temp-number",
+      label: "Temp Number",
+      product: "SMS-Nummern",
+      amountUsd: balanceResult.value?.balance ?? null,
+      error: balanceResult.error,
+      note: null,
+      topUpUrl: "https://temp-number.com/Dashboard",
+    },
+    ...(t7Balance ? [t7Balance] : []),
+    {
+      key: "firsty",
+      label: "Firsty",
+      product: "eSIM",
+      amountUsd: null,
+      error: null,
+      note: "Firsty zeigt das Guthaben nur im Partnerportal.",
+      topUpUrl: FIRSTY_TOPUP_URL,
+    },
+  ];
+
   return {
+    providerBalances,
+    monthSales,
     balance: balanceResult.value
       ? { amount: balanceResult.value.balance, currency: balanceResult.value.currency }
       : null,
@@ -738,4 +785,41 @@ export async function setServiceVerifyLink(
     return { ok: false, error: "Der Link konnte nicht gespeichert werden." };
   }
   return { ok: true };
+}
+
+async function loadT7Balance(): Promise<ProviderBalance | null> {
+  const { t7, t7ErrorMessage, t7proxyConfigured } = await import("./t7proxy.server");
+  if (!t7proxyConfigured()) return null;
+  const base = { key: "t7proxy" as const, label: "T7Proxy", product: "Proxys", note: null, topUpUrl: "https://t7proxy.com/dashboard/wallet" };
+  try {
+    const account = await t7.account();
+    return { ...base, amountUsd: account.balance_usd, error: null, topUpUrl: account.top_up_url || base.topUpUrl };
+  } catch (error) {
+    return { ...base, amountUsd: null, error: t7ErrorMessage(error) };
+  }
+}
+
+/** Sums paid sales of this calendar month (Berlin time is close enough for a dashboard figure). */
+async function loadMonthSales(supabase: UserClient): Promise<MonthSales> {
+  const now = new Date();
+  const since = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const empty = { cents: 0, count: 0 };
+  const sum = (rows: { price_cents: number }[] | null) => ({
+    cents: (rows ?? []).reduce((total, row) => total + row.price_cents, 0),
+    count: rows?.length ?? 0,
+  });
+  const untyped = supabase as unknown as SupabaseClient;
+  const [sms, esim, alias, proxy] = await Promise.all([
+    supabase.from("orders").select("price_cents").eq("payment_status", "paid").eq("environment", "live").gte("created_at", since),
+    supabase.from("esim_orders").select("price_cents").eq("payment_status", "paid").gte("created_at", since),
+    supabase.from("alias_orders").select("price_cents").eq("payment_status", "paid").gte("created_at", since),
+    untyped.from("proxy_orders").select("price_cents").eq("payment_status", "paid").gte("created_at", since),
+  ]);
+  return {
+    sms: sms.error ? empty : sum(sms.data),
+    esim: esim.error ? empty : sum(esim.data),
+    alias: alias.error ? empty : sum(alias.data),
+    // The proxy table exists only in the self-hosted database.
+    proxy: proxy.error ? empty : sum(proxy.data as { price_cents: number }[] | null),
+  };
 }

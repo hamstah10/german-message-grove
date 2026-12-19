@@ -27,6 +27,8 @@ async function handleEvent(payload: z.infer<typeof eventSchema>) {
     if (await handleEsimRampexEvent(payload)) return;
     const { handleAliasRampexEvent } = await import("@/lib/alias-orders.server");
     if (await handleAliasRampexEvent(payload)) return;
+    const { handleProxyRampexEvent } = await import("@/lib/proxy-orders.server");
+    if (await handleProxyRampexEvent(payload)) return;
     console.error("[rampex-webhook] event does not match an order", payload.link_id);
     return;
   }

@@ -1,12 +1,12 @@
-// Second eSIM provider (Firsty) through the Lovable connector gateway. Server only.
+// Second eSIM provider (Firsty), directly (FIRSTY_CLIENT_ID + FIRSTY_CLIENT_SECRET) or through the Lovable connector gateway. Server only.
 // Orders go out as `sandbox` unless real eSIMs are allowed and the owner explicitly picked `travel_ota`.
 import { esimInfoSchema, esimOrderSchema, type EsimInfo } from "@/lib/esim-account";
 import { checkFirstyOrder, firstyLiveAllowed, FIRSTY_SANDBOX_PLAN_ID, FIRSTY_SANDBOX_WARNING, type ProviderPlan } from "@/lib/esim-rules";
 
+import { firstyConfigured, firstyConnection, firstyDirectMode } from "@/lib/direct-connection.server";
+
 import { EsimProviderError, type BuyerEsim, type EsimProvider, type EsimVariant, type ProviderOrder, type ProviderRef } from "./types";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_firsty";
-const CONNECTION_KEY_ENV = "UDC_FIRSTY_API_KEY";
 const ORDER_LIMIT = 200;
 /** Longest wait honoured for one Retry-After, so a server request never hangs. */
 const MAX_RETRY_WAIT_MS = 10_000;
@@ -14,7 +14,7 @@ const MAX_RETRY_WAIT_MS = 10_000;
 type Json = Record<string, unknown>;
 
 function configured(): boolean {
-  return Boolean(process.env["LOVABLE_API_KEY"] && process.env[CONNECTION_KEY_ENV]);
+  return firstyConfigured();
 }
 
 function record(value: unknown): Json {
@@ -49,15 +49,19 @@ function megabytes(source: Json, mb: string[], bytes: string[]): number | null {
 
 /** One call to Firsty. Each call carries its own fresh idempotency key; a 429 is retried once after Retry-After. */
 async function request(method: "GET" | "POST", path: string, body?: Json): Promise<unknown> {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env[CONNECTION_KEY_ENV];
-  if (!lovableKey || !connectionKey) throw new EsimProviderError(0, "Firsty ist nicht verbunden");
+  let connection: Awaited<ReturnType<typeof firstyConnection>>;
+  try {
+    connection = await firstyConnection();
+  } catch (error) {
+    console.error("[firsty] sign-in failed", error);
+    throw new EsimProviderError(401, "Firsty-Anmeldung fehlgeschlagen");
+  }
+  if (!connection) throw new EsimProviderError(0, "Firsty ist nicht verbunden");
 
   const init: RequestInit = {
     method,
     headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connectionKey,
+      ...connection.headers,
       "X-Idempotency-Key": crypto.randomUUID(),
       Accept: "application/json",
       ...(body ? { "Content-Type": "application/json" } : {}),
@@ -68,7 +72,7 @@ async function request(method: "GET" | "POST", path: string, body?: Json): Promi
   let response: Response | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      response = await fetch(GATEWAY_URL + path, { ...init, signal: AbortSignal.timeout(20_000) });
+      response = await fetch(connection.baseUrl + path, { ...init, signal: AbortSignal.timeout(20_000) });
     } catch (error) {
       console.error(`[firsty] ${method} ${path} network failure`, error);
       throw new EsimProviderError(0, "Firsty ist nicht erreichbar");
@@ -133,6 +137,45 @@ async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
 
+/** API v3 pages with a cursor and at most 100 rows per page; collects rows up to `max`. */
+async function allPages(path: string, max: number): Promise<unknown[]> {
+  const rows: unknown[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 100 && rows.length < max; page += 1) {
+    const sep = path.includes("?") ? "&" : "?";
+    const answer = await request("GET", `${path}${sep}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    rows.push(...list(answer, "data", "items"));
+    const paging = record(record(answer)["pagination"]);
+    cursor = paging["hasMore"] ? str(paging["nextCursor"]) : null;
+    if (!cursor) break;
+  }
+  return rows;
+}
+
+/** The v3 catalogue takes ~30 page calls; it changes rarely, so it is kept for a few minutes per server process. */
+const CATALOGUE_TTL_MS = 10 * 60_000;
+let catalogueCache: { rows: unknown[]; at: number } | null = null;
+async function cachedCatalogue(): Promise<unknown[]> {
+  if (catalogueCache && Date.now() - catalogueCache.at < CATALOGUE_TTL_MS) return catalogueCache.rows;
+  const rows = await allPages("/catalog/packages", 5_000);
+  catalogueCache = { rows, at: Date.now() };
+  return rows;
+}
+
+/** API v3 has no account-wide eSIM list: walk the profiles and collect their eSIMs, capped at ORDER_LIMIT + 1. */
+async function directEsimList(): Promise<{ data: unknown[]; hasMore: boolean }> {
+  const profiles = (await allPages("/profiles", ORDER_LIMIT + 1)).map(record);
+  const rows: unknown[] = [];
+  for (const profile of profiles) {
+    const profileReference = pick(profile, "profileReference", "reference", "id");
+    if (!profileReference) continue;
+    const esims = await allPages(`/profiles/${encodeURIComponent(profileReference)}/esims`, ORDER_LIMIT + 1);
+    for (const esim of esims) rows.push({ profileReference, ...record(esim) });
+    if (rows.length > ORDER_LIMIT) break;
+  }
+  return { data: rows, hasMore: rows.length > ORDER_LIMIT || profiles.length > ORDER_LIMIT };
+}
+
 export const firstyProvider: EsimProvider = {
   id: "firsty",
   configured,
@@ -143,7 +186,8 @@ export const firstyProvider: EsimProvider = {
       const example: ProviderPlan = { planReference: FIRSTY_SANDBOX_PLAN_ID, name: "Singapur 50 GB · 30 Tage (Beispiel)" };
       return { plans: [example], demo: true };
     }
-    const answer = await request("GET", "/catalog/package-plans");
+    // API v3 (direct) names the catalogue /catalog/packages; the Lovable gateway keeps /catalog/package-plans.
+    const answer = firstyDirectMode() ? { data: await cachedCatalogue() } : await request("GET", "/catalog/package-plans");
     const plans = list(answer, "data", "items", "packagePlans", "plans");
     if (plans.length === 0 && !Array.isArray(answer) && !record(answer)["data"]) throw new EsimProviderError(200, "Firsty hat eine unerwartete Tarifliste gesendet");
     return { plans: plans.map(record), demo: false };
@@ -201,7 +245,7 @@ export const firstyProvider: EsimProvider = {
 
   async listOrders(): Promise<{ orders: ProviderOrder[]; demo: boolean; truncated: boolean }> {
     if (!configured()) return { orders: [], demo: true, truncated: false };
-    const answer = await request("GET", `/esims?limit=${ORDER_LIMIT}`);
+    const answer = firstyDirectMode() ? await directEsimList() : await request("GET", `/esims?limit=${ORDER_LIMIT}`);
     const rows = list(answer, "data", "items", "esims").map(record);
     const root = record(answer);
     const paging = { ...record(root["pagination"]), ...record(root["meta"]) };

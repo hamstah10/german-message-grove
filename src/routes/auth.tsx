@@ -10,6 +10,9 @@ import { Label } from "@/components/ui/label";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
 
+// On the own VPS (own Supabase project) Lovable's Google/Lovable sign-in is not available.
+const OAUTH_HIDDEN = import.meta.env["VITE_HIDE_OAUTH_LOGIN"] === "1";
+
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
@@ -130,7 +133,7 @@ function AuthPage() {
           privaten Link.
         </p>
 
-        {mode !== "forgot" && (
+        {mode !== "forgot" && !OAUTH_HIDDEN && (
           <div className="mt-6 space-y-2">
             <Button
               type="button"
