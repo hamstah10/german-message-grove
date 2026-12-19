@@ -49,6 +49,8 @@ import {
 import { countryLabel } from "@/lib/format";
 import {
   buyProxyFn,
+  getProxySalesFn,
+  retryProxyOrderFn,
   exportProxyListFn,
   getAdminProxy,
   getProxyOrdersFn,
@@ -955,6 +957,105 @@ function WalletSection({ topUpUrl }: { topUpUrl: string }) {
                   </TableCell>
                   <TableCell data-label="Saldo" className="text-right">
                     {usd(tx.balance_after_usd)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ---- Shop sales -----------------------------------------------------------------------------
+
+const SALE_STATUS: Record<string, string> = {
+  none: "Wartet auf Zahlung",
+  provisioning: "Wird gekauft",
+  ready: "Geliefert",
+  needs_review: "Prüfen",
+};
+
+function SalesSection() {
+  const load = useServerFn(getProxySalesFn);
+  const query = useQuery({ queryKey: ["admin", "proxy-sales"], queryFn: () => load() });
+  const retry = useAdminAction(useServerFn(retryProxyOrderFn), { success: "Proxys gekauft" });
+  const sales = query.data ?? [];
+  return (
+    <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+      <h2 className="text-xl font-semibold">Shop-Verkäufe</h2>
+      {query.isLoading && <Spinner />}
+      {query.isError && (
+        <div className="mt-3">
+          <ErrorBox text="Die Shop-Verkäufe konnten nicht geladen werden." />
+        </div>
+      )}
+      {query.data && sales.length === 0 && (
+        <p className="mt-3 text-sm text-muted-foreground">Noch keine Proxy-Verkäufe im Shop.</p>
+      )}
+      {sales.length > 0 && (
+        <div className="stack-table-wrap mt-3 overflow-x-auto">
+          <Table className="stack-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Datum</TableHead>
+                <TableHead>Käufer</TableHead>
+                <TableHead>Tarif</TableHead>
+                <TableHead>Preis</TableHead>
+                <TableHead>Zahlung</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Aktionen</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sales.map((sale) => (
+                <TableRow key={sale.id}>
+                  <TableCell data-label="Datum" className="whitespace-nowrap">
+                    {date(sale.createdAt)}
+                  </TableCell>
+                  <TableCell data-label="Käufer" className="break-all">
+                    {sale.buyerEmail}
+                  </TableCell>
+                  <TableCell data-label="Tarif">
+                    {sale.label} × {sale.quantity}
+                    {sale.supplierOrderId && (
+                      <span className="block font-mono text-xs text-muted-foreground">
+                        T7 #{sale.supplierOrderId}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell data-label="Preis">{formatMoney(sale.priceCents, "eur")}</TableCell>
+                  <TableCell data-label="Zahlung">
+                    {sale.paymentStatus === "paid"
+                      ? "Bezahlt"
+                      : sale.paymentStatus === "pending"
+                        ? "Offen"
+                        : sale.paymentStatus === "expired"
+                          ? "Abgelaufen"
+                          : "Fehlgeschlagen"}
+                  </TableCell>
+                  <TableCell data-label="Status">
+                    {sale.paymentStatus === "paid"
+                      ? (SALE_STATUS[sale.fulfillmentStatus] ?? sale.fulfillmentStatus)
+                      : "–"}
+                    {sale.errorMessage && (
+                      <span className="block text-xs text-destructive">{sale.errorMessage}</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="stack-actions">
+                    <div className="flex justify-end">
+                      {sale.paymentStatus === "paid" && sale.fulfillmentStatus !== "ready" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={retry.isPending}
+                          onClick={() => retry.mutate({ data: { id: sale.id } })}
+                        >
+                          Bereitstellen
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

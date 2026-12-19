@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAdmin } from "@/lib/admin.server";
+import { proxyCheckoutSchema } from "@/lib/proxy-shop";
 import { MIN_PRICE_CENTS } from "@/lib/sms-rules";
 import {
   loadAdminProxy,
@@ -190,3 +192,44 @@ export const getProxyTransactionsFn = createServerFn({ method: "GET" })
       }
     },
   );
+
+// ---- Shop. Public functions check the private link token on every call. ----
+
+export const getProxyShopFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { loadProxyShop } = await import("@/lib/proxy-orders.server");
+  return loadProxyShop();
+});
+
+export const createProxyCheckoutFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => proxyCheckoutSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { startProxyCheckout } = await import("@/lib/proxy-orders.server");
+    return startProxyCheckout({
+      productId: data.productId,
+      quantity: data.quantity,
+      email: data.email,
+    });
+  });
+
+export const getPrivateProxyFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ token: z.string().min(1).max(100) }).parse(data))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const { fetchPrivateProxy } = await import("@/lib/proxy-orders.server");
+    return fetchPrivateProxy(data.token);
+  });
+
+export const getProxySalesFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { loadProxySales } = await import("@/lib/proxy-orders.server");
+    return loadProxySales(context.supabase, context.userId);
+  });
+
+export const retryProxyOrderFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { retryProxyOrder } = await import("@/lib/proxy-orders.server");
+    return retryProxyOrder(context.supabase, context.userId, data.id);
+  });

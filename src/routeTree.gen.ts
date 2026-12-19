@@ -18,6 +18,7 @@ import { Route as BeraterRouteImport } from './routes/berater'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as EsimRouteImport } from './routes/esim'
 import { Route as ImpressumRouteImport } from './routes/impressum'
+import { Route as ProxyRouteImport } from './routes/proxy'
 import { Route as RegelnRouteImport } from './routes/regeln'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SecretsRouteImport } from './routes/secrets'
@@ -29,6 +30,7 @@ import { Route as EsimKaufenRouteImport } from './routes/esim_.kaufen'
 import { Route as KTokenRouteImport } from './routes/k.$token'
 import { Route as KaufenOfferIdRouteImport } from './routes/kaufen.$offerId'
 import { Route as NTokenRouteImport } from './routes/n.$token'
+import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as ApiPublicJobsCleanupExpiredAliasesRouteImport } from './routes/api/public/jobs/cleanup-expired-aliases'
 import { Route as ApiPublicPaymentsRampexRouteImport } from './routes/api/public/payments/rampex'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
@@ -76,6 +78,11 @@ const EsimRoute = EsimRouteImport.update({
 const ImpressumRoute = ImpressumRouteImport.update({
   id: '/impressum',
   path: '/impressum',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProxyRoute = ProxyRouteImport.update({
+  id: '/proxy',
+  path: '/proxy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegelnRoute = RegelnRouteImport.update({
@@ -133,6 +140,11 @@ const NTokenRoute = NTokenRouteImport.update({
   path: '/n/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PTokenRoute = PTokenRouteImport.update({
+  id: '/p/$token',
+  path: '/p/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsCleanupExpiredAliasesRoute =
   ApiPublicJobsCleanupExpiredAliasesRouteImport.update({
     id: '/api/public/jobs/cleanup-expired-aliases',
@@ -166,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/datenschutz': typeof DatenschutzRoute
   '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
+  '/proxy': typeof ProxyRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/secrets': typeof SecretsRoute
@@ -177,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -191,6 +205,7 @@ export interface FileRoutesByTo {
   '/datenschutz': typeof DatenschutzRoute
   '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
+  '/proxy': typeof ProxyRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/secrets': typeof SecretsRoute
@@ -202,6 +217,7 @@ export interface FileRoutesByTo {
   '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -218,6 +234,7 @@ export interface FileRoutesById {
   '/datenschutz': typeof DatenschutzRoute
   '/esim': typeof EsimRoute
   '/impressum': typeof ImpressumRoute
+  '/proxy': typeof ProxyRoute
   '/regeln': typeof RegelnRoute
   '/reset-password': typeof ResetPasswordRoute
   '/secrets': typeof SecretsRoute
@@ -229,6 +246,7 @@ export interface FileRoutesById {
   '/k/$token': typeof KTokenRoute
   '/kaufen/$offerId': typeof KaufenOfferIdRoute
   '/n/$token': typeof NTokenRoute
+  '/p/$token': typeof PTokenRoute
   '/api/public/jobs/cleanup-expired-aliases': typeof ApiPublicJobsCleanupExpiredAliasesRoute
   '/api/public/payments/rampex': typeof ApiPublicPaymentsRampexRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
@@ -245,6 +263,7 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/esim'
     | '/impressum'
+    | '/proxy'
     | '/regeln'
     | '/reset-password'
     | '/secrets'
@@ -256,6 +275,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/p/$token'
     | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
@@ -270,6 +290,7 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/esim'
     | '/impressum'
+    | '/proxy'
     | '/regeln'
     | '/reset-password'
     | '/secrets'
@@ -281,6 +302,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/p/$token'
     | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
@@ -296,6 +318,7 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/esim'
     | '/impressum'
+    | '/proxy'
     | '/regeln'
     | '/reset-password'
     | '/secrets'
@@ -307,6 +330,7 @@ export interface FileRouteTypes {
     | '/k/$token'
     | '/kaufen/$offerId'
     | '/n/$token'
+    | '/p/$token'
     | '/api/public/jobs/cleanup-expired-aliases'
     | '/api/public/payments/rampex'
     | '/api/public/payments/webhook'
@@ -323,6 +347,7 @@ export interface RootRouteChildren {
   DatenschutzRoute: typeof DatenschutzRoute
   EsimRoute: typeof EsimRoute
   ImpressumRoute: typeof ImpressumRoute
+  ProxyRoute: typeof ProxyRoute
   RegelnRoute: typeof RegelnRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SecretsRoute: typeof SecretsRoute
@@ -333,6 +358,7 @@ export interface RootRouteChildren {
   KTokenRoute: typeof KTokenRoute
   KaufenOfferIdRoute: typeof KaufenOfferIdRoute
   NTokenRoute: typeof NTokenRoute
+  PTokenRoute: typeof PTokenRoute
   ApiPublicJobsCleanupExpiredAliasesRoute: typeof ApiPublicJobsCleanupExpiredAliasesRoute
   ApiPublicPaymentsRampexRoute: typeof ApiPublicPaymentsRampexRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
@@ -402,6 +428,13 @@ declare module '@tanstack/react-router' {
       path: '/impressum'
       fullPath: '/impressum'
       preLoaderRoute: typeof ImpressumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/proxy': {
+      id: '/proxy'
+      path: '/proxy'
+      fullPath: '/proxy'
+      preLoaderRoute: typeof ProxyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/regeln': {
@@ -481,6 +514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$token': {
+      id: '/p/$token'
+      path: '/p/$token'
+      fullPath: '/p/$token'
+      preLoaderRoute: typeof PTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/cleanup-expired-aliases': {
       id: '/api/public/jobs/cleanup-expired-aliases'
       path: '/api/public/jobs/cleanup-expired-aliases'
@@ -533,6 +573,7 @@ const rootRouteChildren: RootRouteChildren = {
   DatenschutzRoute: DatenschutzRoute,
   EsimRoute: EsimRoute,
   ImpressumRoute: ImpressumRoute,
+  ProxyRoute: ProxyRoute,
   RegelnRoute: RegelnRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SecretsRoute: SecretsRoute,
@@ -543,6 +584,7 @@ const rootRouteChildren: RootRouteChildren = {
   KTokenRoute: KTokenRoute,
   KaufenOfferIdRoute: KaufenOfferIdRoute,
   NTokenRoute: NTokenRoute,
+  PTokenRoute: PTokenRoute,
   ApiPublicJobsCleanupExpiredAliasesRoute:
     ApiPublicJobsCleanupExpiredAliasesRoute,
   ApiPublicPaymentsRampexRoute: ApiPublicPaymentsRampexRoute,
