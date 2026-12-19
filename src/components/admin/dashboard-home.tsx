@@ -25,10 +25,18 @@ import {
   formatUsd,
 } from "@/lib/format";
 import { extractCode, formatMoney } from "@/lib/sms-rules";
+import { isLow } from "./balance-menu";
 import { CodeChip } from "./code-chip";
 import { DashboardOverview } from "./dashboard-overview";
 import { countPerDay, lastDays, Sparkline, sumPerDay } from "./sparkline";
 import { inboxNumbers, MAX_INBOX_NUMBERS, useInboxes } from "./use-inboxes";
+
+const MONTH_PRODUCTS = [
+  ["sms", "SMS"],
+  ["esim", "eSIM"],
+  ["alias", "Alias"],
+  ["proxy", "Proxy"],
+] as const;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const SOON_MS = 3 * 24 * 60 * 60 * 1000;
@@ -83,7 +91,7 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
       order.environment === "live" &&
       new Date(order.createdAt).getTime() >= monthStart,
   );
-  const revenueCents = paidThisMonth.reduce((sum, order) => sum + order.priceCents, 0);
+  const monthTotal = MONTH_PRODUCTS.reduce((sum, [key]) => sum + data.monthSales[key].cents, 0);
   const problems = data.orders.filter((order) => order.fulfillmentStatus === "needs_review");
   const days = lastDays(now);
   const numbersTrend = countPerDay(
@@ -190,31 +198,30 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
         </Card>
 
         <section className="rounded-xl bg-linear-to-br from-hero-from to-hero-to p-5 text-primary-foreground shadow-lift sm:col-span-2 xl:col-span-1">
-          <p className="flex items-center justify-between gap-2 text-sm font-semibold">
-            <span className="flex items-center gap-2">
-              <Wallet className="size-4" /> Guthaben bei Temp Number
-            </span>
-            <span className="rounded-full border border-primary-foreground/30 px-2 py-0.5 text-[0.65rem] font-bold">
-              {data.usdToEur == null ? (data.balance?.currency ?? "USD") : "EUR"}
-            </span>
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <Wallet className="size-4" /> Guthaben bei Anbietern
           </p>
-          <p className="mt-3 font-display text-4xl font-extrabold">
-            {data.balance ? formatProviderEur(data.balance.amount, data.usdToEur) : "–"}
-          </p>
-          <p className="mt-1 text-sm text-primary-foreground/80">
-            {data.balanceError ??
-              (data.balance && data.usdToEur != null
-                ? `Temp Number führt es in Dollar: ${formatUsd(data.balance.amount)}, umgerechnet zum Tageskurs.`
-                : "Verkaufte Nummern werden von diesem Guthaben bezahlt.")}
-          </p>
-          <a
-            href="https://temp-number.com/Dashboard"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-background px-3.5 py-2 text-sm font-semibold text-primary hover:bg-background/90"
-          >
-            <Plus className="size-4" /> Bei Temp Number aufladen
-          </a>
+          <ul className="mt-3 space-y-3">
+            {data.providerBalances.map((balance) => (
+              <li key={balance.key} className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{balance.product} <span className="font-normal text-primary-foreground/70">· {balance.label}</span></p>
+                  {(balance.error ?? balance.note) && <p className="text-xs text-primary-foreground/70">{balance.error ?? balance.note}</p>}
+                  {balance.topUpUrl && (
+                    <a href={balance.topUpUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-highlight hover:underline">
+                      <Plus className="size-3" /> Aufladen
+                    </a>
+                  )}
+                </div>
+                {balance.amountUsd != null && (
+                  <div className="shrink-0 text-right">
+                    <p className={`font-display text-2xl font-extrabold ${isLow(balance) ? "text-highlight" : ""}`}>{formatProviderEur(balance.amountUsd, data.usdToEur)}</p>
+                    {data.usdToEur != null && <p className="text-xs text-primary-foreground/70">{formatUsd(balance.amountUsd)}</p>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
 
@@ -244,17 +251,17 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
         <Card>
           <CardLabel icon={Receipt}>Einnahmen diesen Monat</CardLabel>
           <div className="mt-3 flex items-end justify-between gap-3">
-            <p className="font-display text-3xl font-extrabold">
-              {formatMoney(revenueCents, "eur")}
-            </p>
-            <Sparkline values={revenueTrend} label="Einnahmen in den letzten 7 Tagen" />
+            <p className="font-display text-3xl font-extrabold">{formatMoney(monthTotal, "eur")}</p>
+            <Sparkline values={revenueTrend} label="SMS-Einnahmen in den letzten 7 Tagen" />
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {paidThisMonth.length === 1
-              ? "1 bezahlte Bestellung"
-              : `${paidThisMonth.length} bezahlte Bestellungen`}{" "}
-            · ohne Testzahlungen
-          </p>
+          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            {MONTH_PRODUCTS.map(([key, label]) => (
+              <li key={key} className="flex justify-between gap-2">
+                <span>{label} ({data.monthSales[key].count})</span>
+                <span className="font-semibold text-foreground">{formatMoney(data.monthSales[key].cents, "eur")}</span>
+              </li>
+            ))}
+          </ul>
         </Card>
       </div>
 
