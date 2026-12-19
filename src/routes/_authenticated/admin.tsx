@@ -55,7 +55,6 @@ import {
 } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminDashboard } from "@/lib/admin.functions";
-import { formatProviderEur } from "@/lib/format";
 
 const SECTIONS = [
   { key: "dashboard", label: "Dashboard", group: "Arbeitsbereich", icon: Home },

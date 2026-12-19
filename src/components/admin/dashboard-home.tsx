@@ -84,13 +84,6 @@ export function DashboardHome({ data }: { data: AdminDashboard }) {
     (message) => now.getTime() - new Date(message.receivedAt).getTime() < WEEK_MS,
   ).length;
 
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const paidThisMonth = data.orders.filter(
-    (order) =>
-      order.paymentStatus === "paid" &&
-      order.environment === "live" &&
-      new Date(order.createdAt).getTime() >= monthStart,
-  );
   const monthTotal = MONTH_PRODUCTS.reduce((sum, [key]) => sum + data.monthSales[key].cents, 0);
   const problems = data.orders.filter((order) => order.fulfillmentStatus === "needs_review");
   const days = lastDays(now);
