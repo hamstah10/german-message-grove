@@ -11,6 +11,7 @@ import {
   Mail,
   Menu,
   MessageSquareText,
+  Network,
   Phone,
   Receipt,
   RefreshCw,
@@ -39,6 +40,7 @@ import { InboxTab } from "@/components/admin/inbox-tab";
 import { NumbersTab } from "@/components/admin/numbers-tab";
 import { OffersTab } from "@/components/admin/offers-tab";
 import { OrdersTab } from "@/components/admin/orders-tab";
+import { ProxyTab } from "@/components/admin/proxy-tab";
 import { VerifyLinkTab } from "@/components/admin/verify-link-tab";
 import { WhitelabelTab } from "@/components/admin/whitelabel-tab";
 import { BrandLogo } from "@/components/brand-mark";
@@ -71,6 +73,9 @@ const SECTIONS = [
   { key: "firsty", label: "Tarife & Bestellen", group: "eSIM · Firsty", icon: Smartphone },
   { key: "firsty-bestellungen", label: "Verkäufe", group: "eSIM · Firsty", icon: Receipt },
   { key: "firsty-konto", label: "Partnerkonto", group: "eSIM · Firsty", icon: Search },
+  { key: "proxy", label: "Tarife & Kaufen", group: "Proxy · T7Proxy", icon: Network },
+  { key: "proxy-bestellungen", label: "Bestellungen", group: "Proxy · T7Proxy", icon: Receipt },
+  { key: "proxy-konto", label: "Guthaben", group: "Proxy · T7Proxy", icon: Wallet },
   { key: "email-aliases", label: "E-Mail-Aliases", group: "Alias E-Mail", icon: AtSign },
   { key: "whitelabel", label: "Whitelabel-Anfragen", group: "Secrets", icon: LockKeyhole },
 ] as const;
@@ -316,7 +321,7 @@ function AdminPage() {
               {account}
             </SheetContent>
           </Sheet>
-          <p className="min-w-0 flex-1 truncate font-semibold">{current ? (current.group.startsWith("eSIM") ? `${current.group} · ${current.label}` : current.label) : "Dashboard"}</p>
+          <p className="min-w-0 flex-1 truncate font-semibold">{current ? ((current.group.startsWith("eSIM") || current.group.startsWith("Proxy")) ? `${current.group} · ${current.label}` : current.label) : "Dashboard"}</p>
           <div className="flex shrink-0 items-center gap-2">
             {data?.balance && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2.5 py-1.5 text-sm font-semibold sm:gap-2 sm:px-3">
@@ -381,6 +386,9 @@ function AdminPage() {
           {data && section === "firsty" && <EsimTab provider="firsty" />}
           {data && section === "firsty-bestellungen" && <EsimSales provider="firsty" locked />}
           {data && section === "firsty-konto" && <EsimAccounts provider="firsty" locked />}
+          {data && section === "proxy" && <ProxyTab view="tarife" />}
+          {data && section === "proxy-bestellungen" && <ProxyTab view="bestellungen" />}
+          {data && section === "proxy-konto" && <ProxyTab view="konto" />}
           {data && section === "kunden" && <CustomersTab selectedId={search.kunde} view={search.ansicht} orders={data.orders} numbers={data.numbers} numbersError={data.numbersError} />}
           {data && section === "esim-kunden" && <EsimAccounts provider="legacy" locked />}
           {data && section === "esim-assistent" && <EsimAssistant />}
