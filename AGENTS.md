@@ -66,3 +66,4 @@ use the editor.
 - **Service logos.** Static SVGs in `public/services/` via `src/components/service-logo.tsx`; no file means the SMS icon. Why: no broken images.
 
 - Paysafe: see src/components/admin/AGENTS.md.
+- **Alias names.** The owner picks an alias name or lets the server make one up; a chosen name always goes out with the signed ending from `fetchAliasEndings`, and the dialog shows the full address before it is created. Shop bookings stay random. Why: the alias server decides which endings exist and may add a random word.

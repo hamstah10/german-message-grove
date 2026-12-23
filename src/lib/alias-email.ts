@@ -13,7 +13,20 @@ export const ALIAS_DURATIONS = [
   { hours: 720, label: "30 Tage" },
 ] as const;
 
+/** The part before the @, as the alias server accepts it: at most 40 characters, no umlauts. */
+export const aliasNameSchema = z.string().trim().toLowerCase()
+  .min(1, "Bitte einen Namen für die Adresse eingeben.")
+  .max(40, "Der Name darf höchstens 40 Zeichen lang sein.")
+  .regex(/^[a-z0-9._-]+$/, "Im Namen sind nur Buchstaben ohne Umlaute, Zahlen, Punkt, Bindestrich und Unterstrich erlaubt.")
+  .regex(/^[a-z0-9](.*[a-z0-9])?$/, "Der Name muss mit einem Buchstaben oder einer Zahl beginnen und enden.")
+  .refine((name) => !name.includes(".."), "Im Namen dürfen keine zwei Punkte hintereinander stehen.");
+
+/** What follows the chosen name, e.g. "@example.org"; `signed` is the alias server's short-lived proof for it. */
+export interface AliasEnding { suffix: string; signed: string }
+
 export const createAliasSchema = z.object({
+  /** A name chosen by the owner; left out, the alias server makes up an address. */
+  custom: z.object({ name: aliasNameSchema, signedSuffix: z.string().min(1, "Bitte eine Endung wählen.").max(500) }).optional(),
   customerId: z.string().uuid("Bitte einen Kunden wählen."),
   durationHours: z.coerce.number().refine((hours) => ALIAS_DURATIONS.some((entry) => entry.hours === hours), "Bitte eine Laufzeit wählen."),
   note: z.preprocess(

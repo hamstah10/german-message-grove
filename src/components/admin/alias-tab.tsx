@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ALIAS_DURATIONS, createAliasSchema, type AdminAlias, type CreateAliasInput } from "@/lib/alias-email";
-import { createAliasFn, deleteAliasFn, getAliasesFn } from "@/lib/alias-email.functions";
+import { createAliasFn, deleteAliasFn, getAliasEndingsFn, getAliasesFn } from "@/lib/alias-email.functions";
 import { getOwnEsimCustomers } from "@/lib/esim.functions";
 import { formatDateTime } from "@/lib/format";
 
@@ -173,12 +173,26 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
   const [customerId, setCustomerId] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const customers = useQuery({ queryKey: ["admin", "esim-own-customers"], queryFn: () => loadCustomers(), refetchOnWindowFocus: false });
+  const loadEndings = useServerFn(getAliasEndingsFn);
+  const [ownName, setOwnName] = useState(false);
+  const [name, setName] = useState("");
+  const [endingIndex, setEndingIndex] = useState(0);
+  // The endings are signed for ten minutes, so they are loaded fresh for every dialog.
+  const endings = useQuery({ queryKey: ["admin", "alias-endings"], queryFn: () => loadEndings(), enabled: ownName, gcTime: 0, refetchOnWindowFocus: false });
+  const choices = endings.data?.ok ? endings.data.endings : [];
+  const ending = choices[endingIndex] ?? choices[0];
+  const endingsError = endings.isError ? FAILED : endings.data && !endings.data.ok ? endings.data.error : null;
   const selected = (customers.data ?? []).find((customer) => customer.id === customerId);
 
   const create = useMutation({
     mutationFn: (input: CreateAliasInput) => createFn({ data: input }),
     onSuccess: (result) => {
-      if (!result.ok) { toast.error(result.error); return; }
+      if (!result.ok) {
+        toast.error(result.error);
+        // The signature may have run out; the next click needs a fresh one.
+        if (ownName) void endings.refetch();
+        return;
+      }
       const address = result.address;
       toast.success("Alias angelegt", {
         description: address,
@@ -194,7 +208,10 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const parsed = createAliasSchema.safeParse({ customerId, durationHours: fields.get("durationHours"), note: fields.get("note") });
+    const parsed = createAliasSchema.safeParse({
+      ...(ownName ? { custom: { name, signedSuffix: ending?.signed ?? "" } } : {}),
+      customerId, durationHours: fields.get("durationHours"), note: fields.get("note"),
+    });
     if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen."); return; }
     create.mutate(parsed.data);
   }
@@ -203,7 +220,7 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>Neuer Alias</DialogTitle>
-        <DialogDescription>Der Alias-Server erzeugt eine zufällige Adresse, die bis zum Ablauf E-Mails empfängt.</DialogDescription>
+        <DialogDescription>Die Adresse empfängt bis zum Ablauf E-Mails. Den Namen bestimmst du selbst oder lässt ihn automatisch erzeugen.</DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-1.5">
@@ -236,6 +253,35 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
             </PopoverContent>
           </Popover>
         </div>
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium leading-none">Name der Adresse</legend>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {[{ own: false, label: "Automatisch" }, { own: true, label: "Selbst wählen" }].map((option) => (
+              <label key={option.label} className="flex h-10 cursor-pointer items-center gap-2 rounded-md border border-input px-3 text-sm has-checked:border-primary has-checked:bg-accent">
+                <input type="radio" name="nameMode" checked={ownName === option.own} onChange={() => setOwnName(option.own)} className="accent-primary" />
+                {option.label}
+              </label>
+            ))}
+          </div>
+          {ownName && (
+            <div className="space-y-1.5 pt-1.5">
+              <Label htmlFor="alias-name">Wunschname</Label>
+              <Input id="alias-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder="max.mustermann" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="alias-name-hint" />
+              {choices.length > 1 && (
+                <select aria-label="Endung der Adresse" value={endingIndex} onChange={(event) => setEndingIndex(Number(event.target.value))} className={SELECT_CLASS}>
+                  {choices.map((entry, index) => <option key={entry.suffix} value={index}>{entry.suffix}</option>)}
+                </select>
+              )}
+              {endingsError
+                ? <p role="alert" className="text-sm text-destructive">{endingsError}</p>
+                : (
+                  <p id="alias-name-hint" className="break-all text-xs text-muted-foreground">
+                    {ending ? <>Adresse: <span className="font-mono text-foreground">{name.trim().toLowerCase() || "name"}{ending.suffix}</span></> : "Endung wird geladen …"}
+                  </p>
+                )}
+            </div>
+          )}
+        </fieldset>
         <div className="space-y-1.5">
           <Label htmlFor="alias-duration">Dauer</Label>
           <select id="alias-duration" name="durationHours" defaultValue="24" className={SELECT_CLASS}>
@@ -247,7 +293,7 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
           <Textarea id="alias-note" name="note" maxLength={2000} rows={3} />
         </div>
         <DialogFooter>
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" disabled={create.isPending || (ownName && !ending)}>
             {create.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Anlegen
           </Button>
         </DialogFooter>

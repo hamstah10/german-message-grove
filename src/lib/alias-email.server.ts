@@ -6,10 +6,10 @@ import type { Database } from "@/integrations/supabase/types";
 import { assertAdmin, type ActionResult } from "./admin.server";
 import {
   aliasExpiry, aliasAttachmentSchema, berlinDay, isAliasExpired, mailAddressedTo, MAIL_PART_PATTERN,
-  type AdminAlias, type AliasMail, type AliasMailBody, type CreateAliasInput,
+  type AdminAlias, type AliasEnding, type AliasMail, type AliasMailBody, type CreateAliasInput,
 } from "./alias-email";
 import {
-  attachmentDownloadUrl, createRandomAlias, deleteAlias, deleteMail, describeSafeAliasError, fetchAttachment, fetchMailBody, fetchMails, SafeAliasError,
+  attachmentDownloadUrl, createNamedAlias, createRandomAlias, deleteAlias, deleteMail, describeSafeAliasError, fetchAliasEndings, fetchAttachment, fetchMailBody, fetchMails, SafeAliasError,
 } from "./safealias.server";
 
 type Client = SupabaseClient<Database>;
@@ -43,6 +43,18 @@ async function findAlias(supabase: Client, aliasId: string): Promise<AliasRow | 
   return data;
 }
 
+/** The endings the owner can put behind a chosen name. */
+export async function loadAliasEndings(supabase: Client, userId: string): Promise<ActionResult<{ endings: AliasEnding[] }>> {
+  await assertAdmin(supabase, userId);
+  try {
+    const endings = await fetchAliasEndings();
+    return endings.length > 0 ? { ok: true, endings } : { ok: false, error: "Der Alias-Server bietet gerade keine Adressen mit eigenem Namen an." };
+  } catch (error) {
+    logProvider("could not load endings", error);
+    return { ok: false, error: describeSafeAliasError(error) };
+  }
+}
+
 export async function createCustomerAlias(supabase: Client, userId: string, input: CreateAliasInput): Promise<ActionResult<{ address: string }>> {
   await assertAdmin(supabase, userId);
   const customer = await supabase.from("esim_customers").select("id").eq("id", input.customerId).maybeSingle();
@@ -50,7 +62,8 @@ export async function createCustomerAlias(supabase: Client, userId: string, inpu
 
   let alias: { id: number; email: string };
   try {
-    alias = await createRandomAlias(input.note ?? "");
+    const note = input.note ?? "";
+    alias = input.custom ? await createNamedAlias({ ...input.custom, note }) : await createRandomAlias(note);
   } catch (error) {
     logProvider("could not create alias", error);
     return { ok: false, error: describeSafeAliasError(error) };
