@@ -355,7 +355,7 @@ function AliasSection({ token, aliases }: { token: string; aliases: ProfileAlias
                   {alias.isExpired ? "Abgelaufen" : "Aktiv"}
                 </span>
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDays className="size-3.5" aria-hidden="true" />Gültig bis {formatDateTime(alias.validUntil)}</p>
+              <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarDays className="size-3.5" aria-hidden="true" />{alias.validUntil ? `Gültig bis ${formatDateTime(alias.validUntil)}` : "Unbegrenzt gültig"}</p>
               {!alias.isExpired && (
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
                   <Button size="sm" aria-expanded={openId === alias.id} onClick={() => setOpenId(openId === alias.id ? null : alias.id)}>

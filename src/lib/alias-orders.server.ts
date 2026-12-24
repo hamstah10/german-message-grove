@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { assertAdmin, type ActionResult } from "./admin.server";
 import {
-  aliasDurationLabel, aliasExpiry, aliasOffers, berlinDay, isAliasExpired, resolveAliasLinkState,
+  aliasDurationLabel, aliasEnd, aliasExpiry, aliasOffers, berlinDay, isAliasExpired, resolveAliasLinkState,
   type AdminAliasOrder, type AliasInboxResult, type AliasMailResult, type AliasOffer, type PrivateAliasView,
 } from "./alias-email";
 import { aliasReadFailed, FOREIGN_MAIL, readAliasInbox, readAliasMail } from "./alias-email.server";
@@ -239,7 +239,7 @@ async function profileAliasAddress(token: string, aliasId: string): Promise<stri
   if (!customer) return null;
   const { data, error } = await supabaseAdmin.from("email_aliases").select("address, expires_at, valid_until").eq("id", aliasId).eq("customer_id", customer.id).maybeSingle();
   if (error) throw new Error(`Could not load profile alias: ${error.message}`);
-  if (!data || isAliasExpired(data.expires_at ?? `${data.valid_until}T23:59:59Z`, new Date())) return null;
+  if (!data || isAliasExpired(aliasEnd(data), new Date())) return null;
   return data.address;
 }
 

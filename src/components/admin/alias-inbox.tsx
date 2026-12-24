@@ -59,7 +59,7 @@ export function AliasInbox({ aliasId }: { aliasId: string }) {
             </div>
             <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
               <div><dt className="text-xs text-muted-foreground">Kunde</dt><dd className="font-medium">{alias.customerName ?? "–"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Gültig bis</dt><dd className="font-medium">{formatDateTime(alias.validUntil)}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Gültig bis</dt><dd className="font-medium">{alias.validUntil ? formatDateTime(alias.validUntil) : "Unbegrenzt"}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Status</dt><dd><StatusBadge tone={alias.isExpired ? "neutral" : "good"}>{alias.isExpired ? "Abgelaufen" : "Aktiv"}</StatusBadge></dd></div>
             </dl>
           </div>

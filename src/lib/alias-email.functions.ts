@@ -10,7 +10,7 @@ import {
   loadAliasOrders, loadAliasShop, retryAliasOrder, setAliasPrice, startAliasCheckout,
 } from "@/lib/alias-orders.server";
 import {
-  createCustomerAlias, deleteAliasMail, deleteCustomerAlias, loadAliasInbox, loadAliasMailBody, loadCustomerAliases,
+  createCustomerAlias, deleteAliasMail, deleteCustomerAlias, loadAliasEndings, loadAliasInbox, loadAliasMailBody, loadCustomerAliases,
 } from "@/lib/alias-email.server";
 
 const aliasRef = z.object({ aliasId: z.string().uuid() });
@@ -19,6 +19,10 @@ export const getAliasesFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ customerId: z.string().uuid().nullish() }).parse(data ?? {}))
   .handler(({ data, context }) => loadCustomerAliases(context.supabase, context.userId, data.customerId ?? null));
+
+export const getAliasEndingsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(({ context }) => loadAliasEndings(context.supabase, context.userId));
 
 export const createAliasFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

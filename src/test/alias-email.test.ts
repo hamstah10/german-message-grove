@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { aliasExpiry, aliasMailSchema, createAliasSchema, isAliasExpired, mailAddressedTo } from "@/lib/alias-email";
+import { ALIAS_NO_END_DAY, aliasCheckoutSchema, aliasEnd, aliasExpiry, aliasMailSchema, createAliasSchema, isAliasExpired, mailAddressedTo } from "@/lib/alias-email";
+import { createNamedAlias, describeSafeAliasError, fetchAliasEndings } from "@/lib/safealias.server";
 
 const CUSTOMER = "3f2b8c1e-7a4d-4e5f-9b6a-1c2d3e4f5a6b";
 
@@ -28,6 +29,61 @@ describe("creating an alias", () => {
     expect(createAliasSchema.safeParse({ customerId: "", durationHours: 24, note: "" }).success).toBe(false);
     expect(createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours: 24, note: "x".repeat(2001) }).success).toBe(false);
     expect(createAliasSchema.parse({ customerId: CUSTOMER, durationHours: "24", note: "  " })).toEqual({ customerId: CUSTOMER, durationHours: 24, note: null });
+  });
+});
+
+describe("an alias without an end", () => {
+  it("can be created by the owner, but never by a missing run time or in the shop", () => {
+    const create = (durationHours: unknown) => createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours });
+    expect(create("unlimited").data?.durationHours).toBe("unlimited");
+    for (const missing of ["", null, undefined, 0, "0"]) expect(create(missing).success, String(missing)).toBe(false);
+    expect(aliasCheckoutSchema.safeParse({ durationHours: "unlimited", email: "a@b.de", acceptedRules: true }).success).toBe(false);
+  });
+  it("has no end and never expires, unlike other rows", () => {
+    expect(aliasEnd({ expires_at: null, valid_until: ALIAS_NO_END_DAY })).toBeNull();
+    expect(isAliasExpired(null, new Date("2999-01-01T00:00:00Z"))).toBe(false);
+    expect(aliasEnd({ expires_at: null, valid_until: "2026-12-05" })).toBe("2026-12-05T23:59:59Z");
+    expect(aliasEnd({ expires_at: "2026-12-05T11:00:00Z", valid_until: "2026-12-05" })).toBe("2026-12-05T11:00:00Z");
+  });
+});
+
+describe("choosing the name of an alias", () => {
+  const withName = (name: string) => createAliasSchema.safeParse({ custom: { name, signedSuffix: "@safealias.xyz.sig" }, customerId: CUSTOMER, durationHours: 24, note: "" });
+  it("accepts a plain name and lowercases it", () => {
+    expect(withName(" Max.Muster-1_a ").data?.custom?.name).toBe("max.muster-1_a");
+    expect(withName("a").success).toBe(true);
+  });
+  it("refuses names the alias server would refuse or change", () => {
+    for (const name of ["", "müller", "max muster", "max@x", ".max", "max.", "max..muster", "a".repeat(41)]) expect(withName(name).success, name).toBe(false);
+  });
+  it("needs an ending", () => {
+    expect(createAliasSchema.safeParse({ custom: { name: "max", signedSuffix: "" }, customerId: CUSTOMER, durationHours: 24 }).success).toBe(false);
+  });
+});
+
+describe("alias server requests", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+  function answer(status: number, body: unknown) {
+    vi.stubEnv("SAFEALIAS_API_URL", "https://alias.test/api");
+    vi.stubEnv("SAFEALIAS_API_KEY", "key");
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  it("creates the chosen name with the signed ending", async () => {
+    const fetchMock = answer(201, { id: 7, email: "max@safealias.xyz" });
+    await expect(createNamedAlias({ name: "max", signedSuffix: "@safealias.xyz.sig", note: "n" })).resolves.toEqual({ id: 7, email: "max@safealias.xyz" });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://alias.test/api/v2/alias/custom/new");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1].body))).toEqual({ alias_prefix: "max", signed_suffix: "@safealias.xyz.sig", note: "n" });
+  });
+  it("reads the endings", async () => {
+    answer(200, { can_create: true, suffixes: [{ suffix: "@safealias.xyz", signed_suffix: "@safealias.xyz.sig", is_custom: true }] });
+    await expect(fetchAliasEndings()).resolves.toEqual([{ suffix: "@safealias.xyz", signed: "@safealias.xyz.sig" }]);
+  });
+  it("explains a taken name", async () => {
+    answer(409, { error: "alias max@safealias.xyz already exists" });
+    const error = await createNamedAlias({ name: "max", signedSuffix: "s", note: "" }).catch((cause: unknown) => cause);
+    expect(describeSafeAliasError(error)).toContain("schon vergeben");
   });
 });
 

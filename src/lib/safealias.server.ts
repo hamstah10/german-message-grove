@@ -1,6 +1,8 @@
 // SimpleLogin (alias server) and Mailpit (its inbox) REST APIs. Server only: the key never reaches browser code.
 import { z } from "zod";
 
+import type { AliasEnding } from "./alias-email";
+
 export class SafeAliasError extends Error {
   /** HTTP status; 0 when the server is not configured or could not be reached. */
   readonly status: number;
@@ -21,6 +23,9 @@ export function describeSafeAliasError(error: unknown): string {
   // SimpleLogin answers 400 with a plan message when the account may not hold more aliases.
   if (error.status === 400 && /limitation|upgrade/i.test(JSON.stringify(error.details ?? ""))) return "Der Alias-Server erlaubt keine weiteren Adressen: Das Konto dort hat sein Adress-Limit erreicht.";
   if (error.status === 401 || error.status === 403) return "Der Alias-Server hat den Zugangsschlüssel abgelehnt.";
+  // Deleted addresses stay reserved at SimpleLogin, so an old name is refused as well.
+  if (error.status === 409) return "Diese Adresse ist schon vergeben oder wurde früher schon einmal benutzt. Bitte wähle einen anderen Namen.";
+  if (error.status === 412) return "Das Formular war zu lange offen. Bitte klicke noch einmal auf „Anlegen“.";
   if (error.status === 404) return "Das wurde auf dem Alias-Server nicht gefunden.";
   if (error.status === 429) return "Der Alias-Server nimmt gerade keine weiteren Anfragen an. Bitte versuche es gleich noch einmal.";
   if (error.status === 0) return "Der Alias-Server ist gerade nicht erreichbar.";
@@ -71,10 +76,27 @@ function parsed<T>(schema: z.ZodType<T>, body: unknown): T {
 const person = z.object({ Address: z.string().default(""), Name: z.string().default("") }).nullish();
 const people = z.array(z.object({ Address: z.string().default("") })).nullish();
 
-export async function createRandomAlias(note: string): Promise<{ id: number; email: string }> {
-  const body = await aliasApi("/alias/random/new", { method: "POST", body: JSON.stringify({ note }) });
+function createdAlias(body: unknown): { id: number; email: string } {
   const alias = parsed(z.object({ id: z.number().int().positive(), email: z.string().email() }), body);
   return { id: alias.id, email: alias.email.toLowerCase() };
+}
+
+export async function createRandomAlias(note: string): Promise<{ id: number; email: string }> {
+  return createdAlias(await aliasApi("/alias/random/new", { method: "POST", body: JSON.stringify({ note }) }));
+}
+
+/** The endings a chosen name can get, the account's default first. Each signature is valid for ten minutes. */
+export async function fetchAliasEndings(): Promise<AliasEnding[]> {
+  const body = await aliasApi("/v5/alias/options");
+  const options = parsed(z.object({ suffixes: z.array(z.object({ suffix: z.string().min(1), signed_suffix: z.string().min(1) })) }), body);
+  return options.suffixes.map((entry) => ({ suffix: entry.suffix, signed: entry.signed_suffix }));
+}
+
+/** v2 delivers to the account's default mailbox, exactly like a random alias; v3 would need mailbox IDs. */
+export async function createNamedAlias(input: { name: string; signedSuffix: string; note: string }): Promise<{ id: number; email: string }> {
+  return createdAlias(await aliasApi("/v2/alias/custom/new", {
+    method: "POST", body: JSON.stringify({ alias_prefix: input.name, signed_suffix: input.signedSuffix, note: input.note }),
+  }));
 }
 
 export async function deleteAlias(id: number): Promise<void> {

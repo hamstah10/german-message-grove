@@ -66,3 +66,5 @@ use the editor.
 - **Service logos.** Static SVGs in `public/services/` via `src/components/service-logo.tsx`; no file means the SMS icon. Why: no broken images.
 
 - Paysafe: see src/components/admin/AGENTS.md.
+- **Aliases without an end.** Only the owner can create them (`ALIAS_UNLIMITED`); they are stored with an empty `expires_at` and `valid_until` 9999-12-31, and every reader takes the end from `aliasEnd`. Why: the daily cleanup deletes by `expires_at`, so it never touches them, and no schema change is needed.
+- **Alias names.** The owner picks an alias name or lets the server make one up; a chosen name always goes out with the signed ending from `fetchAliasEndings`, and the dialog shows the full address before it is created. Shop bookings stay random. Why: the alias server decides which endings exist and may add a random word.
