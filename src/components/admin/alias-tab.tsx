@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { ALIAS_DURATIONS, createAliasSchema, type AdminAlias, type CreateAliasInput } from "@/lib/alias-email";
+import { ALIAS_DURATIONS, ALIAS_UNLIMITED, createAliasSchema, type AdminAlias, type CreateAliasInput } from "@/lib/alias-email";
 import { createAliasFn, deleteAliasFn, getAliasEndingsFn, getAliasesFn } from "@/lib/alias-email.functions";
 import { getOwnEsimCustomers } from "@/lib/esim.functions";
 import { formatDateTime } from "@/lib/format";
@@ -118,7 +118,7 @@ export function AliasTab({ aliasId }: { aliasId: string | null }) {
                       <p className="break-all font-mono text-sm">{alias.address}</p>
                       {alias.note && <p className="mt-1 break-words text-xs text-muted-foreground">{alias.note}</p>}
                     </TableCell>
-                    <TableCell data-label="Gültig bis" className="whitespace-nowrap">{formatDateTime(alias.validUntil)}</TableCell>
+                    <TableCell data-label="Gültig bis" className="whitespace-nowrap">{alias.validUntil ? formatDateTime(alias.validUntil) : "Unbegrenzt"}</TableCell>
                     <TableCell data-label="Status">
                       <StatusBadge tone={alias.isExpired ? "neutral" : "good"}>{alias.isExpired ? "Abgelaufen" : "Aktiv"}</StatusBadge>
                     </TableCell>
@@ -220,7 +220,7 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>Neuer Alias</DialogTitle>
-        <DialogDescription>Die Adresse empfängt bis zum Ablauf E-Mails. Den Namen bestimmst du selbst oder lässt ihn automatisch erzeugen.</DialogDescription>
+        <DialogDescription>Die Adresse empfängt E-Mails bis zum Ablauf, bei „Unbegrenzt“ bis du sie löschst. Den Namen bestimmst du selbst oder lässt ihn automatisch erzeugen.</DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-1.5">
@@ -286,6 +286,7 @@ function NewAliasDialog({ onDone }: { onDone: () => void }) {
           <Label htmlFor="alias-duration">Dauer</Label>
           <select id="alias-duration" name="durationHours" defaultValue="24" className={SELECT_CLASS}>
             {ALIAS_DURATIONS.map((entry) => <option key={entry.hours} value={entry.hours}>{entry.label}</option>)}
+            <option value={ALIAS_UNLIMITED}>Unbegrenzt</option>
           </select>
         </div>
         <div className="space-y-1.5">

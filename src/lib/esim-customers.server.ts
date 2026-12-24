@@ -1,5 +1,5 @@
 // The customer database: customers with the eSIMs and SMS numbers the owner records by hand. Server only; the tables are admin-only through RLS.
-import { isAliasExpired } from "@/lib/alias-email";
+import { aliasEnd, isAliasExpired } from "@/lib/alias-email";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -279,7 +279,7 @@ export async function fetchCustomerProfile(token: string): Promise<CustomerProfi
   return {
     state: "ready", name: customer.name, creditCents: customer.credit_cents,
     aliases: (aliases.data ?? []).map((alias) => {
-      const validUntil = alias.expires_at ?? `${alias.valid_until}T23:59:59Z`;
+      const validUntil = aliasEnd(alias);
       return { id: alias.id, address: alias.address, validUntil, isExpired: isAliasExpired(validUntil, now) };
     }),
     // The full code never goes back to the browser.

@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { assertAdmin, type ActionResult } from "./admin.server";
 import {
-  aliasExpiry, aliasAttachmentSchema, berlinDay, isAliasExpired, mailAddressedTo, MAIL_PART_PATTERN,
+  ALIAS_NO_END_DAY, ALIAS_UNLIMITED, aliasEnd, aliasExpiry, aliasAttachmentSchema, berlinDay, isAliasExpired, mailAddressedTo, MAIL_PART_PATTERN,
   type AdminAlias, type AliasEnding, type AliasMail, type AliasMailBody, type CreateAliasInput,
 } from "./alias-email";
 import {
@@ -28,8 +28,7 @@ interface AliasRow {
 }
 
 function toAlias(row: AliasRow, now: Date): AdminAlias {
-  // Rows recorded by hand before the server was connected only have a last valid day.
-  const validUntil = row.expires_at ?? `${row.valid_until}T23:59:59Z`;
+  const validUntil = aliasEnd(row);
   return {
     id: row.id, address: row.address, customerId: row.customer_id,
     customerName: row.esim_customers?.name ?? null, customerEmail: row.esim_customers?.email ?? null,
@@ -68,10 +67,10 @@ export async function createCustomerAlias(supabase: Client, userId: string, inpu
     logProvider("could not create alias", error);
     return { ok: false, error: describeSafeAliasError(error) };
   }
-  const expires = aliasExpiry(new Date(), input.durationHours);
+  const expires = input.durationHours === ALIAS_UNLIMITED ? null : aliasExpiry(new Date(), input.durationHours);
   const { error } = await supabase.from("email_aliases").insert({
     customer_id: input.customerId, address: alias.email, sl_alias_id: alias.id,
-    expires_at: expires.toISOString(), valid_until: berlinDay(expires), note: input.note,
+    expires_at: expires?.toISOString() ?? null, valid_until: expires ? berlinDay(expires) : ALIAS_NO_END_DAY, note: input.note,
   });
   if (error) {
     console.error("[alias-email] could not store alias", error);

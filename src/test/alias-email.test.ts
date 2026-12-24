@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { aliasExpiry, aliasMailSchema, createAliasSchema, isAliasExpired, mailAddressedTo } from "@/lib/alias-email";
+import { ALIAS_NO_END_DAY, aliasCheckoutSchema, aliasEnd, aliasExpiry, aliasMailSchema, createAliasSchema, isAliasExpired, mailAddressedTo } from "@/lib/alias-email";
 import { createNamedAlias, describeSafeAliasError, fetchAliasEndings } from "@/lib/safealias.server";
 
 const CUSTOMER = "3f2b8c1e-7a4d-4e5f-9b6a-1c2d3e4f5a6b";
@@ -29,6 +29,21 @@ describe("creating an alias", () => {
     expect(createAliasSchema.safeParse({ customerId: "", durationHours: 24, note: "" }).success).toBe(false);
     expect(createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours: 24, note: "x".repeat(2001) }).success).toBe(false);
     expect(createAliasSchema.parse({ customerId: CUSTOMER, durationHours: "24", note: "  " })).toEqual({ customerId: CUSTOMER, durationHours: 24, note: null });
+  });
+});
+
+describe("an alias without an end", () => {
+  it("can be created by the owner, but never by a missing run time or in the shop", () => {
+    const create = (durationHours: unknown) => createAliasSchema.safeParse({ customerId: CUSTOMER, durationHours });
+    expect(create("unlimited").data?.durationHours).toBe("unlimited");
+    for (const missing of ["", null, undefined, 0, "0"]) expect(create(missing).success, String(missing)).toBe(false);
+    expect(aliasCheckoutSchema.safeParse({ durationHours: "unlimited", email: "a@b.de", acceptedRules: true }).success).toBe(false);
+  });
+  it("has no end and never expires, unlike other rows", () => {
+    expect(aliasEnd({ expires_at: null, valid_until: ALIAS_NO_END_DAY })).toBeNull();
+    expect(isAliasExpired(null, new Date("2999-01-01T00:00:00Z"))).toBe(false);
+    expect(aliasEnd({ expires_at: null, valid_until: "2026-12-05" })).toBe("2026-12-05T23:59:59Z");
+    expect(aliasEnd({ expires_at: "2026-12-05T11:00:00Z", valid_until: "2026-12-05" })).toBe("2026-12-05T11:00:00Z");
   });
 });
 

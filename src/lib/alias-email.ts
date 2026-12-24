@@ -24,11 +24,19 @@ export const aliasNameSchema = z.string().trim().toLowerCase()
 /** What follows the chosen name, e.g. "@example.org"; `signed` is the alias server's short-lived proof for it. */
 export interface AliasEnding { suffix: string; signed: string }
 
+/** The owner's choice for an address without an end; never offered in the shop. */
+export const ALIAS_UNLIMITED = "unlimited";
+/** Stored as `valid_until`, with an empty `expires_at`, for such an address: the daily cleanup only looks at `expires_at`. */
+export const ALIAS_NO_END_DAY = "9999-12-31";
+
 export const createAliasSchema = z.object({
   /** A name chosen by the owner; left out, the alias server makes up an address. */
   custom: z.object({ name: aliasNameSchema, signedSuffix: z.string().min(1, "Bitte eine Endung wählen.").max(500) }).optional(),
   customerId: z.string().uuid("Bitte einen Kunden wählen."),
-  durationHours: z.coerce.number().refine((hours) => ALIAS_DURATIONS.some((entry) => entry.hours === hours), "Bitte eine Laufzeit wählen."),
+  durationHours: z.union([
+    z.literal(ALIAS_UNLIMITED),
+    z.coerce.number().refine((hours) => ALIAS_DURATIONS.some((entry) => entry.hours === hours)),
+  ], "Bitte eine Laufzeit wählen."),
   note: z.preprocess(
     (value) => value ?? "",
     z.string().trim().max(2000, "Bitte die Notiz auf 2.000 Zeichen kürzen.").transform((value) => value || null),
@@ -48,8 +56,8 @@ export interface AdminAlias {
   customerId: string | null;
   customerName: string | null;
   customerEmail: string | null;
-  /** End of validity as an ISO timestamp. */
-  validUntil: string;
+  /** End of validity as an ISO timestamp; null without an end. */
+  validUntil: string | null;
   isExpired: boolean;
   note: string | null;
   createdAt: string;
@@ -61,8 +69,8 @@ export interface AliasMailBody {
   attachments: { partId: string; filename: string; contentType: string; sizeBytes: number; url: string | null }[];
 }
 
-/** A customer's own alias in their profile: no owner note. */
-export interface ProfileAlias { id: string; address: string; validUntil: string; isExpired: boolean }
+/** A customer's own alias in their profile: no owner note; `validUntil` is null without an end. */
+export interface ProfileAlias { id: string; address: string; validUntil: string | null; isExpired: boolean }
 export type AliasInboxResult = { ok: true; mails: AliasMail[] } | { ok: false; error: string };
 export type AliasMailResult = { ok: true; mail: AliasMailBody } | { ok: false; error: string };
 
@@ -140,9 +148,16 @@ export function aliasExpiry(now: Date, durationHours: number): Date {
   return new Date(now.getTime() + durationHours * 3_600_000);
 }
 
-/** Valid up to its end time, expired from that moment on. */
-export function isAliasExpired(validUntil: string, now: Date): boolean {
-  return Date.parse(validUntil) <= now.getTime();
+/** The end time of a stored alias; null for one without an end. */
+export function aliasEnd(row: { expires_at: string | null; valid_until: string }): string | null {
+  if (row.expires_at) return row.expires_at;
+  // Rows recorded by hand before the server was connected only have a last valid day.
+  return row.valid_until === ALIAS_NO_END_DAY ? null : `${row.valid_until}T23:59:59Z`;
+}
+
+/** Valid up to its end time, expired from that moment on; without an end it never expires. */
+export function isAliasExpired(validUntil: string | null, now: Date): boolean {
+  return validUntil !== null && Date.parse(validUntil) <= now.getTime();
 }
 
 /** A mail belongs to an alias only when that exact address is among its recipients. */
